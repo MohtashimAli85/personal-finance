@@ -10,14 +10,17 @@ export function useActionFeedback(
 
 	const clear = () => setFeedback(null);
 
-	const run = (action: () => Promise<ActionState>, onSuccess?: () => void) => {
+	const run = (
+		action: () => Promise<ActionState>,
+		onSuccess?: (result: ActionState) => void,
+	) => {
 		startTransition(async () => {
 			const result = await action();
 			setFeedback({
 				tone: result.success ? "success" : "error",
 				text: getFieldError(result.errors) ?? result.message ?? "",
 			});
-			if (result.success) onSuccess?.();
+			if (result.success) onSuccess?.(result);
 		});
 	};
 

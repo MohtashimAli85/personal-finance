@@ -4,6 +4,7 @@ import type {
 	ParsedBankTransaction,
 } from "@/lib/bank-parsers/types";
 import { type LocalAnswer, mergeLocalResult } from "./merge";
+import { promptLocalModel } from "./session";
 
 const nullable = <const T extends object>(schema: T) =>
 	({ oneOf: [schema, { type: "null" }] }) as const;
@@ -36,56 +37,15 @@ Example: "You have received Rs 7,000 from M.Ibtehaj AC# RAAST PYMT PK97XXXX Bran
 Example: "Your OTP for a payment of Rs 5,000 is 493021. Do not share it."
 {"amount":5000,"type":null,"counterparty":null,"isTransaction":false}`;
 
-const TIMEOUT_MS = 60_000;
-
-async function loadSession(modelPath: string) {
-	const { getLlama, LlamaChatSession, QwenChatWrapper } = await import(
-		"node-llama-cpp"
-	);
-	const llama = await getLlama({ build: "never" });
-	const model = await llama.loadModel({ modelPath });
-	const context = await model.createContext({ contextSize: 4096 });
-	const session = new LlamaChatSession({
-		contextSequence: context.getSequence(),
-		systemPrompt: INSTRUCTIONS,
-		chatWrapper: new QwenChatWrapper({ thoughts: "discourage" }),
-	});
-	const grammar = await llama.createGrammarForJsonSchema(JSON_SCHEMA);
-	return { model, session, grammar };
-}
-
-let loaded: { path: string; ready: ReturnType<typeof loadSession> } | null =
-	null;
-
-// Switching models frees the old one instead of keeping both in memory.
-function sessionFor(modelPath: string) {
-	if (loaded?.path !== modelPath) {
-		void loaded?.ready.then(({ model }) => model.dispose()).catch(() => {});
-		loaded = { path: modelPath, ready: loadSession(modelPath) };
-	}
-	return loaded.ready;
-}
-let queue: Promise<unknown> = Promise.resolve();
-
 export function readWithLocalModel(
 	email: BankEmail,
 	modelPath: string,
 ): Promise<LocalAnswer> {
-	const ready = sessionFor(modelPath);
-	// One context sequence, so emails are read one at a time.
-	const run = queue.then(async () => {
-		const { session, grammar } = await ready;
-		session.resetChatHistory();
-		const answer = await session.prompt(emailPrompt(email), {
-			grammar,
-			temperature: 0,
-			maxTokens: 200,
-			signal: AbortSignal.timeout(TIMEOUT_MS),
-		});
-		return grammar.parse(answer);
+	return promptLocalModel(modelPath, {
+		system: INSTRUCTIONS,
+		prompt: emailPrompt(email),
+		schema: JSON_SCHEMA,
 	});
-	queue = run.catch(() => {});
-	return run;
 }
 
 export async function extractWithLocalModel(

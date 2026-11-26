@@ -3,6 +3,7 @@ import { z } from "zod";
 import { serializeCSV } from "@/lib/csv";
 import { type ImportRow, importCsvRows, planImport } from "@/lib/csv-import";
 import { fromCents } from "@/lib/money";
+import { addTransactionFromText } from "@/lib/quick-add/add";
 import { serverAction } from "@/lib/server-action";
 import { getTransactions } from "@/lib/transaction";
 import {
@@ -67,6 +68,14 @@ export const createTransaction = serverAction(
 			deposit: tx.deposit ?? null,
 		});
 	},
+);
+
+export const quickAddTransaction = serverAction(
+	z.string().trim().min(1, "Type an amount and a category.").max(200),
+	async (text) => ({
+		success: true,
+		payload: await addTransactionFromText(text),
+	}),
 );
 
 export const bulkDeleteTransactions = serverAction(

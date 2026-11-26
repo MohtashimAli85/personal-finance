@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import BudgetTable from "@/app/budget/budget-table";
 import MonthPicker from "@/app/budget/month-picker";
 import BudgetTableMenu from "@/components/budget/budget-table-menu";
+import QuickAdd from "@/components/budget/quick-add";
 import ToBudgetSummary from "@/components/budget/to-budget-summary";
 import PageHeader from "@/components/page-header";
 import BudgetProvider from "@/context/budget-context";
@@ -51,6 +52,7 @@ export default async function BudgetPage(props: SearchPageProps) {
 					<BudgetTableMenu />
 				</PageHeader>
 				<BudgetTable />
+				<QuickAdd />
 			</div>
 		</BudgetProvider>
 	);
