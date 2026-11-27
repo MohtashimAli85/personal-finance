@@ -7,7 +7,13 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["**", "!components/ui"]
+		"includes": [
+			"**",
+			"!components/ui",
+			"!tauri/dist",
+			"!tauri/src-tauri/target",
+			"!tauri/src-tauri/gen"
+		]
 	},
 	"formatter": {
 		"enabled": true,

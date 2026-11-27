@@ -1,0 +1,11 @@
+@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/raleway";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+:root {
+	--font-figtree: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-raleway: "Raleway Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-geist-mono: "Geist Mono Variable", ui-monospace, monospace;
+	--font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+}

@@ -9,7 +9,10 @@
 		"next-env.d.ts",
 		"release/**",
 		"dist-electron/**",
-		"backups/**"
+		"backups/**",
+		"tauri/dist/**",
+		"tauri/src-tauri/target/**",
+		"tauri/src-tauri/gen/**"
 	],
 	"rules": {
 		"react/react-in-jsx-scope": "off"
