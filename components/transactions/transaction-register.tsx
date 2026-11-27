@@ -4,7 +4,7 @@ import PageHeader from "@/components/page-header";
 import { Table, TableBody, TableHeader } from "@/components/ui/table";
 import TransactionProvider from "@/context/transaction-context";
 import { TransactionSelectionProvider } from "@/context/transaction-selection-context";
-import { getTransactions, getTransactionTotals } from "@/lib/transaction";
+import type { TransactionRegisterData } from "@/lib/views/transactions";
 import { AddTransactionButton, AddTransactionRow } from "./add-transaction";
 import ExportTransactions from "./export-transactions";
 import ImportTransactions from "./import-transactions";
@@ -14,31 +14,23 @@ import TransactionList from "./transaction-list";
 import TransactionMobileList from "./transaction-mobile-list";
 import TransactionToolbar from "./transaction-toolbar";
 import TransactionsEmpty from "./transactions-empty";
-import type { TransactionDraftOptions } from "./use-transaction-draft";
 
-export default async function TransactionRegister({
+export default function TransactionRegister({
 	title,
 	description,
 	balance,
 	accountId,
 	searchParams,
 	draft,
-}: {
-	title: string;
-	description?: string;
-	balance: number;
-	accountId?: string;
-	searchParams: SearchParams;
-	draft: TransactionDraftOptions;
-}) {
-	const filters = { ...searchParams, accountId };
-	const { data, hasMore } = await getTransactions(filters);
-	const totals = await getTransactionTotals(filters);
+	transactions,
+	hasMore,
+	totals,
+}: TransactionRegisterData) {
 	const showAccountCell = !accountId;
 
 	return (
 		<TransactionProvider key={searchParams.new} {...draft}>
-			<TransactionSelectionProvider transactions={data}>
+			<TransactionSelectionProvider transactions={transactions}>
 				<div className="flex min-h-0 flex-1 flex-col gap-4">
 					<PageHeader
 						title={title}
@@ -70,18 +62,18 @@ export default async function TransactionRegister({
 								<TableBody>
 									<AddTransactionRow showAccountCell={showAccountCell} />
 									<TransactionList
-										transactions={data}
+										transactions={transactions}
 										hasMore={hasMore}
 										showAccountCell={showAccountCell}
 									/>
-									{!data.length && (
+									{!transactions.length && (
 										<TransactionsEmpty colSpan={showAccountCell ? 7 : 6} />
 									)}
 								</TableBody>
 							</Table>
 						</div>
 						<TransactionMobileList
-							transactions={data}
+							transactions={transactions}
 							hasMore={hasMore}
 							showAccount={showAccountCell}
 						/>

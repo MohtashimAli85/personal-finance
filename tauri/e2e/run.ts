@@ -202,6 +202,23 @@ async function main() {
 			return file;
 		};
 
+		const pageErrors: string[] = [];
+		const failedRequests: string[] = [];
+		page.on("pageerror", (error) => pageErrors.push(String(error)));
+		page.on("requestfailed", (request) => {
+			const url = request.url();
+			if (url.includes("/@vite") || url.includes("/__vite")) return;
+			failedRequests.push(`${request.failure()?.errorText ?? "failed"} ${url}`);
+		});
+		const resetTracking = () => {
+			pageErrors.length = 0;
+			failedRequests.length = 0;
+		};
+		const trackingIssues = () => [
+			...pageErrors.map((error) => `pageerror: ${error}`),
+			...failedRequests.map((request) => `requestfailed: ${request}`),
+		];
+
 		// Scenario: /dev/db self-test page all green
 		try {
 			await page.goto(`${viteUrl}/dev/db`, {
@@ -260,18 +277,25 @@ async function main() {
 				timeout: 60000,
 			});
 			await page.waitForFunction(
-				() => document.body.textContent?.includes("Checking") ?? false,
+				() =>
+					Array.from(document.querySelectorAll("table tbody tr")).some((row) =>
+						Array.from(row.querySelectorAll("td")).some(
+							(cell) => cell.textContent?.trim() === "Checking",
+						),
+					),
 				{ timeout: 60000 },
 			);
-			const accountRows = await page.$$eval("table tbody tr", (rows) =>
-				rows.map((row) => {
+			const accountRows = await page.$$eval("table", (tables) => {
+				const table = tables.find((t) => t.textContent?.includes("Savings"));
+				if (!table) return [];
+				return Array.from(table.querySelectorAll("tbody tr")).map((row) => {
 					const cells = row.querySelectorAll("td");
 					return {
 						name: cells[0]?.textContent?.trim() ?? "",
 						balance: cells[1]?.textContent?.trim() ?? "",
 					};
-				}),
-			);
+				});
+			});
 			const names = accountRows.map((r) => r.name);
 			const hasAll = ["Checking", "Savings", "Credit Card"].every((n) =>
 				names.includes(n),
@@ -380,6 +404,404 @@ async function main() {
 			await screenshot("pilot-page-fail.png");
 			record(
 				"/dev/pilot lists seeded accounts with balances",
+				false,
+				String(error),
+			);
+		}
+
+		const assertNoTrackingIssues = (name: string) => {
+			const issues = trackingIssues();
+			record(
+				`${name}: no uncaught page errors or failed requests`,
+				issues.length === 0,
+				issues.length ? issues.join(" | ") : "clean",
+			);
+		};
+
+		// Scenario: sidebar shows the accounts
+		try {
+			resetTracking();
+			await page.setViewportSize({ width: 1280, height: 800 });
+			await page.goto(`${viteUrl}/transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() =>
+					document.body.textContent?.includes("Checking") &&
+					document.body.textContent?.includes("Savings") &&
+					document.body.textContent?.includes("Credit Card"),
+				{ timeout: 60000 },
+			);
+			await screenshot("sidebar-accounts.png");
+			record(
+				"sidebar shows the accounts",
+				true,
+				"Checking, Savings, Credit Card visible",
+			);
+			assertNoTrackingIssues("sidebar shows the accounts");
+		} catch (error) {
+			await screenshot("sidebar-accounts-fail.png");
+			record("sidebar shows the accounts", false, String(error));
+		}
+
+		// Scenario: /transactions lists correctly
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.querySelectorAll("table tbody tr").length > 0,
+				{ timeout: 60000 },
+			);
+			const url = page.url();
+			const rows = await page.$$eval("table tbody tr", (trs) => trs.length);
+			const hasHeading = await page
+				.locator("h1, h2")
+				.filter({ hasText: "Transactions" })
+				.first()
+				.isVisible()
+				.catch(() => false);
+			const ok = url.includes("/transactions") && rows > 0 && hasHeading;
+			await screenshot("transactions-page.png");
+			record(
+				"/transactions redirects or lists correctly",
+				ok,
+				`url=${url} rows=${rows} heading=${hasHeading}`,
+			);
+			assertNoTrackingIssues("/transactions lists correctly");
+		} catch (error) {
+			await screenshot("transactions-page-fail.png");
+			record(
+				"/transactions redirects or lists correctly",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: register shows the seeded rows
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.querySelectorAll("table tbody tr").length >= 10,
+				{ timeout: 60000 },
+			);
+			const notes = await page.$$eval("table tbody tr", (trs) =>
+				trs.slice(0, 20).map((tr) => {
+					const text = tr.textContent ?? "";
+					const values = Array.from(tr.querySelectorAll("input")).map(
+						(i) => (i as HTMLInputElement).value,
+					);
+					return `${text} ${values.join(" ")}`;
+				}),
+			);
+			const hasSeeded = notes.some((t) => /Expense \d+|Income \d+/.test(t));
+			await screenshot("transactions-seeded-rows.png");
+			record(
+				"register shows the seeded rows",
+				hasSeeded,
+				`sample=${notes.slice(0, 3).join(" | ").slice(0, 120)}`,
+			);
+			assertNoTrackingIssues("register shows the seeded rows");
+		} catch (error) {
+			await screenshot("transactions-seeded-rows-fail.png");
+			record("register shows the seeded rows", false, String(error));
+		}
+
+		// Scenario: sort by amount reverses order
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.querySelectorAll("table tbody tr").length >= 10,
+				{ timeout: 60000 },
+			);
+			const readPayments = async () =>
+				await page.$$eval("table tbody tr", (trs) =>
+					trs.slice(0, 10).map((tr) => {
+						const cells = Array.from(tr.querySelectorAll("td"));
+						const text = cells.map((c) => c.textContent?.trim() ?? "");
+						return text;
+					}),
+				);
+			const before = await readPayments();
+			await page.getByRole("button", { name: "Payment", exact: true }).click();
+			await delay(800);
+			const afterFirst = await readPayments();
+			await page.getByRole("button", { name: "Payment", exact: true }).click();
+			await delay(800);
+			const afterSecond = await readPayments();
+			const changed = JSON.stringify(before) !== JSON.stringify(afterFirst);
+			const reversed =
+				JSON.stringify(afterFirst) !== JSON.stringify(afterSecond);
+			await screenshot("transactions-sort-amount.png");
+			record(
+				"sort by amount reverses order",
+				changed && reversed,
+				`changed=${changed} reversed=${reversed}`,
+			);
+			assertNoTrackingIssues("sort by amount reverses order");
+		} catch (error) {
+			await screenshot("transactions-sort-amount-fail.png");
+			record("sort by amount reverses order", false, String(error));
+		}
+
+		// Scenario: a filter narrows rows
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.querySelectorAll("table tbody tr").length >= 10,
+				{ timeout: 60000 },
+			);
+			const beforeTotal = await page
+				.locator("text=/\\d+ transactions/")
+				.first()
+				.textContent()
+				.catch(() => "");
+			const search = page.getByRole("searchbox", {
+				name: "Search transactions",
+			});
+			await search.fill("Expense 1");
+			await page.waitForFunction(
+				() =>
+					/\\d+ (match|matches)/.test(document.body.textContent ?? "") &&
+					!/\\d+ transactions/.test(
+						document.querySelector('[data-slot="sidebar-inset"]')
+							?.textContent ?? "",
+					),
+				{ timeout: 60000 },
+			);
+			await delay(300);
+			const afterTotal = await page
+				.locator("text=/\\d+ (match|matches)/")
+				.first()
+				.textContent()
+				.catch(() => "");
+			const texts = await page.$$eval("table tbody tr", (trs) =>
+				trs.slice(0, 10).map((tr) => {
+					const values = Array.from(tr.querySelectorAll("input")).map(
+						(i) => (i as HTMLInputElement).value,
+					);
+					return `${tr.textContent ?? ""} ${values.join(" ")}`;
+				}),
+			);
+			const narrowed = /\\d+ (match|matches)/.test(afterTotal ?? "");
+			const matches =
+				texts.length > 0 && texts.every((t) => /Expense 1/.test(t));
+			await screenshot("transactions-filter.png");
+			record(
+				"a filter narrows rows",
+				narrowed && matches,
+				`before=${beforeTotal} after=${afterTotal} matches=${matches}`,
+			);
+			assertNoTrackingIssues("a filter narrows rows");
+		} catch (error) {
+			await screenshot("transactions-filter-fail.png");
+			record("a filter narrows rows", false, String(error));
+		}
+
+		// Scenario: add a transaction through the UI form and see it and the balance update
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Checking"),
+				{ timeout: 60000 },
+			);
+			const sidebarTextBefore =
+				(await page.locator('[data-slot="sidebar"]').first().textContent()) ??
+				"";
+			await page
+				.getByRole("button", { name: /Add transaction|^Add$/ })
+				.first()
+				.click();
+			await delay(500);
+			const draftRow = page.locator("table tbody tr").first();
+			await draftRow
+				.getByPlaceholder("Notes", { exact: true })
+				.fill("E2E test coffee");
+			const paymentInput = draftRow.locator('input[placeholder="0"]').first();
+			await paymentInput.fill("12.34");
+			await page
+				.getByRole("button", { name: "Add", exact: true })
+				.last()
+				.click();
+			await page.waitForFunction(
+				() =>
+					Array.from(document.querySelectorAll("table tbody tr input")).some(
+						(i) => (i as HTMLInputElement).value === "E2E test coffee",
+					),
+				{ timeout: 60000 },
+			);
+			await delay(800);
+			const sidebarTextAfter =
+				(await page.locator('[data-slot="sidebar"]').first().textContent()) ??
+				"";
+			const balanceChanged = sidebarTextBefore !== sidebarTextAfter;
+			await screenshot("transactions-add.png");
+			record(
+				"add a transaction through the UI form and see it and the balance update",
+				balanceChanged,
+				`balanceChanged=${balanceChanged}`,
+			);
+			assertNoTrackingIssues(
+				"add a transaction through the UI form and see it and the balance update",
+			);
+		} catch (error) {
+			await screenshot("transactions-add-fail.png");
+			record(
+				"add a transaction through the UI form and see it and the balance update",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: delete it and Undo
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() =>
+					Array.from(document.querySelectorAll("table tbody tr input")).some(
+						(i) => (i as HTMLInputElement).value === "E2E test coffee",
+					),
+				{ timeout: 60000 },
+			);
+			const row = page
+				.locator("table tbody tr")
+				.filter({
+					has: page.locator('input[value="E2E test coffee"]'),
+				})
+				.first();
+			await row.locator('button[role="checkbox"]').click();
+			await delay(200);
+			await page.getByRole("button", { name: /^Delete$/ }).click();
+			await page.waitForFunction(
+				() =>
+					!Array.from(document.querySelectorAll("table tbody tr input")).some(
+						(i) => (i as HTMLInputElement).value === "E2E test coffee",
+					),
+				{ timeout: 60000 },
+			);
+			await screenshot("transactions-deleted.png");
+			await page.getByRole("button", { name: "Undo" }).click();
+			await page.waitForFunction(
+				() =>
+					Array.from(document.querySelectorAll("table tbody tr input")).some(
+						(i) => (i as HTMLInputElement).value === "E2E test coffee",
+					),
+				{ timeout: 60000 },
+			);
+			await screenshot("transactions-undo.png");
+			record(
+				"delete it and Undo",
+				true,
+				"deleted and restored E2E test coffee",
+			);
+			assertNoTrackingIssues("delete it and Undo");
+		} catch (error) {
+			await screenshot("transactions-delete-undo-fail.png");
+			record("delete it and Undo", false, String(error));
+		}
+
+		// Scenario: bulk-select delete
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.querySelectorAll("table tbody tr").length >= 5,
+				{ timeout: 60000 },
+			);
+			const beforeText = await page
+				.locator("text=/\\d+ transactions/")
+				.first()
+				.textContent()
+				.catch(() => "");
+			const checkboxes = page.locator('table tbody tr button[role="checkbox"]');
+			await checkboxes.nth(0).click();
+			await checkboxes.nth(1).click();
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("2 selected"),
+				{ timeout: 30000 },
+			);
+			await page.getByRole("button", { name: /^Delete$/ }).click();
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Deleted 2 transactions"),
+				{ timeout: 60000 },
+			);
+			await delay(800);
+			const afterText = await page
+				.locator("text=/\\d+ transactions/")
+				.first()
+				.textContent()
+				.catch(() => "");
+			await screenshot("transactions-bulk-delete.png");
+			record(
+				"bulk-select delete",
+				beforeText !== afterText,
+				`before=${beforeText} after=${afterText}`,
+			);
+			assertNoTrackingIssues("bulk-select delete");
+		} catch (error) {
+			await screenshot("transactions-bulk-delete-fail.png");
+			record("bulk-select delete", false, String(error));
+		}
+
+		// Scenario: transactions screens at 390x844 in light and dark
+		try {
+			resetTracking();
+			for (const theme of ["light", "dark"] as const) {
+				await page.setViewportSize({ width: 390, height: 844 });
+				await page.evaluate((t) => localStorage.setItem("theme", t), theme);
+				await page.goto(`${viteUrl}/transactions`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await page.waitForFunction(
+					() =>
+						document.querySelectorAll("table tbody tr, [data-slot='card']")
+							.length > 0 ||
+						document.body.textContent?.includes("Transactions"),
+					{ timeout: 60000 },
+				);
+				await delay(500);
+				await screenshot(`transactions-${theme}-390x844.png`);
+			}
+			await page.setViewportSize({ width: 1280, height: 800 });
+			record(
+				"transactions screens at 390x844 in light and dark",
+				true,
+				"transactions-light-390x844.png, transactions-dark-390x844.png",
+			);
+			assertNoTrackingIssues(
+				"transactions screens at 390x844 in light and dark",
+			);
+		} catch (error) {
+			await screenshot("transactions-responsive-fail.png");
+			record(
+				"transactions screens at 390x844 in light and dark",
 				false,
 				String(error),
 			);

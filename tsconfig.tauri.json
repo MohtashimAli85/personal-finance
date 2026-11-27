@@ -3,6 +3,8 @@
 	"compilerOptions": {
 		"paths": {
 			"@/lib/db": ["./tauri/src/db/index.ts"],
+			"@/lib/server-action": ["./tauri/src/shims/server-action.ts"],
+			"@/lib/quick-add/pick-category": ["./tauri/src/shims/pick-category.ts"],
 			"@/*": ["./*"],
 			"@/components/*": ["./components/*"]
 		}

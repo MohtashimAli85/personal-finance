@@ -1,5 +1,6 @@
 import { createBrowserRouter } from "react-router";
-import AppLayout from "./app-layout";
+import AppLayout, { loader as appLayoutLoader } from "./app-layout";
+import { setRevalidator } from "./lib/revalidate";
 import NotFoundPage from "./pages/not-found-page";
 import PlaceholderPage from "./pages/placeholder-page";
 
@@ -34,16 +35,25 @@ export const router = createBrowserRouter([
 	{
 		path: "/",
 		element: <AppLayout />,
+		loader: appLayoutLoader,
 		children: [
 			{ index: true, element: <PlaceholderPage title="Dashboard" /> },
 			{ path: "budget", element: <PlaceholderPage title="Budget" /> },
 			{
 				path: "transactions",
-				element: <PlaceholderPage title="Transactions" />,
+				lazy: () =>
+					import("./pages/transactions-page").then((module) => ({
+						Component: module.default,
+						loader: module.loader,
+					})),
 			},
 			{
 				path: "transactions/:accountId",
-				element: <PlaceholderPage title="Transactions" />,
+				lazy: () =>
+					import("./pages/account-transactions-page").then((module) => ({
+						Component: module.default,
+						loader: module.loader,
+					})),
 			},
 			{
 				path: "bank-transactions",
@@ -58,3 +68,7 @@ export const router = createBrowserRouter([
 		],
 	},
 ]);
+
+setRevalidator(async () => {
+	await router.revalidate();
+});

@@ -48,8 +48,8 @@ The APK lands in
 - `components/accounts/accounts-list.tsx` and `add-account.tsx` read the database
   or call a server action, so the shell leaves them out for now. The command menu,
   header, theme and navigation reuse the existing components unchanged.
-- `router.refresh()` is intentionally not shimmed; Phase 2 adds real route
-  revalidation.
+- `router.refresh()` and `next/cache` `refresh()` revalidate active React Router
+  loaders through `tauri/src/lib/revalidate.ts`.
 - The 32-byte SQLCipher key is generated once with `getrandom` and kept in the OS
   secure store (service `com.personal-finance.app`, user `sqlcipher-db-key`;
   `KeychainKeySource` behind `KeySource`), applied as

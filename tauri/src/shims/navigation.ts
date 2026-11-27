@@ -4,6 +4,7 @@ import {
 	useNavigate,
 	useSearchParams as useRouterSearchParams,
 } from "react-router";
+import { revalidate } from "../lib/revalidate";
 
 type NavigateOptions = { scroll?: boolean };
 
@@ -24,6 +25,9 @@ export function useRouter() {
 				}),
 			back: () => navigate(-1),
 			forward: () => navigate(1),
+			refresh: () => {
+				void revalidate();
+			},
 		}),
 		[navigate],
 	);
@@ -32,4 +36,12 @@ export function useRouter() {
 export function useSearchParams() {
 	const [searchParams] = useRouterSearchParams();
 	return searchParams;
+}
+
+export function redirect(url: string): never {
+	throw new Error(`redirect(${url}) is not available in the Tauri app`);
+}
+
+export function notFound(): never {
+	throw new Error("notFound() is not available in the Tauri app");
 }

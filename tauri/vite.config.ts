@@ -37,6 +37,35 @@ export default defineConfig({
 				replacement: path.resolve(import.meta.dirname, "src/db/index.ts"),
 			},
 			{
+				find: /^@\/lib\/server-action$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/server-action.ts",
+				),
+			},
+			{
+				find: /^@\/lib\/quick-add\/pick-category$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/pick-category.ts",
+				),
+			},
+			{
+				find: "server-only",
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/server-only.ts",
+				),
+			},
+			{
+				find: "next/cache",
+				replacement: path.resolve(import.meta.dirname, "src/shims/cache.ts"),
+			},
+			{
+				find: "next/headers",
+				replacement: path.resolve(import.meta.dirname, "src/shims/headers.ts"),
+			},
+			{
 				find: "next/link",
 				replacement: path.resolve(import.meta.dirname, "src/shims/link.tsx"),
 			},

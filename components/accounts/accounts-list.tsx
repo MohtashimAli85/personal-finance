@@ -1,4 +1,6 @@
-import { getAccounts } from "@/lib/account";
+"use client";
+
+import { useStore } from "@/context/store-context";
 import { Money } from "../money";
 import { SidebarGroup, SidebarGroupLabel, SidebarMenu } from "../ui/sidebar";
 import { AccountItem } from "./account-item";
@@ -26,8 +28,8 @@ const AccountGroup = ({
 	</SidebarGroup>
 );
 
-export default async function AccountsList() {
-	const accounts = await getAccounts();
+export default function AccountsList() {
+	const accounts = useStore((s) => s.accounts);
 	const onBudget = accounts.filter((a) => a.account_type === "on_budget");
 	const offBudget = accounts.filter((a) => a.account_type === "off_budget");
 
