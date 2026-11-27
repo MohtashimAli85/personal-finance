@@ -56,5 +56,8 @@ The APK lands in
   `<app_data>/finance.sqlite`. `db_begin`, `db_exec`, `db_commit`, `db_rollback`
   and `db_status` are the Rust commands behind `tauri/src/db/client.ts` and
   `withTransaction`.
+- Transaction callbacks must only await database calls, because anything outside
+  the transaction waits for it; a transaction that calls `withTransaction` again
+  will wait until the 30 s auto-rollback.
 - `/dev/db` is a dev-only self-test page for the database. It is available in Vite
   dev builds and in Tauri debug builds through `TAURI_ENV_DEBUG`.
