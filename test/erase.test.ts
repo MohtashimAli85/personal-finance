@@ -28,7 +28,7 @@ describe("erase all data", () => {
 			INSERT INTO app_settings (key, value) VALUES ('profile', '{}');
 		`);
 
-		eraseDatabase();
+		await eraseDatabase();
 
 		expect(count("accounts")).toBe(0);
 		expect(count("transactions")).toBe(0);

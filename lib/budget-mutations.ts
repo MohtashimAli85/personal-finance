@@ -166,8 +166,9 @@ export async function setCategoryRecurring(categoryId: string, amount: number) {
 		.update(categories)
 		.set({ recurring_amount: amount > 0 ? amount : null })
 		.where(eq(categories.id, categoryId))
-		.run();
-	if (updated.changes === 0) throw new UserError("Category not found.");
+		.returning({ id: categories.id })
+		.get();
+	if (!updated) throw new UserError("Category not found.");
 }
 
 /** Once the month has income, tops each recurring category up to its amount

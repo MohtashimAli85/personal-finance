@@ -138,7 +138,7 @@ export async function previewImport(
 	if (!parsed.success || parsed.data.rows.length === 0) {
 		return { newCount: 0, duplicates: 0 };
 	}
-	const { newRows, duplicates } = planImport(
+	const { newRows, duplicates } = await planImport(
 		parsed.data.accountId,
 		parsed.data.rows,
 	);
@@ -148,9 +148,9 @@ export async function previewImport(
 /** Row amounts are decimals, as the CSV file has them. */
 export const bulkImportTransactions = serverAction(
 	importSchema,
-	({ accountId, rows }) => ({
+	async ({ accountId, rows }) => ({
 		success: true,
-		payload: importCsvRows(accountId, rows),
+		payload: await importCsvRows(accountId, rows),
 	}),
 );
 

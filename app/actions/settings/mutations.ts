@@ -172,9 +172,9 @@ export const eraseAllData = serverAction(
 	z
 		.string()
 		.refine((typed) => typed.trim() === "erase", 'Type "erase" to confirm.'),
-	() => {
+	async () => {
 		backupDatabase(sqlite, backupDirFor(dbPath), "erase");
-		eraseDatabase();
+		await eraseDatabase();
 		revalidatePath("/", "layout");
 		redirect("/");
 	},

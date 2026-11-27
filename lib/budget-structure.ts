@@ -211,8 +211,9 @@ export async function renameBudgetCategory(categoryId: string, name: string) {
 			.update(categories)
 			.set({ name })
 			.where(eq(categories.id, categoryId))
-			.run();
-		if (updated.changes === 0) throw new UserError("Category not found.");
+			.returning({ id: categories.id })
+			.get();
+		if (!updated) throw new UserError("Category not found.");
 	});
 }
 

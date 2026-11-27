@@ -10,13 +10,13 @@ let actions: typeof import("@/app/actions/transaction/mutations");
 
 const seedAccount = (name: string) => ctx.makeAccount({ name });
 
-function seedExisting(
+async function seedExisting(
 	accountId: string,
 	date: string,
 	payment: number,
 	notes: string | null,
 ) {
-	ctx.db
+	await ctx.db
 		.insert(ctx.schema.transactions)
 		.values({
 			id: randomUUID(),
@@ -29,12 +29,14 @@ function seedExisting(
 		.run();
 }
 
-const countFor = (accountId: string) =>
-	ctx.db
-		.select()
-		.from(ctx.schema.transactions)
-		.where(eq(ctx.schema.transactions.account_id, accountId))
-		.all().length;
+const countFor = async (accountId: string) =>
+	(
+		await ctx.db
+			.select()
+			.from(ctx.schema.transactions)
+			.where(eq(ctx.schema.transactions.account_id, accountId))
+			.all()
+	).length;
 
 beforeAll(async () => {
 	ctx = await createTestDb();
@@ -46,8 +48,8 @@ afterAll(() => ctx.cleanup());
 describe("CSV import duplicate detection", () => {
 	it("skips rows already in the account even when they were added without a hash", async () => {
 		const accountId = seedAccount("Migrated");
-		seedExisting(accountId, "2026-09-20", 24_000, "Roti");
-		seedExisting(accountId, "2026-09-21", 150_000, null);
+		await seedExisting(accountId, "2026-09-20", 24_000, "Roti");
+		await seedExisting(accountId, "2026-09-21", 150_000, null);
 
 		const rows = [
 			{ date: "2026-09-20", payment: 240, notes: "roti " },
@@ -72,7 +74,7 @@ describe("CSV import duplicate detection", () => {
 			inserted: 1,
 			duplicates: 2,
 		});
-		expect(countFor(accountId)).toBe(3);
+		expect(await countFor(accountId)).toBe(3);
 		expect(ctx.balanceOf(accountId)).toBe(-(24_000 + 150_000 + 500_00));
 	});
 
@@ -117,18 +119,37 @@ describe("CSV import duplicate detection", () => {
 			newCount: 1,
 			duplicates: 3,
 		});
-		expect(countFor(accountId)).toBe(3);
+		expect(await countFor(accountId)).toBe(3);
 	});
 
 	it("only matches within the chosen account", async () => {
 		const a = seedAccount("A");
 		const b = seedAccount("B");
-		seedExisting(a, "2026-10-01", 10_000, "Fuel");
+		await seedExisting(a, "2026-10-01", 10_000, "Fuel");
 		expect(
 			await actions.previewImport({
 				accountId: b,
 				rows: [{ date: "2026-10-01", payment: 100, notes: "Fuel" }],
 			}),
 		).toEqual({ newCount: 1, duplicates: 0 });
+	});
+
+	it("rolls back the whole import when a row fails", async () => {
+		const accountId = seedAccount("Rollback");
+		await expect(
+			actions.bulkImportTransactions({
+				accountId,
+				rows: [
+					{ date: "2026-10-01", payment: 100, notes: "ok" },
+					{
+						date: "2026-10-02",
+						payment: 200,
+						notes: "bad category",
+						category_id: "missing-category",
+					},
+				],
+			}),
+		).rejects.toThrow();
+		expect(await countFor(accountId)).toBe(0);
 	});
 });

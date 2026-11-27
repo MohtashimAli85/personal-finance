@@ -1,10 +1,8 @@
-import { normalizeCategoryGroupState } from "./bootstrap";
+import { normalizeCategoryGroupState } from "./bootstrap-shared";
 import { sqlite } from "./client";
 import { replaceAllRows } from "./restore";
 
-export function eraseDatabase() {
-	sqlite.transaction(() => {
-		replaceAllRows(sqlite);
-		normalizeCategoryGroupState();
-	})();
+export async function eraseDatabase() {
+	replaceAllRows(sqlite);
+	await normalizeCategoryGroupState();
 }

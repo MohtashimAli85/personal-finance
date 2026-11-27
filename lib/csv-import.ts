@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { toDateKey } from "@/lib/date";
-import { db } from "@/lib/db";
+import { db, type Executor, withTransaction } from "@/lib/db";
 import { categories, category_group, transactions } from "@/lib/db/schema";
 import { toCents } from "@/lib/money";
 
@@ -45,12 +45,12 @@ export function normalizeImportRow(row: ImportRow): NormalizedImportRow {
 	};
 }
 
-export function planImport(
+export async function planImport(
 	accountId: string,
 	rows: ImportRow[],
-): { newRows: NormalizedImportRow[]; duplicates: number } {
-	const existing = new Map<string, number>();
-	for (const tx of db
+	executor: Executor = db,
+): Promise<{ newRows: NormalizedImportRow[]; duplicates: number }> {
+	const existingRows = await executor
 		.select({
 			date: transactions.date,
 			payment: transactions.payment,
@@ -59,7 +59,9 @@ export function planImport(
 		})
 		.from(transactions)
 		.where(eq(transactions.account_id, accountId))
-		.all()) {
+		.all();
+	const existing = new Map<string, number>();
+	for (const tx of existingRows) {
 		const key = matchKey(tx.date, tx.payment, tx.deposit, tx.notes ?? "");
 		existing.set(key, (existing.get(key) ?? 0) + 1);
 	}
@@ -90,17 +92,18 @@ export function planImport(
  * doesn't exist yet. Caches within the batch so repeated names in the same
  * import don't race the categories.name unique constraint.
  */
-function resolveOrCreateCategory(
+async function resolveOrCreateCategory(
 	categoryName: string,
 	groupName: string | undefined,
 	categoryCache: Map<string, string>,
 	groupCache: Map<string, string>,
-): string {
+	executor: Executor = db,
+): Promise<string> {
 	const cacheKey = categoryName.toLowerCase();
 	const cached = categoryCache.get(cacheKey);
 	if (cached) return cached;
 
-	const existing = db
+	const existing = await executor
 		.select({ id: categories.id })
 		.from(categories)
 		.where(sql`lower(${categories.name}) = ${cacheKey}`)
@@ -115,7 +118,7 @@ function resolveOrCreateCategory(
 		const groupKey = groupName.toLowerCase();
 		groupId = groupCache.get(groupKey) ?? null;
 		if (!groupId) {
-			const existingGroup = db
+			const existingGroup = await executor
 				.select({ id: category_group.id })
 				.from(category_group)
 				.where(sql`lower(${category_group.name}) = ${groupKey}`)
@@ -123,7 +126,8 @@ function resolveOrCreateCategory(
 			groupId = existingGroup?.id ?? null;
 			if (!groupId) {
 				groupId = crypto.randomUUID();
-				db.insert(category_group)
+				await executor
+					.insert(category_group)
 					.values({ id: groupId, name: groupName })
 					.run();
 			}
@@ -132,7 +136,8 @@ function resolveOrCreateCategory(
 	}
 
 	const categoryId = crypto.randomUUID();
-	db.insert(categories)
+	await executor
+		.insert(categories)
 		.values({ id: categoryId, name: categoryName, group_id: groupId })
 		.run();
 	categoryCache.set(cacheKey, categoryId);
@@ -141,26 +146,28 @@ function resolveOrCreateCategory(
 
 /** Imports CSV rows (decimal amounts) into an account, skipping rows that
  * already exist there. */
-export function importCsvRows(
+export async function importCsvRows(
 	accountId: string,
 	rows: ImportRow[],
-): { inserted: number; duplicates: number } {
-	return db.transaction(() => {
-		const plan = planImport(accountId, rows);
+): Promise<{ inserted: number; duplicates: number }> {
+	return withTransaction(async (tx) => {
+		const plan = await planImport(accountId, rows, tx);
 		const categoryCache = new Map<string, string>();
 		const groupCache = new Map<string, string>();
 
 		for (const { row, date, payment, deposit, notes } of plan.newRows) {
 			const categoryId = row.category_name
-				? resolveOrCreateCategory(
+				? await resolveOrCreateCategory(
 						row.category_name,
 						row.category_group_name,
 						categoryCache,
 						groupCache,
+						tx,
 					)
 				: (row.category_id ?? null);
 
-			db.insert(transactions)
+			await tx
+				.insert(transactions)
 				.values({
 					id: crypto.randomUUID(),
 					payment,

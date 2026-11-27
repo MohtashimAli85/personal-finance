@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
 import "./app.css";
 import "./fonts.css";
+import { bootstrapDatabase } from "@/lib/db/bootstrap-shared";
 import { migrate } from "./db/migrate";
 import DatabaseErrorPage from "./pages/database-error-page";
 import { router } from "./router";
@@ -12,6 +13,7 @@ async function start() {
 	const root = createRoot(document.getElementById("root") as HTMLElement);
 	try {
 		await migrate();
+		await bootstrapDatabase();
 		if (import.meta.env.DEV || import.meta.env.TAURI_ENV_DEBUG === "true") {
 			try {
 				const config = await invoke<{ import_path?: string } | null>(

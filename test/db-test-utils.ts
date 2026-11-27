@@ -21,7 +21,7 @@ export async function createTestDb() {
 
 	const dbModule = await import("@/lib/db");
 	const { ensureDatabaseReady } = await import("@/lib/db/bootstrap");
-	ensureDatabaseReady();
+	await ensureDatabaseReady();
 	const schema = await import("@/lib/db/schema");
 	const { accountBalance } = await import("@/lib/balance");
 	const { db, sqlite } = dbModule;

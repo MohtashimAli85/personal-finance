@@ -1,0 +1,52 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"paths": {
+			"@/lib/db": ["./tauri/src/db/index.ts"],
+			"@/*": ["./*"],
+			"@/components/*": ["./components/*"]
+		}
+	},
+	"include": [
+		"lib/**/*.ts",
+		"lib/**/*.tsx",
+		"tauri/**/*.ts",
+		"tauri/**/*.tsx",
+		"global.d.ts"
+	],
+	"exclude": [
+		"node_modules",
+		"tauri/dist",
+		"tauri/src-tauri/target",
+		"tauri/src-tauri/gen",
+		"app/**",
+		"lib/db/client.ts",
+		"lib/db/index.ts",
+		"lib/db/shutdown.ts",
+		"lib/db/backup.ts",
+		"lib/db/restore.ts",
+		"lib/db/erase.ts",
+		"lib/db/bootstrap.ts",
+		"lib/actual-import.ts",
+		"lib/ai/approval.ts",
+		"lib/ai/errors.ts",
+		"lib/ai/fallback.ts",
+		"lib/ai/message-types.ts",
+		"lib/ai/models.ts",
+		"lib/ai/title.ts",
+		"lib/ai/tools.ts",
+		"lib/bank-parsers/ai.ts",
+		"lib/local-ai/download.ts",
+		"lib/local-ai/model-file.ts",
+		"lib/local-ai/session.ts",
+		"lib/mail/bank-sender-config.ts",
+		"lib/mail/credentials.ts",
+		"lib/mail/gmail-store.ts",
+		"lib/mail/imap.ts",
+		"lib/quick-add/pick-category.ts",
+		"lib/secrets.ts",
+		"lib/server-action.ts",
+		"lib/settings.ts",
+		"lib/zip.ts"
+	]
+}

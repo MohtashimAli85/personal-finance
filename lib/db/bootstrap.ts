@@ -1,19 +1,11 @@
-import { createHash } from "node:crypto";
 import path from "node:path";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { parseBankEmail } from "../bank-email-parse";
-import { db } from "./client";
-import { CREATE_INCOME_GROUP_TRIGGER } from "./income-trigger";
 import {
-	app_settings,
-	categories,
-	category_group,
-	gmail_messages,
-	transactions,
-} from "./schema";
-
-const uid = () => crypto.randomUUID();
+	bootstrapDatabase,
+	ensureIncomeGroupTrigger,
+	normalizeCategoryGroupState,
+} from "./bootstrap-shared";
+import { db } from "./client";
 
 export const migrationsFolder = () =>
 	process.env.APP_MIGRATIONS_PATH ?? path.join(process.cwd(), "drizzle");
@@ -22,220 +14,7 @@ export const runMigrations = () => {
 	migrate(db, { migrationsFolder: migrationsFolder() });
 };
 
-export const ensureIncomeGroupTrigger = () => {
-	db.run(sql.raw(CREATE_INCOME_GROUP_TRIGGER));
-};
-
-// Email transactions used to be keyed by a hash of (date, amount, description),
-// which collapsed genuinely distinct transactions that happened to match - two
-// equal ATM withdrawals in one sitting became one row. They are keyed by Gmail
-// message id now. This re-keys the rows written under the old scheme so that
-// re-reading a mailbox reconciles against them instead of duplicating them.
-// Runs once per database, recorded in app_settings, since it re-parses every
-// stored email. Safe to delete once every install has booted past it.
-const EMAIL_HASH_BACKFILL_KEY = "email_hash_backfill_done";
-
-const messageIdHash = (id: string) =>
-	createHash("sha256").update(id).digest("hex");
-
-const backfillEmailTransactionHashes = () => {
-	const done = db
-		.select({ key: app_settings.key })
-		.from(app_settings)
-		.where(eq(app_settings.key, EMAIL_HASH_BACKFILL_KEY))
-		.get();
-	if (done) return;
-	db.transaction(() => {
-		rekeyEmailTransactions();
-		db.insert(app_settings)
-			.values({ key: EMAIL_HASH_BACKFILL_KEY, value: new Date().toISOString() })
-			.run();
-	});
-};
-
-const rekeyEmailTransactions = () => {
-	const emailRows = db
-		.select({
-			id: gmail_messages.id,
-			from: gmail_messages.from,
-			subject: gmail_messages.subject,
-			date: gmail_messages.date,
-			body_text: gmail_messages.body_text,
-		})
-		.from(gmail_messages)
-		.all();
-	if (emailRows.length === 0) return;
-
-	const txRows = db
-		.select()
-		.from(transactions)
-		.where(eq(transactions.source, "email"))
-		.all();
-	if (txRows.length === 0) return;
-
-	const emailHashes = new Set(emailRows.map((row) => messageIdHash(row.id)));
-	const legacyRows = txRows.filter(
-		(row) => !row.external_hash || !emailHashes.has(row.external_hash),
-	);
-	if (legacyRows.length === 0) return;
-
-	// Group candidate emails by the facts that survived the parser changes.
-	const claimed = new Set(
-		txRows
-			.map((row) => row.external_hash)
-			.filter((hash): hash is string => Boolean(hash)),
-	);
-	const byFacts = new Map<string, string[]>();
-	for (const row of emailRows) {
-		const parsed = parseBankEmail({
-			from: row.from,
-			subject: row.subject,
-			body: row.body_text ?? "",
-			receivedAt: row.date,
-		}).transaction;
-		if (!parsed) continue;
-		const hash = messageIdHash(row.id);
-		if (claimed.has(hash)) continue;
-		const key = `${parsed.date}|${Math.round(parsed.amount * 100)}|${parsed.type}`;
-		const bucket = byFacts.get(key);
-		if (bucket) bucket.push(hash);
-		else byFacts.set(key, [hash]);
-	}
-
-	let rekeyed = 0;
-	for (const row of legacyRows) {
-		const type = row.payment != null ? "expense" : "income";
-		const amount = row.payment ?? row.deposit ?? 0;
-		const key = `${row.date}|${amount}|${type}`;
-		const bucket = byFacts.get(key);
-		const hash = bucket?.shift();
-		if (!hash) continue;
-
-		db.update(transactions)
-			.set({ external_hash: hash })
-			.where(eq(transactions.id, row.id))
-			.run();
-		rekeyed += 1;
-	}
-
-	if (rekeyed > 0) {
-		console.log(`Re-keyed ${rekeyed} imported transaction(s) to message ids.`);
-	}
-};
-
-export const normalizeCategoryGroupState = () => {
-	db.update(category_group)
-		.set({
-			is_income: sql`CASE WHEN lower(${category_group.name}) = 'income' THEN 1 ELSE 0 END`,
-		})
-		.where(
-			sql`lower(${category_group.name}) = 'income' OR ${category_group.is_income} = 1`,
-		)
-		.run();
-
-	const incomeGroups = db
-		.select({ id: category_group.id })
-		.from(category_group)
-		.where(eq(category_group.is_income, true))
-		.orderBy(asc(category_group.id))
-		.all();
-
-	if (incomeGroups.length > 1) {
-		const keepId = incomeGroups[0]?.id;
-		db.update(category_group)
-			.set({ is_income: false })
-			.where(
-				and(eq(category_group.is_income, true), ne(category_group.id, keepId)),
-			)
-			.run();
-	}
-
-	if (incomeGroups.length === 0) {
-		const incomeGroupId = uid();
-		db.insert(category_group)
-			.values({
-				id: incomeGroupId,
-				name: "Income",
-				sort_order: 9999,
-				is_income: true,
-			})
-			.run();
-
-		const existingIncomeCategory = db
-			.select({ id: categories.id })
-			.from(categories)
-			.where(sql`lower(${categories.name}) = 'income'`)
-			.get();
-
-		if (!existingIncomeCategory) {
-			db.insert(categories)
-				.values({
-					id: uid(),
-					name: "Income",
-					group_id: incomeGroupId,
-					sort_order: 1,
-				})
-				.run();
-		}
-	}
-
-	const allGroups = db
-		.select({ id: category_group.id, is_income: category_group.is_income })
-		.from(category_group)
-		.orderBy(asc(category_group.sort_order), asc(category_group.id))
-		.all();
-
-	let sortOrder = 1;
-	for (const group of allGroups) {
-		if (group.is_income) continue;
-		db.update(category_group)
-			.set({ sort_order: sortOrder })
-			.where(eq(category_group.id, group.id))
-			.run();
-		sortOrder += 1;
-	}
-
-	const incomeGroup = db
-		.select({ id: category_group.id })
-		.from(category_group)
-		.where(eq(category_group.is_income, true))
-		.limit(1)
-		.get();
-	if (incomeGroup) {
-		db.update(category_group)
-			.set({ sort_order: 9999 })
-			.where(eq(category_group.id, incomeGroup.id))
-			.run();
-	}
-
-	const groupsWithCategories = db
-		.select({ id: category_group.id })
-		.from(category_group)
-		.orderBy(asc(category_group.id))
-		.all();
-
-	for (const group of groupsWithCategories) {
-		const groupCategories = db
-			.select({ id: categories.id })
-			.from(categories)
-			.where(and(eq(categories.group_id, group.id)))
-			.orderBy(
-				asc(categories.sort_order),
-				asc(categories.name),
-				asc(categories.id),
-			)
-			.all();
-
-		let categoryOrder = 1;
-		for (const category of groupCategories) {
-			db.update(categories)
-				.set({ sort_order: categoryOrder })
-				.where(eq(categories.id, category.id))
-				.run();
-			categoryOrder += 1;
-		}
-	}
-};
+export { ensureIncomeGroupTrigger, normalizeCategoryGroupState };
 
 let ready = false;
 
@@ -244,13 +23,11 @@ let ready = false;
  * first call does anything. Called from instrumentation.ts before the server
  * takes requests, and from createTestDb in tests.
  */
-export const ensureDatabaseReady = () => {
+export const ensureDatabaseReady = async () => {
 	if (ready) return;
 	try {
 		runMigrations();
-		backfillEmailTransactionHashes();
-		normalizeCategoryGroupState();
-		ensureIncomeGroupTrigger();
+		await bootstrapDatabase(db);
 		ready = true;
 	} catch (error) {
 		console.error("Database bootstrap failed:", error);
