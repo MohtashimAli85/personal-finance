@@ -13,6 +13,8 @@ import {
 
 export const accounts = sqliteTable("accounts", {
 	id: text("id").primaryKey(),
+	updated_at: integer("updated_at").notNull().default(0),
+	deleted_at: integer("deleted_at"),
 	name: text("name").notNull().unique(),
 	account_type: text("account_type")
 		.$type<"on_budget" | "off_budget">()
@@ -32,6 +34,8 @@ export const category_group = sqliteTable(
 			.notNull()
 			.default(false),
 		hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
+		updated_at: integer("updated_at").notNull().default(0),
+		deleted_at: integer("deleted_at"),
 	},
 	(table) => [
 		uniqueIndex("idx_category_group_single_income")
@@ -42,6 +46,8 @@ export const category_group = sqliteTable(
 
 export const categories = sqliteTable("categories", {
 	id: text("id").primaryKey(),
+	updated_at: integer("updated_at").notNull().default(0),
+	deleted_at: integer("deleted_at"),
 	name: text("name").notNull().unique(),
 	group_id: text("group_id").references(() => category_group.id, {
 		onDelete: "set null",
@@ -58,6 +64,8 @@ export const transactions = sqliteTable(
 		account_id: text("account_id").references(() => accounts.id, {
 			onDelete: "cascade",
 		}),
+		updated_at: integer("updated_at").notNull().default(0),
+		deleted_at: integer("deleted_at"),
 		category_id: text("category_id").references(() => categories.id, {
 			onDelete: "set null",
 		}),
@@ -98,6 +106,8 @@ export const monthly_budgets = sqliteTable(
 			.references(() => categories.id, { onDelete: "cascade" }),
 		month: text("month").notNull(),
 		amount: integer("amount").notNull().default(0),
+		updated_at: integer("updated_at").notNull().default(0),
+		deleted_at: integer("deleted_at"),
 		carryover: integer("carryover", { mode: "boolean" })
 			.notNull()
 			.default(false),
@@ -113,6 +123,8 @@ export const monthly_budgets = sqliteTable(
 
 export const budget_months = sqliteTable("budget_months", {
 	month: text("month").primaryKey(),
+	updated_at: integer("updated_at").notNull().default(0),
+	deleted_at: integer("deleted_at"),
 	buffered: integer("buffered").notNull().default(0),
 	recurring_filled: integer("recurring_filled", { mode: "boolean" })
 		.notNull()
@@ -124,6 +136,8 @@ export const gmail_messages = sqliteTable(
 	{
 		id: text("id").primaryKey(),
 		thread_id: text("thread_id"),
+		updated_at: integer("updated_at").notNull().default(0),
+		deleted_at: integer("deleted_at"),
 		history_id: text("history_id"),
 		from: text("from"),
 		subject: text("subject"),
@@ -145,12 +159,15 @@ export const gmail_messages = sqliteTable(
 // Bank emails whose transaction the user rejected, so a re-sync skips them.
 export const rejected_bank_imports = sqliteTable("rejected_bank_imports", {
 	external_hash: text("external_hash").primaryKey(),
+	updated_at: integer("updated_at").notNull().default(0),
+	deleted_at: integer("deleted_at"),
 });
 
 export const gmail_sync_state = sqliteTable("gmail_sync_state", {
 	id: text("id").primaryKey(),
 	history_id: text("history_id"),
 	updated_at: text("updated_at").default(sql`(datetime('now'))`),
+	deleted_at: integer("deleted_at"),
 });
 
 export const bank_sender_configs = sqliteTable(
@@ -158,6 +175,8 @@ export const bank_sender_configs = sqliteTable(
 	{
 		id: text("id").primaryKey(),
 		sender_email: text("sender_email").notNull().unique(),
+		updated_at: integer("updated_at").notNull().default(0),
+		deleted_at: integer("deleted_at"),
 		account_name: text("account_name").notNull(),
 		account_id: text("account_id").references(() => accounts.id, {
 			onDelete: "set null",
@@ -172,10 +191,13 @@ export const app_settings = sqliteTable("app_settings", {
 	key: text("key").primaryKey(),
 	value: text("value").notNull(),
 	updated_at: text("updated_at").default(sql`(datetime('now'))`),
+	deleted_at: integer("deleted_at"),
 });
 
 export const goals = sqliteTable("goals", {
 	id: text("id").primaryKey(),
+	updated_at: integer("updated_at").notNull().default(0),
+	deleted_at: integer("deleted_at"),
 	name: text("name").notNull(),
 	target_amount: integer("target_amount").notNull(),
 	target_month: text("target_month"),
@@ -196,6 +218,7 @@ export const chats = sqliteTable(
 		title: text("title"),
 		created_at: text("created_at").default(sql`(datetime('now'))`),
 		updated_at: text("updated_at").default(sql`(datetime('now'))`),
+		deleted_at: integer("deleted_at"),
 	},
 	(table) => [index("idx_chats_updated_at").on(table.updated_at)],
 );
@@ -207,6 +230,8 @@ export const chat_messages = sqliteTable(
 		chat_id: text("chat_id")
 			.notNull()
 			.references(() => chats.id, { onDelete: "cascade" }),
+		updated_at: integer("updated_at").notNull().default(0),
+		deleted_at: integer("deleted_at"),
 		position: integer("position").notNull(),
 		role: text("role").notNull(),
 		parts: text("parts").notNull(),

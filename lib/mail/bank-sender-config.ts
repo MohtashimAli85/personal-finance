@@ -12,7 +12,12 @@ export interface BankSenderConfig {
 }
 
 function toConfig(
-	row: typeof bank_sender_configs.$inferSelect & { accountName: string },
+	row: Omit<
+		typeof bank_sender_configs.$inferSelect,
+		"updated_at" | "deleted_at"
+	> & {
+		accountName: string;
+	},
 ): BankSenderConfig {
 	return {
 		id: row.id,

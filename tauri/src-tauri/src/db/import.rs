@@ -530,6 +530,7 @@ mod tests {
     struct JournalEntry {
         tag: String,
         when: i64,
+        idx: i64,
     }
 
     #[derive(serde::Deserialize)]
@@ -542,12 +543,19 @@ mod tests {
     }
 
     fn apply_migrations(connection: &Connection) {
+        apply_migrations_up_to(connection, None);
+    }
+
+    pub(super) fn apply_migrations_up_to(connection: &Connection, max_idx: Option<i64>) {
         let journal_text = fs::read_to_string(drizzle_dir().join("meta/_journal.json")).unwrap();
         let journal: Journal = serde_json::from_str(&journal_text).unwrap();
         connection
             .execute_batch("CREATE TABLE IF NOT EXISTS __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)")
             .unwrap();
         for entry in &journal.entries {
+            if max_idx.is_some_and(|max| entry.idx > max) {
+                continue;
+            }
             let sql = fs::read_to_string(drizzle_dir().join(format!("{}.sql", entry.tag))).unwrap();
             for statement in sql.split("--> statement-breakpoint") {
                 if statement.trim().is_empty() {
@@ -814,5 +822,52 @@ mod tests {
         assert_eq!(fs::read(&source).unwrap(), source_before);
         assert_eq!(fs::read(&wal).unwrap(), wal_before);
         assert_eq!(fs::read(&shm).unwrap(), shm_before);
+    }
+}
+
+#[cfg(test)]
+mod older_source_tests {
+    use super::*;
+
+    #[test]
+    fn older_source_without_new_columns_imports_cleanly() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("source.sqlite");
+        let target = dir.path().join("target.sqlite");
+
+        let source_conn = Connection::open(&source).unwrap();
+        super::tests::apply_migrations_up_to(&source_conn, Some(12));
+        source_conn
+            .execute(
+                "INSERT INTO accounts (id, name) VALUES ('a', 'Checking')",
+                [],
+            )
+            .unwrap();
+        source_conn
+            .execute(
+                "INSERT INTO app_settings (key, value) VALUES ('k', 'v')",
+                [],
+            )
+            .unwrap();
+        drop(source_conn);
+
+        let key = [7u8; 32];
+        let mut target_conn = Connection::open(&target).unwrap();
+        target_conn
+            .pragma_update(None, "key", format!("x'{}'", hex::encode(key)))
+            .unwrap();
+        target_conn
+            .query_row("SELECT count(*) FROM sqlite_master", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .unwrap();
+        super::tests::apply_migrations_up_to(&target_conn, None);
+        target_conn
+            .pragma_update(None, "foreign_keys", "ON")
+            .unwrap();
+
+        let result = run_import(&mut target_conn, &source, false).unwrap();
+        assert!(result.tables.iter().any(|t| t.table == "accounts"));
+        assert!(result.tables.iter().any(|t| t.table == "app_settings"));
     }
 }

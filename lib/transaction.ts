@@ -26,6 +26,8 @@ const transactionSelect = {
 	source: transactions.source,
 	status: transactions.status,
 	transfer_id: transactions.transfer_id,
+	updated_at: transactions.updated_at,
+	deleted_at: transactions.deleted_at,
 	account_name: accounts.name,
 	category_name: categories.name,
 };

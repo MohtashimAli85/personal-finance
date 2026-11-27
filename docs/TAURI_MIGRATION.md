@@ -92,8 +92,20 @@ Code and full results are in `poc/tauri` on the `tauri-poc` branch.
      `tauri-plugin-fs`.
    - `lib/zip.ts` moves from `node:zlib` to `fflate`.
 9. **Ready for sync:**
-   - Every table gets `updated_at` and `deleted_at`, and deletes become soft.
-   - IDs are already text UUIDs.
+   - Every user-data table (14 total) has `updated_at` and `deleted_at`. IDs are
+     already text UUIDs. No tables are rebuilt; the migration uses only `ALTER
+     TABLE ADD COLUMN`, backfill, and triggers.
+   - On 11 tables `updated_at` is integer NOT NULL epoch milliseconds, backfilled
+     from `created_at` where present; a trigger updates it on insert when unset
+     and on update unless the update sets `updated_at` itself. On `app_settings`,
+     `chats`, and `gmail_sync_state` the existing `updated_at` is kept as UTC
+     `YYYY-MM-DD HH:MM:SS` text; only `deleted_at` was added. A trigger updates
+     `updated_at = datetime('now')` unless the update sets `updated_at`. The sync
+     layer normalises these two timestamp formats when it is built. `deleted_at`
+     is integer NULL. Existing text `created_at`, `received_at`, and `closed_at`
+     fields are unchanged.
+   - Soft delete and read filtering are not implemented here; that is Phase 2,
+     per module. `deleted_at` is only a column for now.
 10. **Branching:** the port happens on a long-lived `tauri` branch. `main` keeps the
     Electron app shippable with fixes only, and the branches merge at feature parity.
 
@@ -127,7 +139,7 @@ Android backup is disabled (`android:allowBackup="false"`); real backups come in
 | # | Phase | Main work | Estimate |
 |---|---|---|---|
 | 0 | Quick add on desktop | Done (`lib/quick-add`) | — |
-| 1 | Foundation | Tauri + Vite + Router + Tailwind/shadcn shell; Rust SQLCipher connection, OS secure-store key, `db_query`, migrations; drizzle proxy client; sync-ready columns; `/dev/import` copies a plaintext Electron `db.sqlite` into the encrypted database in one verified transaction | 1 week |
+| 1 | Foundation | Tauri + Vite + Router + Tailwind/shadcn shell; Rust SQLCipher connection, OS secure-store key, `db_query`, migrations; drizzle proxy client; sync-ready `updated_at`/`deleted_at` columns with no table rebuild; `/dev/import` copies a plaintext Electron `db.sqlite` into the encrypted database in one verified transaction | 1 week |
 | 2 | Core money screens | Async `lib` conversion with the write lock; Transactions (register, mobile list, undo), Budget, Goals, Dashboard; ported tests | 2 weeks |
 | 3 | AI | Rust model session with the cached prompt; safe download (one at a time + SHA-256); quick add; AI Coach over `tauri-plugin-http`; keys in the keychain | 1 week |
 | 4 | Bank emails | Rust IMAP, parsers reused, review flow, sync on open | 1 week |
