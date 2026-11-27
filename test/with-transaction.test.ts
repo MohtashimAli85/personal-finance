@@ -77,7 +77,7 @@ describe("withTransaction", () => {
 	it("a read started while a transaction is open does not see uncommitted rows", async () => {
 		const { withTransaction } = await import("@/lib/db");
 		const accountId = ctx.makeAccount({ name: "Wallet3" });
-		let resolveRelease: () => void;
+		let resolveRelease = () => {};
 		const released = new Promise<void>((resolve) => {
 			resolveRelease = resolve;
 		});
@@ -101,7 +101,7 @@ describe("withTransaction", () => {
 			.all();
 		// give the read a chance to settle if it is not blocked
 		await new Promise((resolve) => setTimeout(resolve, 50));
-		resolveRelease!();
+		resolveRelease();
 		await txPromise.catch(() => undefined);
 		const rows = await readPromise;
 		expect(rows).toHaveLength(0);

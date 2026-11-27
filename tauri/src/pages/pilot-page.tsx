@@ -1,3 +1,6 @@
+import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,13 +13,62 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { usePilotAccounts } from "./use-pilot-accounts";
-import { usePilotBenchmark } from "./use-pilot-benchmark";
+import { type BenchmarkSample, usePilotBenchmark } from "./use-pilot-benchmark";
 import { usePilotQuickAdd } from "./use-pilot-quick-add";
 
 export default function PilotPage() {
 	const { accounts, loading, refresh } = usePilotAccounts();
 	const quickAdd = usePilotQuickAdd(refresh);
 	const benchmark = usePilotBenchmark();
+	const startedRef = useRef(false);
+
+	useEffect(() => {
+		if (startedRef.current) return;
+		startedRef.current = true;
+		void (async () => {
+			try {
+				const config = await invoke<{
+					import_path: string;
+					output_path: string | null;
+				} | null>("dev_bench_config");
+				if (!config?.import_path) return;
+				const importResult = await invoke<{
+					tables: { table: string; rows: number }[];
+					skipped_secret_keys: string[];
+				}>("db_import", {
+					sourcePath: config.import_path,
+					replace: true,
+				});
+				const samples: BenchmarkSample[] = await benchmark.run();
+				const version = await getVersion().catch(() => "unknown");
+				const payload = {
+					importCounts: importResult.tables,
+					skippedSecretKeys: importResult.skipped_secret_keys,
+					medians: Object.fromEntries(samples.map((s) => [s.name, s.medianMs])),
+					minMax: Object.fromEntries(
+						samples.map((s) => [
+							s.name,
+							{ minMs: s.minMs, maxMs: s.maxMs, times: s.times },
+						]),
+					),
+					rowCounts: Object.fromEntries(
+						samples.map((s) => [s.name, s.rowCount ?? null]),
+					),
+					appVersion: version,
+					timestamp: new Date().toISOString(),
+				};
+				await invoke("dev_bench_finish", { json: JSON.stringify(payload) });
+			} catch (error) {
+				try {
+					await invoke("dev_bench_finish", {
+						json: JSON.stringify({ error: String(error) }),
+					});
+				} catch {
+					// ignore
+				}
+			}
+		})();
+	}, [benchmark]);
 
 	return (
 		<div className="flex flex-col gap-4 p-4">

@@ -4,6 +4,20 @@ use db::{DbHandle, KeySource, Method};
 use std::time::Duration;
 use tauri::Manager;
 
+#[cfg(debug_assertions)]
+#[derive(Clone)]
+struct DevBenchConfig {
+    import_path: Option<String>,
+    output_path: Option<String>,
+}
+
+#[cfg(debug_assertions)]
+#[derive(serde::Serialize)]
+struct DevBenchConfigPayload {
+    import_path: String,
+    output_path: Option<String>,
+}
+
 #[derive(Clone)]
 enum DatabaseState {
     Ready(DbHandle),
@@ -82,6 +96,36 @@ async fn db_import_plan(
         .map_err(|error| error.to_string())?
 }
 
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn dev_bench_config(config: tauri::State<'_, DevBenchConfig>) -> Option<DevBenchConfigPayload> {
+    config
+        .import_path
+        .clone()
+        .map(|import_path| DevBenchConfigPayload {
+            import_path,
+            output_path: config.output_path.clone(),
+        })
+}
+
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn dev_bench_finish(
+    config: tauri::State<'_, DevBenchConfig>,
+    app: tauri::AppHandle,
+    json: String,
+) -> Result<(), String> {
+    let output = config
+        .output_path
+        .clone()
+        .or_else(|| std::env::var("PF_BENCH_OUT").ok());
+    if let Some(path) = output {
+        std::fs::write(&path, json).map_err(|error| error.to_string())?;
+    }
+    app.exit(0);
+    Ok(())
+}
+
 #[tauri::command]
 fn db_status(db: tauri::State<'_, DatabaseState>) -> Result<db::DbStatus, String> {
     Ok(db.inner().handle()?.status())
@@ -120,7 +164,7 @@ fn key_source(directory: std::path::PathBuf) -> Box<dyn KeySource> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let directory = match app.path().app_data_dir() {
@@ -151,17 +195,42 @@ pub fn run() {
                 Err(message) => DatabaseState::Unavailable(message),
             };
             app.manage(state);
+            #[cfg(debug_assertions)]
+            {
+                let bench = DevBenchConfig {
+                    import_path: std::env::var("PF_BENCH_IMPORT").ok(),
+                    output_path: std::env::var("PF_BENCH_OUT").ok(),
+                };
+                app.manage(bench);
+            }
             Ok(())
-        })
-        .invoke_handler(tauri::generate_handler![
-            db_begin,
-            db_exec,
-            db_commit,
-            db_rollback,
-            db_status,
-            db_import,
-            db_import_plan
-        ])
+        });
+
+    #[cfg(debug_assertions)]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        db_begin,
+        db_exec,
+        db_commit,
+        db_rollback,
+        db_status,
+        db_import,
+        db_import_plan,
+        dev_bench_config,
+        dev_bench_finish
+    ]);
+
+    #[cfg(not(debug_assertions))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        db_begin,
+        db_exec,
+        db_commit,
+        db_rollback,
+        db_status,
+        db_import,
+        db_import_plan
+    ]);
+
+    builder
         .run(tauri::generate_context!())
         .expect("error while running the app");
 }

@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
@@ -11,6 +12,18 @@ async function start() {
 	const root = createRoot(document.getElementById("root") as HTMLElement);
 	try {
 		await migrate();
+		if (import.meta.env.DEV || import.meta.env.TAURI_ENV_DEBUG === "true") {
+			try {
+				const config = await invoke<{ import_path?: string } | null>(
+					"dev_bench_config",
+				);
+				if (config?.import_path) {
+					history.replaceState(null, "", "/dev/pilot?autorun=1");
+				}
+			} catch {
+				// ignore
+			}
+		}
 		root.render(
 			<StrictMode>
 				<RouterProvider router={router} />

@@ -168,3 +168,21 @@ Total: about 6–8 weeks of focused work.
 
 - Sync itself: rows already carry `updated_at` and `deleted_at`, and last write wins.
 - iOS.
+
+## Phase 2 pilot findings
+
+Automated benchmark not obtained.
+
+Two unattended attempts were made on this Mac (darwin, arm64) on 2026-11-28. Each attempt copied `~/Documents/GitHub/personal-finance/db.sqlite` (+ `-wal`, `-shm`) into a temp folder (read-only copy; original not modified), then ran `PF_BENCH_IMPORT=<copy> PF_BENCH_OUT=<temp>/out.json pnpm tauri:dev` as a background process tracked by PID, with a 5-minute timeout. In both attempts the Tauri dev app started but `/dev/pilot` did not produce `out.json`; the started process trees were stopped by their PIDs only. No real timing numbers were collected.
+
+Reason: the in-app autorun path (main.tsx debug check of `dev_bench_config` → `history.replaceState` to `/dev/pilot?autorun=1` → pilot page imports, benchmarks, calls `dev_bench_finish`) did not complete in the unattended dev window. There was no visible frontend console to diagnose the failure. The manual benchmark button remains on `/dev/pilot` in debug builds, and the debug-only `dev_bench_config`/`dev_bench_finish` commands are compiled only with `#[cfg(debug_assertions)]`.
+
+Verdict: no measured bridge timing data yet, so there is no evidence for or against the 100 ms "feels instant" budget. Before closing Phase 2, run the `/dev/pilot` benchmark manually against a copy of a real-sized database and record medians/min/max/row counts here.
+
+### Pitfalls found in 2a/2b (must follow in next conversions)
+
+- `Executor` argument last: converted `lib/*.ts` read/write helpers take `(args..., executor: Executor = db)`.
+- `withTransaction` callbacks await only DB calls; no side effects that should not roll back.
+- No static AI imports from `lib/` paths that pull server-only/runtime-specific code into the Tauri bundle; keep AI fallback injectable.
+- Drizzle/sqlite-proxy `.get()` returns `undefined` for no row, not `null` - normalize where callers expect `null`.
+- Booleans and `undefined` params: pass SQLite-safe values through the proxy; booleans as 0/1, avoid `undefined` where a bind value is required.
