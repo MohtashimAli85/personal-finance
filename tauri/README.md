@@ -50,3 +50,11 @@ The APK lands in
   header, theme and navigation reuse the existing components unchanged.
 - `router.refresh()` is intentionally not shimmed; Phase 2 adds real route
   revalidation.
+- The database key is generated once into `<app_data>/db.key` by `FileKeySource`
+  (mode 0600) and applied as `PRAGMA key = "x'<hex>'"`. This is interim: Phase 1c
+  replaces it with macOS Keychain / Android Keystore. The database file is
+  `<app_data>/finance.sqlite`. `db_begin`, `db_exec`, `db_commit`, `db_rollback`
+  and `db_status` are the Rust commands behind `tauri/src/db/client.ts` and
+  `withTransaction`.
+- `/dev/db` is a dev-only self-test page for the database. It is available in Vite
+  dev builds and in Tauri debug builds through `TAURI_ENV_DEBUG`.

@@ -34,13 +34,24 @@ Code and full results are in `poc/tauri` on the `tauri-poc` branch.
      move over as they are.
 2. **Data:** keep the drizzle schema and the `lib/*.ts` queries in TypeScript,
    running in the WebView.
-   - drizzle's `sqlite-proxy` driver sends each query to a single Rust command,
-     `db_query(sql, params, method)`, which runs it on the SQLCipher connection.
-   - This reuses ~26k lines instead of rewriting them in Rust.
+   - The Rust side owns one SQLCipher connection on a dedicated worker thread.
+     TypeScript talks to it through `db_begin`, `db_exec`, `db_commit`,
+     `db_rollback` and `db_status`, with drizzle's `sqlite-proxy` driver.
+   - `db_begin` uses `BEGIN IMMEDIATE` and returns a `tx_id`; `db_exec` carries
+     that `tx_id` for statements that belong to the transaction. Statements without
+     it queue on the worker until the transaction ends, so a transaction cannot be
+     joined by an unrelated query and a second `begin` cannot start.
+   - `withTransaction` in `tauri/src/db/client.ts` owns begin, commit and rollback.
+     An idle transaction is rolled back after 30 seconds, and any transaction left
+     open at startup is rolled back.
+   - The key is loaded through a `KeySource` abstraction. For now `FileKeySource`
+     stores 32 random bytes in `<app_data>/db.key` with mode 0600; Phase 1c replaces
+     it with macOS Keychain / Android Keystore.
+   - Migrations reuse the existing `drizzle/` journal and SQL files through
+     `tauri/src/db/migrate.ts`, so a database migrated by the Electron app is
+     recognised as up to date.
    - Cost: the 170 synchronous `.all()/.get()/.run()` calls become `await`, and the
      26 `db.transaction` blocks become async.
-   - A JS write lock runs writes one at a time, so two transactions never interleave
-     on the one connection.
    - Tests keep `createTestDb()` through a proxy wrapped around better-sqlite3 in
      Node, so the existing suite carries over.
 3. **Writes:** the server actions in `app/actions/**/mutations.ts` become plain async
@@ -91,8 +102,14 @@ Total: about 6–8 weeks of focused work.
 
 ## Risks
 
-- **Async transactions over IPC:** the write lock is required, and needs a test of
-  concurrent writes.
+- **Async transactions over IPC:** handled by the Rust worker. A `tx_id` per
+  transaction serialises the connection: statements without it queue, a transaction
+  idle for more than 30 seconds auto-rolls back, and a transaction left open at
+  startup rolls back. Concurrent writes are covered by the worker tests and the
+  self-test page.
+- **Consequence for Phase 2:** all 26 `db.transaction` calls across 15 files in
+  `lib/` use the global `db` inside their callback today, so every one must take an
+  explicit `tx`/`Executor` argument. This is more than adding `await`.
 - **Low-RAM phones:** offer the on-device model only on devices with enough memory,
   and unload it when the app goes to the background.
 - **Gmail:** IMAP with an app password works from a phone, but Google may tighten it;

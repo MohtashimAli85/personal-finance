@@ -7,6 +7,7 @@ const host = process.env.TAURI_DEV_HOST;
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
 export default defineConfig({
+	envPrefix: ["VITE_", "TAURI_ENV_"],
 	root: import.meta.dirname,
 	plugins: [
 		tailwindcss(),

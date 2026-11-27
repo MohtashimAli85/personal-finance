@@ -3,6 +3,19 @@ import AppLayout from "./app-layout";
 import NotFoundPage from "./pages/not-found-page";
 import PlaceholderPage from "./pages/placeholder-page";
 
+const devRoutes =
+	import.meta.env.DEV || import.meta.env.TAURI_ENV_DEBUG === "true"
+		? [
+				{
+					path: "dev/db",
+					lazy: () =>
+						import("./pages/db-self-test-page").then((module) => ({
+							Component: module.default,
+						})),
+				},
+			]
+		: [];
+
 export const router = createBrowserRouter([
 	{
 		path: "/",
@@ -26,6 +39,7 @@ export const router = createBrowserRouter([
 			{ path: "chat", element: <PlaceholderPage title="AI Coach" /> },
 			{ path: "chat/:id", element: <PlaceholderPage title="AI Coach" /> },
 			{ path: "settings", element: <PlaceholderPage title="Settings" /> },
+			...devRoutes,
 			{ path: "*", element: <NotFoundPage /> },
 		],
 	},
