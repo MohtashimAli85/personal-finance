@@ -1573,6 +1573,429 @@ async function main() {
 			);
 		}
 
+		// Scenario: /bank-transactions loads pending list and correct counts
+		try {
+			resetTracking();
+			await page.setViewportSize({ width: 1280, height: 800 });
+			await fetch(`${bridgeInfo.url}/invoke`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					cmd: "secret_set",
+					args: { name: "mail_app_password", value: "test-password" },
+				}),
+			});
+			await page.goto(`${viteUrl}/bank-transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Review 4 transactions"),
+				{ timeout: 60000 },
+			);
+			const body = (await page.locator("body").textContent()) ?? "";
+			const ok =
+				body.includes("Review 4 transactions") &&
+				body.includes("CARREFOUR MALL") &&
+				body.includes("AHMED KHAN") &&
+				body.includes("SALARY NOVEMBER") &&
+				body.includes("DARAZ.PK") &&
+				body.includes("K.SPORTS") &&
+				body.includes("To review");
+			await screenshot("bank-transactions-pending.png");
+			record(
+				"/bank-transactions loads pending list and correct counts",
+				ok,
+				ok ? "pending list and counts visible" : body.slice(0, 200),
+			);
+			assertNoTrackingIssues(
+				"/bank-transactions loads pending list and correct counts",
+			);
+		} catch (error) {
+			await screenshot("bank-transactions-pending-fail.png");
+			record(
+				"/bank-transactions loads pending list and correct counts",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: accept one pending item and see it in the account's transactions
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/bank-transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("CARREFOUR MALL"),
+				{ timeout: 60000 },
+			);
+			const row = page.locator("li").filter({ hasText: "CARREFOUR MALL" });
+			await row.getByRole("button", { name: "Accept" }).click();
+			try {
+				await page.waitForFunction(
+					() => document.body.textContent?.includes("Review 3 transactions"),
+					{ timeout: 60000 },
+				);
+			} catch (waitError) {
+				const body = (await page.locator("body").innerText()) ?? "";
+				throw new Error(
+					`${String(waitError)} | issues: ${trackingIssues().join(" | ").slice(0, 200)} | body: ${body.slice(0, 300)}`,
+				);
+			}
+			await page.goto(`${viteUrl}/transactions/seed-0001`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("CARREFOUR MALL"),
+				{ timeout: 60000 },
+			);
+			const txBody = (await page.locator("body").textContent()) ?? "";
+			const ok =
+				txBody.includes("CARREFOUR MALL") &&
+				txBody.includes("1,250.00") &&
+				txBody.includes("Groceries");
+			await screenshot("bank-transactions-accepted.png");
+			record(
+				"accept one pending item and see it in the account's transactions with the right amount and category handling",
+				ok,
+				ok ? "accepted transaction visible in account" : txBody.slice(0, 200),
+			);
+			assertNoTrackingIssues(
+				"accept one pending item and see it in the account's transactions with the right amount and category handling",
+			);
+		} catch (error) {
+			const body = await page
+				.locator("body")
+				.innerText()
+				.catch(() => "");
+			const issues = trackingIssues().join(" | ");
+			let dbInfo = "";
+			try {
+				const res = await fetch(`${bridgeInfo.url}/invoke`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						cmd: "db_exec",
+						args: {
+							sql: "SELECT id, notes, status, source FROM transactions WHERE source='email' ORDER BY id",
+							params: [],
+							method: "all",
+						},
+					}),
+				});
+				dbInfo = await res.text();
+			} catch {}
+			await screenshot("bank-transactions-accepted-fail.png");
+			record(
+				"accept one pending item and see it in the account's transactions with the right amount and category handling",
+				false,
+				`${String(error).slice(0, 200)} | issues: ${issues.slice(0, 100)} | db: ${dbInfo.slice(0, 300)} | body: ${String(body).slice(0, 300)}`,
+			);
+		}
+
+		// Scenario: reject one pending item and see it leave the list
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/bank-transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("AHMED KHAN"),
+				{ timeout: 60000 },
+			);
+			const row = page.locator("li").filter({ hasText: "AHMED KHAN" });
+			await row.getByRole("button", { name: "Reject" }).click();
+			await page.waitForFunction(
+				() => !document.body.textContent?.includes("AHMED KHAN"),
+				{ timeout: 60000 },
+			);
+			const body = (await page.locator("body").textContent()) ?? "";
+			const ok = !body.includes("AHMED KHAN");
+			await screenshot("bank-transactions-rejected.png");
+			record(
+				"reject one and see it leave the list",
+				ok,
+				ok ? "rejected item removed" : body.slice(0, 200),
+			);
+			assertNoTrackingIssues("reject one and see it leave the list");
+		} catch (error) {
+			await screenshot("bank-transactions-rejected-fail.png");
+			record("reject one and see it leave the list", false, String(error));
+		}
+
+		// Scenario: bulk accept
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/bank-transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("SALARY NOVEMBER"),
+				{ timeout: 60000 },
+			);
+			for (const name of ["SALARY NOVEMBER", "DARAZ.PK"]) {
+				await page
+					.locator("li")
+					.filter({ hasText: name })
+					.getByRole("checkbox", { name: "Select transaction" })
+					.click();
+			}
+			try {
+				await page.waitForFunction(
+					() => document.body.textContent?.includes("2 selected"),
+					{ timeout: 60000 },
+				);
+			} catch (waitError) {
+				const body = (await page.locator("body").innerText()) ?? "";
+				throw new Error(
+					`${String(waitError)} | issues: ${trackingIssues().join(" | ").slice(0, 200)} | body: ${body.slice(0, 300)}`,
+				);
+			}
+			await page
+				.locator("div")
+				.filter({ hasText: /^2 selected/ })
+				.getByRole("button", { name: "Accept" })
+				.click();
+			await page.waitForFunction(
+				() =>
+					!document.body.textContent?.includes("SALARY NOVEMBER") &&
+					!document.body.textContent?.includes("DARAZ.PK"),
+				{ timeout: 60000 },
+			);
+			const body = (await page.locator("body").textContent()) ?? "";
+			const ok =
+				!body.includes("SALARY NOVEMBER") && !body.includes("DARAZ.PK");
+			await screenshot("bank-transactions-bulk-accept.png");
+			record("bulk accept", ok, ok ? "bulk accepted" : body.slice(0, 200));
+			assertNoTrackingIssues("bulk accept");
+		} catch (error) {
+			const body = await page
+				.locator("body")
+				.innerText()
+				.catch(() => "");
+			const issues = trackingIssues().join(" | ");
+			let dbInfo = "";
+			try {
+				const res = await fetch(`${bridgeInfo.url}/invoke`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						cmd: "db_exec",
+						args: {
+							sql: "SELECT id, notes, status, source FROM transactions WHERE source='email' ORDER BY id",
+							params: [],
+							method: "all",
+						},
+					}),
+				});
+				dbInfo = await res.text();
+			} catch {}
+			await screenshot("bank-transactions-bulk-accept-fail.png");
+			record(
+				"bulk accept",
+				false,
+				`${String(error).slice(0, 200)} | issues: ${issues.slice(0, 100)} | db: ${dbInfo.slice(0, 300)} | body: ${String(body).slice(0, 300)}`,
+			);
+		}
+
+		// Scenario: open the senders sheet and change a sender config
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/bank-transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Senders"),
+				{ timeout: 60000 },
+			);
+			await page.getByRole("button", { name: /Senders/i }).click();
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Bank email settings"),
+				{ timeout: 60000 },
+			);
+			await page
+				.getByRole("switch", { name: "Import from alerts@hbl.example" })
+				.click();
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Paused"),
+				{ timeout: 60000 },
+			);
+			await screenshot("bank-transactions-senders.png");
+			record(
+				"open the senders sheet and change a sender config",
+				true,
+				"sender toggled",
+			);
+			assertNoTrackingIssues(
+				"open the senders sheet and change a sender config",
+			);
+		} catch (error) {
+			await screenshot("bank-transactions-senders-fail.png");
+			record(
+				"open the senders sheet and change a sender config",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: disabled sync/connect controls show their message
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/bank-transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() =>
+					document.body.textContent?.includes(
+						"Mail sync isn't available in this app yet.",
+					),
+				{ timeout: 60000 },
+			);
+			const syncDisabled = await page
+				.getByRole("button", { name: /Sync bank emails/i })
+				.isDisabled();
+			const body = (await page.locator("body").textContent()) ?? "";
+			await screenshot("bank-transactions-unavailable.png");
+
+			await fetch(`${bridgeInfo.url}/invoke`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					cmd: "secret_delete",
+					args: { name: "mail_app_password" },
+				}),
+			});
+			await fetch(`${bridgeInfo.url}/invoke`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					cmd: "db_exec",
+					args: {
+						sql: "DELETE FROM app_settings WHERE key = ?",
+						params: ["mail_email"],
+						method: "run",
+					},
+				}),
+			});
+			await page.goto(`${viteUrl}/bank-transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Connect your Gmail"),
+				{ timeout: 60000 },
+			);
+			const connectBody = (await page.locator("body").textContent()) ?? "";
+			const connectDisabled = await page
+				.getByRole("button", { name: "Connect" })
+				.isDisabled();
+
+			await fetch(`${bridgeInfo.url}/invoke`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					cmd: "db_exec",
+					args: {
+						sql: "INSERT OR REPLACE INTO app_settings(key, value) VALUES(?, ?)",
+						params: ["mail_email", "you@example.com"],
+						method: "run",
+					},
+				}),
+			});
+			await fetch(`${bridgeInfo.url}/invoke`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					cmd: "secret_set",
+					args: { name: "mail_app_password", value: "test-password" },
+				}),
+			});
+
+			const ok =
+				syncDisabled &&
+				body.includes("Mail sync isn't available in this app yet.") &&
+				body.includes("AI refine isn't available in this app yet.") &&
+				connectDisabled &&
+				connectBody.includes("Mail sync isn't available in this app yet.");
+			record(
+				"the disabled sync/connect controls show their message",
+				ok,
+				`syncDisabled=${syncDisabled} connectDisabled=${connectDisabled}`,
+			);
+			assertNoTrackingIssues(
+				"the disabled sync/connect controls show their message",
+			);
+		} catch (error) {
+			await fetch(`${bridgeInfo.url}/invoke`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					cmd: "db_exec",
+					args: {
+						sql: "INSERT OR REPLACE INTO app_settings(key, value) VALUES(?, ?)",
+						params: ["mail_email", "you@example.com"],
+						method: "run",
+					},
+				}),
+			}).catch(() => {});
+			await fetch(`${bridgeInfo.url}/invoke`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					cmd: "secret_set",
+					args: { name: "mail_app_password", value: "test-password" },
+				}),
+			}).catch(() => {});
+			await screenshot("bank-transactions-unavailable-fail.png");
+			record(
+				"the disabled sync/connect controls show their message",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: bank transactions phone-width screenshots in light and dark
+		try {
+			resetTracking();
+			for (const theme of ["light", "dark"] as const) {
+				await page.setViewportSize({ width: 390, height: 844 });
+				await page.evaluate((t) => localStorage.setItem("theme", t), theme);
+				await page.goto(`${viteUrl}/bank-transactions`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await page.waitForFunction(
+					() => document.body.textContent?.includes("Bank transactions"),
+					{ timeout: 60000 },
+				);
+				await delay(500);
+				await screenshot(`bank-transactions-${theme}-390x844.png`);
+			}
+			await page.setViewportSize({ width: 1280, height: 800 });
+			record(
+				"bank transactions phone-width screenshots in light and dark",
+				true,
+				"bank-transactions-light-390x844.png, bank-transactions-dark-390x844.png",
+			);
+			assertNoTrackingIssues(
+				"bank transactions phone-width screenshots in light and dark",
+			);
+		} catch (error) {
+			await screenshot("bank-transactions-phone-fail.png");
+			record(
+				"bank transactions phone-width screenshots in light and dark",
+				false,
+				String(error),
+			);
+		}
+
 		// Scenario: app shell renders in light and dark theme and at phone width (390x844)
 		try {
 			await page.setViewportSize({ width: 1280, height: 800 });

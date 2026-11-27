@@ -65,6 +65,38 @@ export default defineConfig({
 				),
 			},
 			{
+				find: /^@\/app\/actions\/bank\/sync$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/bank-sync.ts",
+				),
+			},
+			{
+				find: /^@\/app\/actions\/bank\/mutations$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/bank-mutations.ts",
+				),
+			},
+			{
+				find: /^@\/app\/actions\/bank\/ai-refine$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/bank-ai-refine.ts",
+				),
+			},
+			{
+				find: /^@\/lib\/mail\/imap$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/mail-imap.ts",
+				),
+			},
+			{
+				find: /^@\/lib\/secrets$/,
+				replacement: path.resolve(import.meta.dirname, "src/shims/secrets.ts"),
+			},
+			{
 				find: "server-only",
 				replacement: path.resolve(
 					import.meta.dirname,

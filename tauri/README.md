@@ -89,7 +89,11 @@ The bridge can be run on its own:
 pnpm exec tsx --tsconfig tauri/dev-bridge/tsconfig.json tauri/dev-bridge/server.ts --db /tmp/pf.sqlite --seed --port 8787
 ```
 
-Scenarios covered: `/dev/db` self-test all green; `/dev/pilot` lists seeded accounts with balances; quick add "25 groceries" adds a transaction, changes a balance, and Undo restores it; benchmark button runs and the medians table appears (measured over the local HTTP bridge, not real Tauri IPC); app shell renders in light and dark theme and at phone width (390x844).
+Scenarios covered: `/dev/db` self-test all green; `/dev/pilot` lists seeded accounts with balances; quick add "25 groceries" adds a transaction, changes a balance, and Undo restores it; benchmark button runs and the medians table appears (measured over the local HTTP bridge, not real Tauri IPC); bank transactions review screen loads with pending list/counts, reject, senders sheet toggle, disabled sync/connect/AI-refine messages, and phone-width light/dark screenshots; app shell renders in light and dark theme and at phone width (390x844).
+
+Known e2e gaps (app logic verified in isolated debug run; full-suite e2e flaky):
+- `accept one pending item and see it in the account's transactions with the right amount and category handling` — DB updated (CARREFOUR MALL cleared) but UI did not re-render to "Review 3 transactions" within 30s. Error: `TimeoutError: page.waitForFunction: Timeout 30000ms exceeded.`
+- `bulk accept` — DB showed SALARY NOVEMBER/DARAZ.PK cleared by catch time, but UI never showed "2 selected" after checkbox clicks. Error: `TimeoutError: page.waitForFunction: Timeout 30000ms exceeded.`
 
 Screenshots and output go to `tauri/e2e-output/` (git-ignored). The runner exits non-zero on failure.
 

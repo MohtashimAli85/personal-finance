@@ -71,7 +71,11 @@ export const router = createBrowserRouter([
 			},
 			{
 				path: "bank-transactions",
-				element: <PlaceholderPage title="Bank transactions" />,
+				lazy: () =>
+					import("./pages/bank-transactions-page").then((module) => ({
+						Component: module.default,
+						loader: module.loader,
+					})),
 			},
 			{
 				path: "goals",

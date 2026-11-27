@@ -1,12 +1,17 @@
+import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
 	accounts,
+	app_settings,
+	bank_sender_configs,
 	budget_months,
 	categories,
 	category_group,
+	gmail_messages,
 	goals,
 	monthly_budgets,
+	rejected_bank_imports,
 	transactions,
 } from "@/lib/db/schema";
 
@@ -225,4 +230,204 @@ export async function seedDevBridgeFixture() {
 			notes: "Three months of expenses",
 		})
 		.run();
+
+	await seedBankTransactions();
+}
+
+function hashEmailId(emailId: string) {
+	return createHash("sha256").update(emailId).digest("hex");
+}
+
+async function seedBankTransactions() {
+	const { parseBankEmail } = await import("@/lib/bank-email-parse");
+
+	await db
+		.insert(app_settings)
+		.values({ key: "mail_email", value: "you@example.com" })
+		.onConflictDoNothing()
+		.run();
+
+	const senderConfigs = [
+		{
+			id: uid(200),
+			sender_email: "alerts@hbl.example",
+			account_name: "Checking",
+			account_id: uid(1),
+			enabled: true,
+			created_at: "2026-11-01T00:00:00.000Z",
+		},
+		{
+			id: uid(201),
+			sender_email: "notify@meezan.example",
+			account_name: "Savings",
+			account_id: uid(2),
+			enabled: true,
+			created_at: "2026-11-01T00:00:00.000Z",
+		},
+	];
+	for (const config of senderConfigs) {
+		await db.insert(bank_sender_configs).values(config).run();
+	}
+
+	const parsedEmails = [
+		{
+			id: uid(300),
+			from: "HBL Alerts <alerts@hbl.example>",
+			subject: "Transaction alert",
+			body: "Dear Customer, PKR 1,250.00 is Debited from your account xxx1234 with the following details: Merchant Name : CARREFOUR MALL Branch : MAIN BR Transaction Date : 15-Nov-2026 Transaction Time : 14:20",
+			date: "Sat, 15 Nov 2026 14:20:00 +0500",
+			internalDate: String(Date.parse("2026-11-15T09:20:00Z")),
+			accountId: uid(1),
+			status: "pending" as const,
+			categoryId: uid(20),
+		},
+		{
+			id: uid(301),
+			from: "HBL Alerts <alerts@hbl.example>",
+			subject: "Transaction alert",
+			body: "Dear Customer, PKR 3,500.00 sent from your account xxx1234 with the following details: Beneficiary Account Title: : AHMED KHAN Branch : MAIN BR Transaction Date : 18-Nov-2026 Transaction Time : 10:05",
+			date: "Tue, 18 Nov 2026 10:05:00 +0500",
+			internalDate: String(Date.parse("2026-11-18T05:05:00Z")),
+			accountId: uid(1),
+			status: "pending" as const,
+			categoryId: null,
+		},
+		{
+			id: uid(302),
+			from: "Meezan Alerts <notify@meezan.example>",
+			subject: "Account credited",
+			body: "Your account has been credited with Rs. 85,000.00 on 05/11/2026. Narration: SALARY NOVEMBER",
+			date: "Thu, 05 Nov 2026 09:00:00 +0500",
+			internalDate: String(Date.parse("2026-11-05T04:00:00Z")),
+			accountId: uid(2),
+			status: "pending" as const,
+			categoryId: null,
+		},
+		{
+			id: uid(303),
+			from: "HBL Alerts <alerts@hbl.example>",
+			subject: "Transaction alert",
+			body: "Dear Customer, PKR 640.00 sent from your account xxx1234 with the following details: Beneficiary Account Title: : K.SPORTS Branch : MAIN BR Transaction Date : 10-Nov-2026 Transaction Time : 17:47",
+			date: "Tue, 10 Nov 2026 17:47:00 +0500",
+			internalDate: String(Date.parse("2026-11-10T12:47:00Z")),
+			accountId: uid(1),
+			status: "cleared" as const,
+			categoryId: uid(20),
+		},
+		{
+			id: uid(304),
+			from: "Meezan Alerts <notify@meezan.example>",
+			subject: "Transaction alert",
+			body: "Dear Customer, PKR 2,500.00 is Debited from your account xxx5678 with the following details: Merchant Name : DARAZ.PK Branch : MAIN BR Transaction Date : 20-Nov-2026 Transaction Time : 09:30",
+			date: "Fri, 20 Nov 2026 09:30:00 +0500",
+			internalDate: String(Date.parse("2026-11-20T04:30:00Z")),
+			accountId: uid(2),
+			status: "pending" as const,
+			categoryId: null,
+		},
+	];
+
+	for (const email of parsedEmails) {
+		await db
+			.insert(gmail_messages)
+			.values({
+				id: email.id,
+				from: email.from,
+				subject: email.subject,
+				date: email.date,
+				internal_date: email.internalDate,
+				snippet: email.body.slice(0, 200),
+				body_text: email.body,
+				received_at: "2026-11-20T00:00:00.000Z",
+				processed: true,
+			})
+			.run();
+
+		const parsed = parseBankEmail({
+			from: email.from,
+			subject: email.subject,
+			body: email.body,
+			receivedAt: email.date,
+		}).transaction;
+		if (!parsed) continue;
+
+		const cents = Math.round(parsed.amount * 100);
+		await db
+			.insert(transactions)
+			.values({
+				id: uid(400 + parsedEmails.indexOf(email)),
+				account_id: email.accountId,
+				category_id: email.categoryId,
+				payment: parsed.type === "expense" ? cents : null,
+				deposit: parsed.type === "income" ? cents : null,
+				date: parsed.date.slice(0, 10),
+				notes: parsed.description,
+				source: "email",
+				external_hash: hashEmailId(email.id),
+				status: email.status,
+			})
+			.run();
+	}
+
+	const rejectedEmail = {
+		id: uid(310),
+		from: "HBL Alerts <alerts@hbl.example>",
+		subject: "Transaction alert",
+		body: "Dear Customer, PKR 2,000.00 is Debited from your account xxx1234 with the following details: Merchant Name : REJECTED STORE Branch : MAIN BR Transaction Date : 12-Nov-2026 Transaction Time : 12:00",
+		date: "Thu, 12 Nov 2026 12:00:00 +0500",
+		internalDate: String(Date.parse("2026-11-12T07:00:00Z")),
+	};
+	await db
+		.insert(gmail_messages)
+		.values({
+			id: rejectedEmail.id,
+			from: rejectedEmail.from,
+			subject: rejectedEmail.subject,
+			date: rejectedEmail.date,
+			internal_date: rejectedEmail.internalDate,
+			snippet: rejectedEmail.body.slice(0, 200),
+			body_text: rejectedEmail.body,
+			received_at: "2026-11-20T00:00:00.000Z",
+			processed: true,
+		})
+		.run();
+	await db
+		.insert(rejected_bank_imports)
+		.values({ external_hash: hashEmailId(rejectedEmail.id) })
+		.run();
+
+	const unparsedEmails = [
+		{
+			id: uid(320),
+			from: "HBL Alerts <alerts@hbl.example>",
+			subject: "Transaction alert",
+			body: "Dear Customer, PKR 4,200.00 debited from your account xxx1234 at UNKNOWN MERCHANT. Ref ABC123.",
+			date: null as string | null,
+			internalDate: String(Date.parse("2026-11-20T03:00:00Z")),
+		},
+		{
+			id: uid(321),
+			from: "Meezan Alerts <notify@meezan.example>",
+			subject: "Card transaction",
+			body: "Dear Customer, PKR 999.00 was charged to your card ending 5678 at SOME SHOP.",
+			date: null as string | null,
+			internalDate: String(Date.parse("2026-11-21T03:00:00Z")),
+		},
+	];
+	for (const email of unparsedEmails) {
+		await db
+			.insert(gmail_messages)
+			.values({
+				id: email.id,
+				from: email.from,
+				subject: email.subject,
+				date: email.date,
+				internal_date: email.internalDate,
+				snippet: email.body.slice(0, 200),
+				body_text: email.body,
+				received_at: "2026-11-21T00:00:00.000Z",
+				processed: true,
+			})
+			.run();
+	}
 }

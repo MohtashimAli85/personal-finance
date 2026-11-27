@@ -6,9 +6,14 @@
 			"@/lib/server-action": ["./tauri/src/shims/server-action.ts"],
 			"@/lib/quick-add/pick-category": ["./tauri/src/shims/pick-category.ts"],
 			"@/lib/secret-store": ["./tauri/src/shims/secret-store.ts"],
+			"@/lib/secrets": ["./tauri/src/shims/secrets.ts"],
+			"@/lib/mail/imap": ["./tauri/src/shims/mail-imap.ts"],
 			"@/app/actions/settings/test-connection": [
 				"./tauri/src/shims/test-connection.ts"
 			],
+			"@/app/actions/bank/sync": ["./tauri/src/shims/bank-sync.ts"],
+			"@/app/actions/bank/mutations": ["./tauri/src/shims/bank-mutations.ts"],
+			"@/app/actions/bank/ai-refine": ["./tauri/src/shims/bank-ai-refine.ts"],
 			"@/*": ["./*"],
 			"@/components/*": ["./components/*"]
 		}
@@ -45,8 +50,6 @@
 		"lib/local-ai/download.ts",
 		"lib/local-ai/model-file.ts",
 		"lib/local-ai/session.ts",
-		"lib/mail/bank-sender-config.ts",
-		"lib/mail/gmail-store.ts",
 		"lib/mail/imap.ts",
 		"lib/quick-add/pick-category.ts",
 		"lib/secret-store.ts",

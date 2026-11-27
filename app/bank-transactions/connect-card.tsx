@@ -1,5 +1,6 @@
 import { Mail } from "lucide-react";
 import FeedbackText from "@/components/feedback-text";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -9,7 +10,11 @@ import { useConnectMail } from "./use-connect-mail";
 
 const APP_PASSWORDS_URL = "https://myaccount.google.com/apppasswords";
 
-export default function ConnectCard() {
+export default function ConnectCard({
+	available = true,
+}: {
+	available?: boolean;
+}) {
 	const {
 		email,
 		setEmail,
@@ -19,6 +24,7 @@ export default function ConnectCard() {
 		isPending,
 		submit,
 	} = useConnectMail();
+	const disabled = !available || isPending;
 
 	return (
 		<Card className="max-w-xl w-full mx-auto">
@@ -34,6 +40,13 @@ export default function ConnectCard() {
 				</p>
 			</CardHeader>
 			<CardContent className="space-y-5">
+				{!available && (
+					<Alert>
+						<AlertDescription>
+							<p>Mail sync isn&apos;t available in this app yet.</p>
+						</AlertDescription>
+					</Alert>
+				)}
 				<ol className="space-y-2 text-sm list-decimal list-inside text-muted-foreground">
 					<li>Turn on 2-Step Verification for your Google account.</li>
 					<li>
@@ -60,7 +73,7 @@ export default function ConnectCard() {
 							placeholder="you@gmail.com"
 							value={email}
 							onChange={(event) => setEmail(event.target.value)}
-							disabled={isPending}
+							disabled={disabled}
 						/>
 					</Field>
 					<Field>
@@ -71,7 +84,7 @@ export default function ConnectCard() {
 							placeholder="abcd efgh ijkl mnop"
 							value={appPassword}
 							onChange={(event) => setAppPassword(event.target.value)}
-							disabled={isPending}
+							disabled={disabled}
 						/>
 						<FieldDescription>
 							Not your Google password. You can revoke it any time from your
@@ -79,10 +92,7 @@ export default function ConnectCard() {
 						</FieldDescription>
 					</Field>
 					<div className="flex items-center gap-3">
-						<Button
-							type="submit"
-							disabled={isPending || !email || !appPassword}
-						>
+						<Button type="submit" disabled={disabled || !email || !appPassword}>
 							{isPending && <Spinner />}
 							Connect
 						</Button>

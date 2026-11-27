@@ -11,6 +11,7 @@ import { Money } from "@/components/money";
 import PageContainer from "@/components/page-container";
 import PageFigure from "@/components/page-figure";
 import PageHeader from "@/components/page-header";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
 	Empty,
@@ -39,6 +40,8 @@ export default function BankTransactionsClient({
 	email,
 	senderConfigs,
 	unparsed,
+	mailSyncAvailable = true,
+	aiRefineAvailable = true,
 }: {
 	transactions: BankTransactionRow[];
 	historyLimited: boolean;
@@ -46,6 +49,8 @@ export default function BankTransactionsClient({
 	email: string | null;
 	senderConfigs: BankSenderConfig[];
 	unparsed: UnparsedEmail[];
+	mailSyncAvailable?: boolean;
+	aiRefineAvailable?: boolean;
 }) {
 	const { isPending, isRefining, startTransition, sync } = useBankSync();
 	const monthSpent = useMonthSpent(transactions);
@@ -61,7 +66,7 @@ export default function BankTransactionsClient({
 					title={TITLE}
 					description="Import transactions from the alert emails your bank sends."
 				/>
-				<ConnectCard />
+				<ConnectCard available={mailSyncAvailable} />
 			</PageContainer>
 		);
 	}
@@ -94,7 +99,15 @@ export default function BankTransactionsClient({
 					open={senders.open}
 					onOpenChange={senders.setOpen}
 				/>
-				<Button onClick={sync} disabled={isPending || activeSenders === 0}>
+				{!aiRefineAvailable && (
+					<Button variant="outline" disabled>
+						Refine with AI
+					</Button>
+				)}
+				<Button
+					onClick={sync}
+					disabled={!mailSyncAvailable || isPending || activeSenders === 0}
+				>
 					{isPending ? <Spinner /> : <RefreshCw />}
 					{isPending ? (
 						"Syncing…"
@@ -105,6 +118,21 @@ export default function BankTransactionsClient({
 					)}
 				</Button>
 			</PageHeader>
+
+			{!mailSyncAvailable && (
+				<Alert>
+					<AlertDescription>
+						<p>Mail sync isn&apos;t available in this app yet.</p>
+					</AlertDescription>
+				</Alert>
+			)}
+			{!aiRefineAvailable && (
+				<Alert>
+					<AlertDescription>
+						<p>AI refine isn&apos;t available in this app yet.</p>
+					</AlertDescription>
+				</Alert>
+			)}
 
 			{isRefining && (
 				<p className="-mt-2 flex items-center gap-2 text-sm text-muted-foreground">
@@ -141,12 +169,17 @@ export default function BankTransactionsClient({
 					</EmptyHeader>
 					<EmptyContent>
 						{activeSenders > 0 ? (
-							<Button onClick={sync} disabled={isPending}>
+							<Button onClick={sync} disabled={!mailSyncAvailable || isPending}>
 								{isPending ? <Spinner /> : <RefreshCw />}
 								Sync bank emails
 							</Button>
 						) : (
 							<Button onClick={senders.show}>Add a sender</Button>
+						)}
+						{!mailSyncAvailable && (
+							<p className="text-sm text-muted-foreground">
+								Mail sync isn&apos;t available in this app yet.
+							</p>
 						)}
 					</EmptyContent>
 				</Empty>
