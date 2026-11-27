@@ -26,3 +26,5 @@ backups/
 # Next.js generated types
 next-env.d.ts
 models/
+
+tauri/e2e-output/

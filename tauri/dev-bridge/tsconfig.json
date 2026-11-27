@@ -1,0 +1,12 @@
+{
+	"extends": "../../tsconfig.json",
+	"compilerOptions": {
+		"baseUrl": "../..",
+		"paths": {
+			"@/lib/db": ["tauri/dev-bridge/db.ts"],
+			"@/components/*": ["components/*"],
+			"@/*": ["*"]
+		}
+	},
+	"include": ["./**/*.ts", "../../lib/**/*.ts", "../../test/**/*.ts"]
+}

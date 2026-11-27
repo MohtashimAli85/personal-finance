@@ -73,6 +73,12 @@ async function setupTable() {
 
 async function checkStatus(): Promise<Result> {
 	const status = await getDbStatus();
+	if (status.cipher_version === "dev-bridge") {
+		return {
+			status: "pass",
+			detail: `${status.path} · dev bridge (plain SQLite)`,
+		};
+	}
 	if (!status.encrypted || !status.cipher_version) {
 		return {
 			status: "fail",

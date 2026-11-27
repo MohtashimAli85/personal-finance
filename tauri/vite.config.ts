@@ -5,6 +5,7 @@ import { defineConfig } from "vite";
 
 const host = process.env.TAURI_DEV_HOST;
 const repoRoot = path.resolve(import.meta.dirname, "..");
+const devBridgeUrl = process.env.VITE_DEV_BRIDGE_URL;
 
 export default defineConfig({
 	envPrefix: ["VITE_", "TAURI_ENV_"],
@@ -20,6 +21,17 @@ export default defineConfig({
 	resolve: {
 		dedupe: ["react", "react-dom"],
 		alias: [
+			...(devBridgeUrl
+				? [
+						{
+							find: "@tauri-apps/api/core",
+							replacement: path.resolve(
+								import.meta.dirname,
+								"src/shims/tauri-core.ts",
+							),
+						},
+					]
+				: []),
 			{
 				find: /^@\/lib\/db$/,
 				replacement: path.resolve(import.meta.dirname, "src/db/index.ts"),

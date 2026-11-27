@@ -26,6 +26,7 @@
 		"test:proxy": "cross-env APP_DB_DRIVER=proxy vitest run test/account.test.ts test/bank-ai-refine.test.ts test/bank-review.test.ts test/balance-check.test.ts test/balance.test.ts test/bootstrap.test.ts test/budget.test.ts test/chat-groups.test.ts test/chat-route.test.ts test/csv-import.test.ts test/dashboard.test.ts test/goal.test.ts test/pending-balance.test.ts test/quick-add.test.ts test/settings.test.ts test/transaction-sort.test.ts test/transaction-totals.test.ts test/transaction-undo.test.ts test/transfer-mutations.test.ts test/with-transaction.test.ts",
 		"tauri": "tauri",
 		"tauri:dev": "tauri dev",
+		"tauri:e2e": "tsx tauri/e2e/run.ts",
 		"format": "biome check --write .",
 		"check": "biome check ."
 	},
@@ -91,6 +92,7 @@
 		"electron": "^40.6.1",
 		"electron-builder": "^26.8.1",
 		"oxlint": "^1.91.0",
+		"playwright-core": "1.65.1",
 		"shadcn": "^4.23.0",
 		"tailwindcss": "^4",
 		"tsx": "^4.21.0",

@@ -78,3 +78,19 @@ The APK lands in
 - `/dev/import` is a dev-only import page. It uses `@tauri-apps/plugin-dialog`'s file open dialog (`dialog:allow-open`), asks `db_import_plan`, then `db_import`, and reports per-table counts and skipped keys. Android content-URI picking is out of scope here; moving data to the phone is Phase 5. The original `db.sqlite`, `-wal`, and `-shm` are never opened or modified; a copy is imported in one transaction, verified, and cleaned up.
 - `db_import` skips encrypted secrets in `app_settings` (`groq_api_key`, `gemini_api_key`, `anthropic_api_key`, `openai_api_key`, `mail_app_password`); `mail_email` is imported. It refuses a target with existing rows unless `replace` is true; with `replace`, target tables are cleared in the same transaction. It refuses sources with migrations newer than the target. Before commit it checks `PRAGMA foreign_key_check`, `PRAGMA integrity_check`, per-table row counts, and `COALESCE(SUM(col), 0)` for every imported INTEGER-affinity column. Any failure rolls back.
 - Migration `0013` adds `updated_at` and `deleted_at` to all 14 user-data tables without rebuilding tables. On 11 tables `updated_at` is integer NOT NULL epoch ms maintained by triggers; `app_settings`, `chats`, and `gmail_sync_state` keep their existing text `updated_at`. `deleted_at` is integer NULL; soft delete/read filtering is Phase 2. Two timestamp formats must be normalised by the sync layer. See `docs/TAURI_MIGRATION.md` decision 9.
+
+## Headless browser harness
+
+`pnpm tauri:e2e` runs the Tauri frontend in headless Chromium with no desktop window. It starts a dev-only Node bridge (`tauri/dev-bridge/`) that serves `db_begin`/`db_exec`/`db_commit`/`db_rollback`/`db_status` over HTTP, opens a fresh seeded temp SQLite file, runs migrations and `bootstrapDatabase`, then starts a Vite dev server with `VITE_DEV_BRIDGE_URL` set. The Vite config aliases `@tauri-apps/api/core` to a fetch shim only when that env var is set; normal builds do not include the shim or bridge URL.
+
+The bridge can be run on its own:
+
+```sh
+pnpm exec tsx --tsconfig tauri/dev-bridge/tsconfig.json tauri/dev-bridge/server.ts --db /tmp/pf.sqlite --seed --port 8787
+```
+
+Scenarios covered: `/dev/db` self-test all green; `/dev/pilot` lists seeded accounts with balances; quick add "25 groceries" adds a transaction, changes a balance, and Undo restores it; benchmark button runs and the medians table appears (measured over the local HTTP bridge, not real Tauri IPC); app shell renders in light and dark theme and at phone width (390x844).
+
+Screenshots and output go to `tauri/e2e-output/` (git-ignored). The runner exits non-zero on failure.
+
+Not covered: real Tauri IPC, SQLCipher encryption, Android WebView, native dialogs/plugins, and packaging.

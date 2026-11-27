@@ -1,0 +1,196 @@
+import fs from "node:fs";
+import { createServer } from "node:http";
+import os from "node:os";
+import path from "node:path";
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+
+type Args = {
+	db?: string;
+	port: number;
+	host: string;
+	seed: boolean;
+};
+
+function parseArgs(argv: string[]): Args {
+	const args: Args = { port: 0, host: "127.0.0.1", seed: false };
+	for (let i = 0; i < argv.length; i++) {
+		const arg = argv[i];
+		if (arg === "--seed") args.seed = true;
+		else if (arg === "--db") args.db = argv[++i];
+		else if (arg === "--port") args.port = Number(argv[++i]);
+		else if (arg === "--host") args.host = argv[++i] ?? args.host;
+	}
+	return args;
+}
+
+function ensureDbPath(args: Args) {
+	if (args.db) return path.resolve(args.db);
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pf-dev-bridge-"));
+	return path.join(dir, "finance.sqlite");
+}
+
+function isFresh(dbPath: string) {
+	if (!fs.existsSync(dbPath)) return true;
+	const sqlite = new Database(dbPath, { readonly: true });
+	try {
+		const row = sqlite
+			.prepare(
+				"SELECT name FROM sqlite_master WHERE type='table' AND name='__drizzle_migrations'",
+			)
+			.get();
+		return !row;
+	} finally {
+		sqlite.close();
+	}
+}
+
+function runMigrations(dbPath: string) {
+	const sqlite = new Database(dbPath);
+	sqlite.pragma("journal_mode = WAL");
+	sqlite.pragma("foreign_keys = ON");
+	const db = drizzle(sqlite);
+	migrate(db, { migrationsFolder: path.resolve("drizzle") });
+	sqlite.close();
+}
+
+async function seedDatabase() {
+	const { seedDevBridgeFixture } = await import("./seed");
+	await seedDevBridgeFixture();
+}
+
+async function main() {
+	const args = parseArgs(process.argv.slice(2));
+	const dbPath = ensureDbPath(args);
+	process.env.PF_DEV_BRIDGE_DB = dbPath;
+
+	const fresh = isFresh(dbPath);
+	if (fresh) {
+		fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+		runMigrations(dbPath);
+	}
+
+	const { bootstrapDatabase } = await import("@/lib/db/bootstrap-shared");
+	const {
+		dbBegin,
+		dbCommit,
+		dbExecute,
+		dbRollback,
+		dbStatus,
+		dbIsIdle,
+		sqlite,
+	} = await import("./db");
+
+	if (fresh) {
+		await bootstrapDatabase();
+	}
+
+	if (args.seed) {
+		await seedDatabase();
+	}
+
+	const server = createServer(async (req, res) => {
+		res.setHeader("Access-Control-Allow-Origin", "*");
+		res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+		res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+		if (req.method === "OPTIONS") {
+			res.statusCode = 204;
+			res.end();
+			return;
+		}
+		if (req.method !== "POST" || req.url !== "/invoke") {
+			res.statusCode = 404;
+			res.end("not found");
+			return;
+		}
+		try {
+			const body = await new Promise<string>((resolve, reject) => {
+				let data = "";
+				req.on("data", (chunk) => {
+					data += chunk;
+				});
+				req.on("end", () => resolve(data));
+				req.on("error", reject);
+			});
+			const { cmd, args: cmdArgs } = JSON.parse(body) as {
+				cmd: string;
+				args?: Record<string, unknown>;
+			};
+			let result: unknown;
+			if (cmd === "db_begin" && !dbIsIdle()) {
+				res.statusCode = 200;
+				res.setHeader("Content-Type", "application/json");
+				res.end(JSON.stringify({ ok: true, waiting: true }));
+				return;
+			}
+			if (cmd === "db_exec" && cmdArgs?.txId === undefined && !dbIsIdle()) {
+				res.statusCode = 200;
+				res.setHeader("Content-Type", "application/json");
+				res.end(JSON.stringify({ ok: true, waiting: true }));
+				return;
+			}
+			switch (cmd) {
+				case "db_begin":
+					result = await dbBegin();
+					break;
+				case "db_exec":
+					result = await dbExecute(
+						cmdArgs?.sql as string,
+						(cmdArgs?.params as unknown[]) ?? [],
+						cmdArgs?.method as "run" | "all" | "get" | "values",
+						cmdArgs?.txId as number | undefined,
+					);
+					break;
+				case "db_commit":
+					dbCommit(cmdArgs?.txId as number);
+					result = null;
+					break;
+				case "db_rollback":
+					dbRollback(cmdArgs?.txId as number);
+					result = null;
+					break;
+				case "db_status":
+					result = dbStatus();
+					break;
+				default:
+					res.statusCode = 400;
+					res.setHeader("Content-Type", "application/json");
+					res.end(JSON.stringify({ error: `unknown command: ${cmd}` }));
+					return;
+			}
+			res.statusCode = 200;
+			res.setHeader("Content-Type", "application/json");
+			res.end(JSON.stringify({ ok: true, result }));
+		} catch (error) {
+			res.statusCode = 500;
+			res.setHeader("Content-Type", "application/json");
+			const message = error instanceof Error ? error.message : String(error);
+			res.end(JSON.stringify({ ok: false, error: message }));
+		}
+	});
+
+	await new Promise<void>((resolve) => {
+		server.listen(args.port, args.host, () => resolve());
+	});
+	const address = server.address();
+	const port =
+		typeof address === "object" && address ? address.port : args.port;
+	console.log(`DEV_BRIDGE_URL=http://127.0.0.1:${port}`);
+	console.log(`DEV_BRIDGE_DB=${dbPath}`);
+
+	const close = () => {
+		server.close();
+		try {
+			sqlite.close();
+		} catch {}
+		process.exit(0);
+	};
+	process.on("SIGTERM", close);
+	process.on("SIGINT", close);
+}
+
+main().catch((error) => {
+	console.error(error);
+	process.exit(1);
+});
