@@ -1,10 +1,13 @@
 import "server-only";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { API_KEY_ENV_VARS } from "@/lib/ai/labels";
 import { db, type Executor, withTransaction } from "@/lib/db";
 import { app_settings } from "@/lib/db/schema";
 import type { Profile } from "@/lib/profile-schema";
 import { decryptSecret, encryptSecret, hasSecretKey } from "@/lib/secrets";
+import { getSetting, setSetting } from "@/lib/settings-store";
+
+export { getSetting, setSetting };
 
 export const AI_PROVIDERS = ["groq", "gemini", "anthropic", "openai"] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
@@ -15,36 +18,6 @@ const settingKey = (provider: AiProvider) => `${provider}_api_key`;
 
 export const isAiProvider = (value: unknown): value is AiProvider =>
 	AI_PROVIDERS.includes(value as AiProvider);
-
-export async function getSetting(
-	key: string,
-	executor: Executor = db,
-): Promise<string | null> {
-	return (
-		(
-			await executor
-				.select({ value: app_settings.value })
-				.from(app_settings)
-				.where(eq(app_settings.key, key))
-				.get()
-		)?.value ?? null
-	);
-}
-
-export async function setSetting(
-	key: string,
-	value: string,
-	executor: Executor = db,
-) {
-	await executor
-		.insert(app_settings)
-		.values({ key, value })
-		.onConflictDoUpdate({
-			target: app_settings.key,
-			set: { value, updated_at: sql`(datetime('now'))` },
-		})
-		.run();
-}
 
 const readStored = (provider: AiProvider, executor: Executor = db) =>
 	getSetting(settingKey(provider), executor);
@@ -144,16 +117,4 @@ export async function storeProfile(profile: Profile) {
 			await setSetting(key, value, tx);
 		}
 	});
-}
-
-const HOUSE_EXCLUDED_KEY = "house_excluded_categories";
-
-export async function getHouseExcludedCategories(
-	executor: Executor = db,
-): Promise<string[]> {
-	return JSON.parse((await getSetting(HOUSE_EXCLUDED_KEY, executor)) ?? "[]");
-}
-
-export async function storeHouseExcludedCategories(ids: string[]) {
-	await setSetting(HOUSE_EXCLUDED_KEY, JSON.stringify(ids));
 }

@@ -806,6 +806,482 @@ async function main() {
 			);
 		}
 
+		// Scenario: budget loads with groups and numbers matching the seed
+		try {
+			resetTracking();
+			await page.setViewportSize({ width: 1280, height: 800 });
+			await page.goto(`${viteUrl}/budget`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() =>
+					document.body.textContent?.includes("Everyday") &&
+					document.body.textContent?.includes("Groceries"),
+				{ timeout: 60000 },
+			);
+			const budgetText = (await page.locator("body").textContent()) ?? "";
+			const hasGroups =
+				budgetText.includes("Everyday") && budgetText.includes("Savings Goals");
+			const groceriesBudgeted = await page
+				.locator('input[aria-label="Budgeted for Groceries"]')
+				.inputValue();
+			const hasConcreteNumber = groceriesBudgeted.includes("500");
+			await screenshot("budget-loaded.png");
+			record(
+				"budget loads with groups and numbers matching the seed",
+				hasGroups && hasConcreteNumber,
+				`groups=${hasGroups} groceriesBudgeted=${groceriesBudgeted}`,
+			);
+			assertNoTrackingIssues(
+				"budget loads with groups and numbers matching the seed",
+			);
+		} catch (error) {
+			await screenshot("budget-loaded-fail.png");
+			record(
+				"budget loads with groups and numbers matching the seed",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: change a budgeted amount and see Available and the totals update
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/budget`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() =>
+					document.querySelector('input[aria-label="Budgeted for Groceries"]'),
+				{ timeout: 60000 },
+			);
+			const toBudgetBefore = await page
+				.locator("button", { hasText: /To budget|Overbudgeted/ })
+				.first()
+				.textContent();
+			const budgetedHeaderBefore = await page
+				.locator("th", { hasText: "Budgeted" })
+				.first()
+				.textContent();
+			const input = page.locator('input[aria-label="Budgeted for Groceries"]');
+			await input.click();
+			await input.fill("600");
+			await input.press("Tab");
+			await page.waitForFunction(
+				(prev) => {
+					const btn = Array.from(document.querySelectorAll("button")).find(
+						(b) => /To budget|Overbudgeted/.test(b.textContent ?? ""),
+					);
+					return (btn?.textContent ?? "") !== prev;
+				},
+				toBudgetBefore,
+				{ timeout: 60000 },
+			);
+			await delay(500);
+			const toBudgetAfter = await page
+				.locator("button", { hasText: /To budget|Overbudgeted/ })
+				.first()
+				.textContent();
+			const budgetedHeaderAfter = await page
+				.locator("th", { hasText: "Budgeted" })
+				.first()
+				.textContent();
+			const groceriesAfter = await page
+				.locator('input[aria-label="Budgeted for Groceries"]')
+				.inputValue();
+			const changed =
+				toBudgetBefore !== toBudgetAfter &&
+				budgetedHeaderBefore !== budgetedHeaderAfter &&
+				groceriesAfter.includes("600");
+			await screenshot("budget-amount-changed.png");
+			record(
+				"change a budgeted amount and see Available and the totals update",
+				changed,
+				`toBudget ${toBudgetBefore} -> ${toBudgetAfter}; budgeted ${budgetedHeaderBefore} -> ${budgetedHeaderAfter}`,
+			);
+			assertNoTrackingIssues(
+				"change a budgeted amount and see Available and the totals update",
+			);
+		} catch (error) {
+			await screenshot("budget-amount-changed-fail.png");
+			record(
+				"change a budgeted amount and see Available and the totals update",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: month navigation
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/budget`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.querySelector('button[aria-label="Next month"]'),
+				{ timeout: 60000 },
+			);
+			const monthBefore = await page
+				.locator('button[aria-label="Choose month"]')
+				.textContent();
+			await page.locator('button[aria-label="Next month"]').click();
+			await page.waitForFunction(
+				(prev) =>
+					document.querySelector('button[aria-label="Choose month"]')
+						?.textContent !== prev,
+				monthBefore,
+				{ timeout: 60000 },
+			);
+			const monthAfterNext = await page
+				.locator('button[aria-label="Choose month"]')
+				.textContent();
+			await page.locator('button[aria-label="Previous month"]').click();
+			await page.waitForFunction(
+				(prev) =>
+					document.querySelector('button[aria-label="Choose month"]')
+						?.textContent !== prev,
+				monthAfterNext,
+				{ timeout: 60000 },
+			);
+			const monthAfterPrev = await page
+				.locator('button[aria-label="Choose month"]')
+				.textContent();
+			const ok =
+				monthBefore !== monthAfterNext && monthAfterPrev === monthBefore;
+			await screenshot("budget-month-nav.png");
+			record(
+				"month navigation",
+				ok,
+				`${monthBefore} -> ${monthAfterNext} -> ${monthAfterPrev}`,
+			);
+			assertNoTrackingIssues("month navigation");
+		} catch (error) {
+			await screenshot("budget-month-nav-fail.png");
+			record("month navigation", false, String(error));
+		}
+
+		// Scenario: quick-add "12 groceries" via the popover adds a transaction and the category's spent value updates, and Undo reverts it
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/budget`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() =>
+					document.querySelector('input[aria-label="Budgeted for Groceries"]'),
+				{ timeout: 60000 },
+			);
+			const readGroceriesSpent = async () =>
+				await page.evaluate(() => {
+					const rows = Array.from(document.querySelectorAll("table tbody tr"));
+					for (const row of rows) {
+						if (row.textContent?.includes("Groceries")) {
+							const cells = row.querySelectorAll("td");
+							return cells[2]?.querySelector("a")?.textContent?.trim() ?? "";
+						}
+					}
+					return "";
+				});
+			const spentBefore = await readGroceriesSpent();
+			await page
+				.locator('button[aria-label="Quick add a transaction"]')
+				.click();
+			await page
+				.locator('input[aria-label="Describe the transaction"]')
+				.fill("12 groceries");
+			await page.locator('button[aria-label="Add transaction"]').click();
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Added"),
+				{ timeout: 60000 },
+			);
+			await page.waitForFunction(
+				(prev) => {
+					const rows = Array.from(document.querySelectorAll("table tbody tr"));
+					for (const row of rows) {
+						if (row.textContent?.includes("Groceries")) {
+							const cells = row.querySelectorAll("td");
+							return (
+								(cells[2]?.querySelector("a")?.textContent?.trim() ?? "") !==
+								prev
+							);
+						}
+					}
+					return false;
+				},
+				spentBefore,
+				{ timeout: 60000 },
+			);
+			const spentAfterAdd = await readGroceriesSpent();
+			await page
+				.locator("output")
+				.getByRole("button", { name: "Undo" })
+				.click();
+			await page.waitForFunction(
+				(prev) => {
+					const rows = Array.from(document.querySelectorAll("table tbody tr"));
+					for (const row of rows) {
+						if (row.textContent?.includes("Groceries")) {
+							const cells = row.querySelectorAll("td");
+							return (
+								(cells[2]?.querySelector("a")?.textContent?.trim() ?? "") ===
+								prev
+							);
+						}
+					}
+					return false;
+				},
+				spentBefore,
+				{ timeout: 60000 },
+			);
+			const spentAfterUndo = await readGroceriesSpent();
+			const ok =
+				spentBefore !== spentAfterAdd && spentAfterUndo === spentBefore;
+			await screenshot("budget-quick-add.png");
+			record(
+				'quick-add "12 groceries" via the popover adds a transaction and the category\'s spent value updates, and Undo reverts it',
+				ok,
+				`spent ${spentBefore} -> ${spentAfterAdd} -> ${spentAfterUndo}`,
+			);
+			assertNoTrackingIssues(
+				'quick-add "12 groceries" via the popover adds a transaction and the category\'s spent value updates, and Undo reverts it',
+			);
+		} catch (error) {
+			await screenshot("budget-quick-add-fail.png");
+			record(
+				'quick-add "12 groceries" via the popover adds a transaction and the category\'s spent value updates, and Undo reverts it',
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: quick-add of an unknown word shows the stub message
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/budget`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() =>
+					document.querySelector(
+						'button[aria-label="Quick add a transaction"]',
+					),
+				{ timeout: 60000 },
+			);
+			await page
+				.locator('button[aria-label="Quick add a transaction"]')
+				.click();
+			await page
+				.locator('input[aria-label="Describe the transaction"]')
+				.fill("12 qzxjunknown");
+			await page.locator('button[aria-label="Add transaction"]').click();
+			await page.waitForFunction(
+				() =>
+					document.body.textContent?.includes(
+						"AI category matching isn't available in this build yet. Name a category, like",
+					),
+				{ timeout: 60000 },
+			);
+			await screenshot("budget-quick-add-stub.png");
+			record(
+				"quick-add of an unknown word shows the stub message",
+				true,
+				"stub message shown",
+			);
+			assertNoTrackingIssues(
+				"quick-add of an unknown word shows the stub message",
+			);
+		} catch (error) {
+			await screenshot("budget-quick-add-stub-fail.png");
+			record(
+				"quick-add of an unknown word shows the stub message",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: dashboard renders its main cards with seeded numbers
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() =>
+					document.body.textContent?.includes("Net worth") &&
+					document.body.textContent?.includes("To budget"),
+				{ timeout: 60000 },
+			);
+			const body = (await page.locator("body").textContent()) ?? "";
+			const hasCards =
+				body.includes("Net worth") &&
+				body.includes("To budget") &&
+				body.includes("Income") &&
+				body.includes("Spent");
+			const hasSeededNumber = body.includes("5,000") || body.includes("5000");
+			await screenshot("dashboard-cards.png");
+			record(
+				"dashboard renders its main cards with seeded numbers",
+				hasCards && hasSeededNumber,
+				`cards=${hasCards} seededNumber=${hasSeededNumber}`,
+			);
+			assertNoTrackingIssues(
+				"dashboard renders its main cards with seeded numbers",
+			);
+		} catch (error) {
+			await screenshot("dashboard-cards-fail.png");
+			record(
+				"dashboard renders its main cards with seeded numbers",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: goals list, create a goal, add a contribution
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/goals`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Emergency Fund"),
+				{ timeout: 60000 },
+			);
+			await page.getByRole("button", { name: /New goal/ }).click();
+			await page.getByPlaceholder("New laptop").fill("Vacation");
+			await page.getByPlaceholder("250000").fill("100000");
+			await page.getByRole("button", { name: "Create goal" }).click();
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Vacation"),
+				{ timeout: 60000 },
+			);
+
+			await page.goto(`${viteUrl}/budget`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() =>
+					document.querySelector('input[aria-label="Budgeted for Vacation"]'),
+				{ timeout: 60000 },
+			);
+			const vacationInput = page.locator(
+				'input[aria-label="Budgeted for Vacation"]',
+			);
+			await vacationInput.click();
+			await vacationInput.fill("1000");
+			await vacationInput.press("Tab");
+			await page.waitForFunction(
+				() =>
+					(
+						document.querySelector(
+							'input[aria-label="Budgeted for Vacation"]',
+						) as HTMLInputElement | null
+					)?.value.includes("1,000") ||
+					(
+						document.querySelector(
+							'input[aria-label="Budgeted for Vacation"]',
+						) as HTMLInputElement | null
+					)?.value.includes("1000"),
+				{ timeout: 60000 },
+			);
+			await page.goto(`${viteUrl}/goals`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => {
+					const text = document.body.textContent ?? "";
+					return text.includes("Vacation") && text.includes("1,000");
+				},
+				{ timeout: 60000 },
+			);
+			await screenshot("goals-created.png");
+			record(
+				"goals list, create a goal, add a contribution",
+				true,
+				"listed, created Vacation, budgeted contribution",
+			);
+			assertNoTrackingIssues("goals list, create a goal, add a contribution");
+		} catch (error) {
+			await screenshot("goals-created-fail.png");
+			record(
+				"goals list, create a goal, add a contribution",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: phone-width (390x844) screenshots of budget, dashboard and goals in light and dark
+		try {
+			resetTracking();
+			for (const theme of ["light", "dark"] as const) {
+				await page.setViewportSize({ width: 390, height: 844 });
+				await page.evaluate((t) => localStorage.setItem("theme", t), theme);
+				for (const [route, name] of [
+					["/budget", "budget"],
+					["/", "dashboard"],
+					["/goals", "goals"],
+				] as const) {
+					await page.goto(`${viteUrl}${route}`, {
+						waitUntil: "load",
+						timeout: 60000,
+					});
+					await delay(600);
+					await screenshot(`${name}-${theme}-390x844.png`);
+				}
+			}
+			await page.setViewportSize({ width: 1280, height: 800 });
+			record(
+				"phone-width (390x844) screenshots of budget, dashboard and goals in light and dark",
+				true,
+				"6 screenshots captured",
+			);
+			assertNoTrackingIssues(
+				"phone-width (390x844) screenshots of budget, dashboard and goals in light and dark",
+			);
+		} catch (error) {
+			await screenshot("phone-screens-fail.png");
+			record(
+				"phone-width (390x844) screenshots of budget, dashboard and goals in light and dark",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: reload on a deep link (/budget) works
+		try {
+			resetTracking();
+			await page.setViewportSize({ width: 1280, height: 800 });
+			await page.goto(`${viteUrl}/budget`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Everyday"),
+				{ timeout: 60000 },
+			);
+			await page.reload({ waitUntil: "load", timeout: 60000 });
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Everyday"),
+				{ timeout: 60000 },
+			);
+			const url = page.url();
+			const ok = url.includes("/budget");
+			await screenshot("budget-deep-link-reload.png");
+			record("reload on a deep link (/budget) works", ok, `url=${url}`);
+			assertNoTrackingIssues("reload on a deep link (/budget) works");
+		} catch (error) {
+			await screenshot("budget-deep-link-reload-fail.png");
+			record("reload on a deep link (/budget) works", false, String(error));
+		}
+
 		// Scenario: app shell renders in light and dark theme and at phone width (390x844)
 		try {
 			await page.setViewportSize({ width: 1280, height: 800 });

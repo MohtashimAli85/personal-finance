@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { saveHouseExcludedCategories } from "@/app/actions/settings/mutations";
+import { saveHouseExcludedCategories } from "@/app/actions/settings/house-spend";
 import { useStore } from "@/context/store-context";
 import { useServerAction } from "@/hooks/use-server-action";
 

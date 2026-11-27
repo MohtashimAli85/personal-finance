@@ -50,6 +50,7 @@ async function categoryFromAi(
 	try {
 		name = await pickCategoryFn(text, [first, ...rest]);
 	} catch (error) {
+		if (error instanceof UserError) throw error;
 		console.error("[quick-add] AI category pick failed:", error);
 		throw new UserError(
 			`The AI couldn't pick a category. Include a category name, ${EXAMPLE}.`,

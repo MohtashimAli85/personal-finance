@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { getGroupedCategories } from "@/lib/category";
-import { getGoals } from "@/lib/goal";
+import { loadGoalsPage } from "@/lib/views/goals";
 import GoalsClient from "./goals-client";
 
 export const metadata: Metadata = {
@@ -11,19 +10,6 @@ export const metadata: Metadata = {
 
 export default async function GoalsPage() {
 	await connection();
-	const goals = await getGoals({ includeArchived: true });
-	const linked = new Set(goals.map((goal) => goal.categoryId));
-	const linkableCategories = (await getGroupedCategories())
-		.filter((group) => !group.is_income)
-		.flatMap((group) =>
-			group.categories
-				.filter((category) => !linked.has(category.id))
-				.map((category) => ({
-					id: category.id,
-					name: category.name,
-					groupName: group.name,
-				})),
-		);
-
-	return <GoalsClient goals={goals} linkableCategories={linkableCategories} />;
+	const data = await loadGoalsPage();
+	return <GoalsClient {...data} />;
 }

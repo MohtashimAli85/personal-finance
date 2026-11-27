@@ -37,8 +37,22 @@ export const router = createBrowserRouter([
 		element: <AppLayout />,
 		loader: appLayoutLoader,
 		children: [
-			{ index: true, element: <PlaceholderPage title="Dashboard" /> },
-			{ path: "budget", element: <PlaceholderPage title="Budget" /> },
+			{
+				index: true,
+				lazy: () =>
+					import("./pages/dashboard-page").then((module) => ({
+						Component: module.default,
+						loader: module.loader,
+					})),
+			},
+			{
+				path: "budget",
+				lazy: () =>
+					import("./pages/budget-page").then((module) => ({
+						Component: module.default,
+						loader: module.loader,
+					})),
+			},
 			{
 				path: "transactions",
 				lazy: () =>
@@ -59,7 +73,14 @@ export const router = createBrowserRouter([
 				path: "bank-transactions",
 				element: <PlaceholderPage title="Bank transactions" />,
 			},
-			{ path: "goals", element: <PlaceholderPage title="Goals" /> },
+			{
+				path: "goals",
+				lazy: () =>
+					import("./pages/goals-page").then((module) => ({
+						Component: module.default,
+						loader: module.loader,
+					})),
+			},
 			{ path: "chat", element: <PlaceholderPage title="AI Coach" /> },
 			{ path: "chat/:id", element: <PlaceholderPage title="AI Coach" /> },
 			{ path: "settings", element: <PlaceholderPage title="Settings" /> },

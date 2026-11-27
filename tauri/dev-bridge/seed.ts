@@ -2,8 +2,11 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
 	accounts,
+	budget_months,
 	categories,
 	category_group,
+	goals,
+	monthly_budgets,
 	transactions,
 } from "@/lib/db/schema";
 
@@ -42,8 +45,20 @@ export async function seedDevBridgeFixture() {
 		.run();
 
 	const expenseCategories = [
-		{ id: uid(20), name: "Groceries", group_id: expenseGroupId, sort_order: 1 },
-		{ id: uid(21), name: "Rent", group_id: expenseGroupId, sort_order: 2 },
+		{
+			id: uid(20),
+			name: "Groceries",
+			group_id: expenseGroupId,
+			sort_order: 1,
+			recurring_amount: 50000,
+		},
+		{
+			id: uid(21),
+			name: "Rent",
+			group_id: expenseGroupId,
+			sort_order: 2,
+			recurring_amount: 150000,
+		},
 		{ id: uid(22), name: "Transport", group_id: expenseGroupId, sort_order: 3 },
 		{ id: uid(23), name: "Dining", group_id: expenseGroupId, sort_order: 4 },
 		{ id: uid(24), name: "Utilities", group_id: expenseGroupId, sort_order: 5 },
@@ -105,7 +120,7 @@ export async function seedDevBridgeFixture() {
 		1250, 3499, 7800, 2200, 15000, 4500, 990, 5600, 3200, 8700,
 	];
 	for (let i = 0; i < 200; i++) {
-		const dayOffset = Math.floor((i / 200) * 180); // 6 months
+		const dayOffset = Math.floor((i / 200) * 180);
 		const date = daysAgo(now, 180 - dayOffset);
 		const account = accountRows[i % accountRows.length];
 		const isIncome = i % 17 === 0;
@@ -138,4 +153,76 @@ export async function seedDevBridgeFixture() {
 	for (const row of txRows) {
 		await db.insert(transactions).values(row).run();
 	}
+
+	const budgetMonths = ["2026-09", "2026-10", "2026-11"];
+	const budgetRows = [
+		{ category_id: uid(20), amounts: [45000, 48000, 50000] },
+		{ category_id: uid(21), amounts: [150000, 150000, 150000] },
+		{ category_id: uid(22), amounts: [10000, 10000, 12000] },
+		{ category_id: uid(23), amounts: [8000, 9000, 10000] },
+		{ category_id: uid(24), amounts: [15000, 15000, 15000] },
+	];
+	for (const row of budgetRows) {
+		for (let i = 0; i < budgetMonths.length; i++) {
+			await db
+				.insert(monthly_budgets)
+				.values({
+					category_id: row.category_id,
+					month: budgetMonths[i],
+					amount: row.amounts[i],
+					carryover: false,
+				})
+				.run();
+		}
+	}
+
+	await db
+		.insert(budget_months)
+		.values({ month: "2026-11", buffered: 0, recurring_filled: true })
+		.onConflictDoNothing()
+		.run();
+
+	const savingsGroupId = uid(12);
+	await db
+		.insert(category_group)
+		.values({
+			id: savingsGroupId,
+			name: "Savings Goals",
+			sort_order: 2,
+			is_income: false,
+		})
+		.onConflictDoNothing()
+		.run();
+	await db
+		.insert(categories)
+		.values({
+			id: uid(40),
+			name: "Emergency Fund",
+			group_id: savingsGroupId,
+			sort_order: 1,
+		})
+		.onConflictDoNothing()
+		.run();
+	for (let i = 0; i < budgetMonths.length; i++) {
+		await db
+			.insert(monthly_budgets)
+			.values({
+				category_id: uid(40),
+				month: budgetMonths[i],
+				amount: [20000, 20000, 25000][i],
+				carryover: false,
+			})
+			.run();
+	}
+	await db
+		.insert(goals)
+		.values({
+			id: uid(50),
+			name: "Emergency Fund",
+			target_amount: 500000,
+			target_month: "2027-06",
+			category_id: uid(40),
+			notes: "Three months of expenses",
+		})
+		.run();
 }

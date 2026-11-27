@@ -31,7 +31,6 @@ import {
 	getApiKeySource,
 	removeApiKey,
 	storeApiKey,
-	storeHouseExcludedCategories,
 	storeProfile,
 } from "@/lib/settings";
 import { UserError } from "@/lib/user-error";
@@ -177,12 +176,5 @@ export const eraseAllData = serverAction(
 		await eraseDatabase();
 		revalidatePath("/", "layout");
 		redirect("/");
-	},
-);
-
-export const saveHouseExcludedCategories = serverAction(
-	z.array(z.string()),
-	async (ids) => {
-		await storeHouseExcludedCategories(ids);
 	},
 );
