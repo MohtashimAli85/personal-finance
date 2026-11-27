@@ -14,5 +14,5 @@ export default async function ChatLayout({
 	children: React.ReactNode;
 }) {
 	await connection();
-	return <ChatShell initialChats={listChats()}>{children}</ChatShell>;
+	return <ChatShell initialChats={await listChats()}>{children}</ChatShell>;
 }

@@ -16,23 +16,23 @@ import { UserError } from "@/lib/user-error";
 import { id, optionalId } from "@/lib/validation";
 
 export const syncBankTransactions = serverAction(z.void(), async () => {
-	const configs = getEnabledBankSenderConfigs();
+	const configs = await getEnabledBankSenderConfigs();
 	if (configs.length === 0) {
 		throw new UserError(
 			"No bank sender configured yet. Add one below to start importing.",
 		);
 	}
-	const credentials = getMailCredentials();
+	const credentials = await getMailCredentials();
 	if (!credentials) {
 		throw new UserError("Connect your Gmail with an app password first.");
 	}
 
 	try {
-		upsertEmails(
+		await upsertEmails(
 			await fetchNewEmails(
 				credentials,
 				configs.map((c) => c.senderEmail),
-				getStoredEmailIds(),
+				await getStoredEmailIds(),
 			),
 		);
 	} catch (error) {
@@ -43,9 +43,11 @@ export const syncBankTransactions = serverAction(z.void(), async () => {
 	}
 	// Re-derives over every stored email, not just the unprocessed ones, so a
 	// mis-parsed description from an earlier run is repaired too.
-	const payload = await importEmailTransactions(getAllEmails(), configs, {
-		repairDescriptions: true,
-	});
+	const payload = await importEmailTransactions(
+		await getAllEmails(),
+		configs,
+		{ repairDescriptions: true },
+	);
 	return { success: true, payload };
 });
 

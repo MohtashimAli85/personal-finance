@@ -11,11 +11,14 @@ export const metadata: Metadata = {
 
 export default async function SettingsPage() {
 	await connection();
-	const status = getAiKeyStatus();
+	const [status, profile] = await Promise.all([
+		getAiKeyStatus(),
+		getProfile(),
+	]);
 	return (
 		<SettingsClient
 			status={status}
-			profile={getProfile()}
+			profile={profile}
 			localModel={localModelStatus()}
 		/>
 	);

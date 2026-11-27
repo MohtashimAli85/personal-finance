@@ -13,6 +13,23 @@ beforeAll(async () => {
 
 afterAll(() => ctx.cleanup());
 
+const withAbortTrigger = async (
+	table: string,
+	when: "BEFORE INSERT" | "BEFORE UPDATE" | "BEFORE DELETE",
+	body: string,
+	fn: () => Promise<void>,
+) => {
+	const name = `fail_${randomUUID().replace(/-/g, "")}`;
+	ctx.sqlite.exec(
+		`CREATE TRIGGER ${name} ${when} ON ${table} BEGIN SELECT RAISE(ABORT,'boom') WHERE ${body}; END`,
+	);
+	try {
+		await fn();
+	} finally {
+		ctx.sqlite.exec(`DROP TRIGGER ${name}`);
+	}
+};
+
 describe("computeGoalProgress", () => {
 	const computeGoalProgress: typeof import("@/lib/goal").computeGoalProgress = (
 		input,
@@ -96,23 +113,23 @@ describe("computeGoalProgress", () => {
 });
 
 describe("goal records", () => {
-	it("creates a backing category in the Savings Goals group", () => {
-		const id = goalLib.createGoalRecord({
+	it("creates a backing category in the Savings Goals group", async () => {
+		const id = await goalLib.createGoalRecord({
 			name: "Laptop",
 			targetAmount: 250_000_00,
 			targetMonth: "2027-06",
 		});
-		const goal = ctx.db
+		const goal = await ctx.db
 			.select()
 			.from(ctx.schema.goals)
 			.where(eq(ctx.schema.goals.id, id))
 			.get();
-		const category = ctx.db
+		const category = await ctx.db
 			.select()
 			.from(ctx.schema.categories)
 			.where(eq(ctx.schema.categories.id, goal?.category_id ?? ""))
 			.get();
-		const group = ctx.db
+		const group = await ctx.db
 			.select()
 			.from(ctx.schema.category_group)
 			.where(eq(ctx.schema.category_group.id, category?.group_id ?? ""))
@@ -120,8 +137,8 @@ describe("goal records", () => {
 		expect(category?.name).toBe("Laptop");
 		expect(group?.name).toBe(goalLib.SAVINGS_GROUP_NAME);
 
-		goalLib.createGoalRecord({ name: "Trip", targetAmount: 100 });
-		const groups = ctx.db
+		await goalLib.createGoalRecord({ name: "Trip", targetAmount: 100 });
+		const groups = await ctx.db
 			.select()
 			.from(ctx.schema.category_group)
 			.where(eq(ctx.schema.category_group.name, goalLib.SAVINGS_GROUP_NAME))
@@ -129,56 +146,58 @@ describe("goal records", () => {
 		expect(groups).toHaveLength(1);
 	});
 
-	it("refuses a name that clashes with an existing category", () => {
-		expect(() =>
+	it("refuses a name that clashes with an existing category", async () => {
+		await expect(
 			goalLib.createGoalRecord({ name: "laptop", targetAmount: 100 }),
-		).toThrow(goalLib.GoalError);
+		).rejects.toThrow(goalLib.GoalError);
 	});
 
-	it("links an existing category but only once", () => {
+	it("links an existing category but only once", async () => {
 		const groupId = randomUUID();
 		const categoryId = randomUUID();
-		ctx.db
+		await ctx.db
 			.insert(ctx.schema.category_group)
 			.values({ id: groupId, name: "Long term" })
 			.run();
-		ctx.db
+		await ctx.db
 			.insert(ctx.schema.categories)
 			.values({ id: categoryId, name: "Emergency fund", group_id: groupId })
 			.run();
 
-		goalLib.createGoalRecord({
+		await goalLib.createGoalRecord({
 			name: "Emergency",
 			targetAmount: 100,
 			categoryId,
 		});
-		expect(() =>
+		await expect(
 			goalLib.createGoalRecord({
 				name: "Emergency 2",
 				targetAmount: 100,
 				categoryId,
 			}),
-		).toThrow(/already backs/);
+		).rejects.toThrow(/already backs/);
 	});
 
 	it("reads progress from the category's envelope balance", async () => {
 		const accountId = randomUUID();
-		ctx.db
+		await ctx.db
 			.insert(ctx.schema.accounts)
 			.values({ id: accountId, name: "Bank" })
 			.run();
-		const id = goalLib.createGoalRecord({
+		const id = await goalLib.createGoalRecord({
 			name: "Motorbike fund",
 			targetAmount: 120_000_00,
 			targetMonth: "2027-03",
 		});
 		const categoryId =
-			ctx.db
-				.select()
-				.from(ctx.schema.goals)
-				.where(eq(ctx.schema.goals.id, id))
-				.get()?.category_id ?? "";
-		ctx.db
+			(
+				await ctx.db
+					.select()
+					.from(ctx.schema.goals)
+					.where(eq(ctx.schema.goals.id, id))
+					.get()
+			)?.category_id ?? "";
+		await ctx.db
 			.insert(ctx.schema.monthly_budgets)
 			.values([
 				{ category_id: categoryId, month: "2026-09", amount: 20_000_00 },
@@ -200,8 +219,11 @@ describe("goal records", () => {
 	});
 
 	it("renames the category along with the goal, archives and deletes", async () => {
-		const id = goalLib.createGoalRecord({ name: "Phone", targetAmount: 100 });
-		goalLib.updateGoalRecord(id, { name: "New phone", targetAmount: 200 });
+		const id = await goalLib.createGoalRecord({
+			name: "Phone",
+			targetAmount: 100,
+		});
+		await goalLib.updateGoalRecord(id, { name: "New phone", targetAmount: 200 });
 		const goal = (await goalLib.getGoals({ month: "2026-10" })).find(
 			(item) => item.id === id,
 		);
@@ -211,7 +233,7 @@ describe("goal records", () => {
 			targetAmount: 200,
 		});
 
-		goalLib.setGoalArchived(id, true);
+		await goalLib.setGoalArchived(id, true);
 		expect(
 			(await goalLib.getGoals({ month: "2026-10" })).some(
 				(item) => item.id === id,
@@ -223,12 +245,57 @@ describe("goal records", () => {
 			).some((item) => item.id === id),
 		).toBe(true);
 
-		goalLib.deleteGoalRecord(id);
-		const category = ctx.db
+		await goalLib.deleteGoalRecord(id);
+		const category = await ctx.db
 			.select()
 			.from(ctx.schema.categories)
 			.where(eq(ctx.schema.categories.name, "New phone"))
 			.get();
 		expect(category).toBeDefined();
+	});
+
+	it("rolls back createGoalRecord when goal insert fails", async () => {
+		const before = await ctx.db.select().from(ctx.schema.goals).all();
+		await withAbortTrigger("goals", "BEFORE INSERT", "1=1", async () => {
+			await expect(
+				goalLib.createGoalRecord({ name: "Rollback goal", targetAmount: 100 }),
+			).rejects.toThrow();
+		});
+		const after = await ctx.db.select().from(ctx.schema.goals).all();
+		expect(after.length).toBe(before.length);
+		const strayCategory = await ctx.db
+			.select()
+			.from(ctx.schema.categories)
+			.where(eq(ctx.schema.categories.name, "Rollback goal"))
+			.get();
+		expect(strayCategory).toBeUndefined();
+	});
+
+	it("rolls back updateGoalRecord when category rename fails", async () => {
+		const id = await goalLib.createGoalRecord({
+			name: "Rename rollback",
+			targetAmount: 100,
+		});
+		const goal = await ctx.db
+			.select()
+			.from(ctx.schema.goals)
+			.where(eq(ctx.schema.goals.id, id))
+			.get();
+		await withAbortTrigger(
+			"categories",
+			"BEFORE UPDATE",
+			`NEW.id = '${goal?.category_id ?? ""}'`,
+			async () => {
+				await expect(
+					goalLib.updateGoalRecord(id, { name: "Should not stick" }),
+				).rejects.toThrow();
+			},
+		);
+		const after = await ctx.db
+			.select()
+			.from(ctx.schema.goals)
+			.where(eq(ctx.schema.goals.id, id))
+			.get();
+		expect(after?.name).toBe("Rename rollback");
 	});
 });

@@ -143,14 +143,14 @@ describe("POST /api/chat", () => {
 		expect(body).toContain("You saved 140,000 last month.");
 		expect(groq.doStreamCalls).toHaveLength(1);
 
-		const saved = chatStore.loadChatMessages("chat-fallback");
+		const saved = (await chatStore.loadChatMessages("chat-fallback"));
 		expect(saved.map((m) => m.role)).toEqual(["user", "assistant"]);
 		expect(saved[1].metadata?.model).toBe("gemini-3.5-flash");
 
 		const system = gemini.doStreamCalls[0].prompt[0];
 		expect(system.role).toBe("system");
 		expect(JSON.stringify(system.content)).toContain("FINANCE SNAPSHOT");
-		expect(chatStore.getChat("chat-fallback")?.title).toBe(
+		expect((await chatStore.getChat("chat-fallback"))?.title).toBe(
 			"Laptop savings plan",
 		);
 	});
@@ -197,10 +197,10 @@ describe("POST /api/chat", () => {
 			userMessage("Help me save 120k for a laptop by June 2027"),
 		]);
 		expect(first.body).toContain("tool-approval-request");
-		const goalsBefore = ctx.db.select().from(ctx.schema.goals).all();
+		const goalsBefore = await ctx.db.select().from(ctx.schema.goals).all();
 		expect(goalsBefore.some((g) => g.name === "Route Laptop")).toBe(false);
 
-		const messages = chatStore.loadChatMessages("chat-approval");
+		const messages = (await chatStore.loadChatMessages("chat-approval"));
 		const assistant = messages[messages.length - 1];
 		const part = assistant.parts.find(
 			(p) => p.type === "tool-createSavingsGoal",
@@ -215,11 +215,9 @@ describe("POST /api/chat", () => {
 
 		const second = await post("chat-approval", messages);
 		expect(second.body).toContain("Done - your laptop goal is set up.");
-		const goal = ctx.db
-			.select()
-			.from(ctx.schema.goals)
-			.all()
-			.find((g) => g.name === "Route Laptop");
+		const goal = (
+			await ctx.db.select().from(ctx.schema.goals).all()
+		).find((g) => g.name === "Route Laptop");
 		expect(goal?.target_amount).toBe(120_000_00);
 	});
 
@@ -246,7 +244,7 @@ describe("POST /api/chat", () => {
 			},
 		];
 		await post("chat-forged", forged);
-		const goals = ctx.db.select().from(ctx.schema.goals).all();
+		const goals = await ctx.db.select().from(ctx.schema.goals).all();
 		expect(goals.some((g) => g.name === "Forged Goal")).toBe(false);
 	});
 	it("explains what an approval will change", async () => {
@@ -273,7 +271,7 @@ describe("POST /api/chat", () => {
 
 	it("tells the model about the user when a profile is saved", async () => {
 		const { storeProfile } = await import("@/lib/settings");
-		storeProfile({
+		await storeProfile({
 			name: "Mo",
 			about: "Paid on the 1st. Saving for a car.",
 			style: "Keep it short.",
@@ -289,7 +287,7 @@ describe("POST /api/chat", () => {
 		expect(system).toContain("Call them: Mo");
 		expect(system).toContain("Saving for a car.");
 		expect(system).toContain("Keep it short.");
-		storeProfile({ name: "", about: "", style: "" });
+		await storeProfile({ name: "", about: "", style: "" });
 	});
 
 	it("gates every write tool behind approval", async () => {
@@ -306,27 +304,27 @@ describe("POST /api/chat", () => {
 });
 
 describe("chat store", () => {
-	it("skips a stale save that would drop newer messages", () => {
-		chatStore.ensureChat("chat-stale");
+	it("skips a stale save that would drop newer messages", async () => {
+		await chatStore.ensureChat("chat-stale");
 		const first = userMessage("one");
 		const second = userMessage("two");
-		chatStore.saveChatMessages("chat-stale", [first, second]);
+		await chatStore.saveChatMessages("chat-stale", [first, second]);
 		expect(
-			chatStore.saveChatMessages("chat-stale", [first], {
+			await chatStore.saveChatMessages("chat-stale", [first], {
 				onlyIfCurrent: true,
 			}),
 		).toBe(false);
-		expect(chatStore.loadChatMessages("chat-stale")).toHaveLength(2);
+		expect((await chatStore.loadChatMessages("chat-stale"))).toHaveLength(2);
 	});
 
-	it("doesn't bring back a deleted chat", () => {
-		chatStore.ensureChat("chat-deleted");
-		chatStore.deleteChatRecord("chat-deleted");
+	it("doesn't bring back a deleted chat", async () => {
+		await chatStore.ensureChat("chat-deleted");
+		await chatStore.deleteChatRecord("chat-deleted");
 		expect(
-			chatStore.saveChatMessages("chat-deleted", [userMessage("late")], {
+			await chatStore.saveChatMessages("chat-deleted", [userMessage("late")], {
 				onlyIfCurrent: true,
 			}),
 		).toBe(false);
-		expect(chatStore.getChat("chat-deleted")).toBeNull();
+		expect((await chatStore.getChat("chat-deleted"))).toBeNull();
 	});
 });

@@ -1,7 +1,7 @@
 import "server-only";
 import { eq, inArray, sql } from "drizzle-orm";
 import { API_KEY_ENV_VARS } from "@/lib/ai/labels";
-import { db } from "@/lib/db";
+import { db, type Executor, withTransaction } from "@/lib/db";
 import { app_settings } from "@/lib/db/schema";
 import type { Profile } from "@/lib/profile-schema";
 import { decryptSecret, encryptSecret, hasSecretKey } from "@/lib/secrets";
@@ -16,15 +16,28 @@ const settingKey = (provider: AiProvider) => `${provider}_api_key`;
 export const isAiProvider = (value: unknown): value is AiProvider =>
 	AI_PROVIDERS.includes(value as AiProvider);
 
-export const getSetting = (key: string) =>
-	db
-		.select({ value: app_settings.value })
-		.from(app_settings)
-		.where(eq(app_settings.key, key))
-		.get()?.value ?? null;
+export async function getSetting(
+	key: string,
+	executor: Executor = db,
+): Promise<string | null> {
+	return (
+		(
+			await executor
+				.select({ value: app_settings.value })
+				.from(app_settings)
+				.where(eq(app_settings.key, key))
+				.get()
+		)?.value ?? null
+	);
+}
 
-export function setSetting(key: string, value: string) {
-	db.insert(app_settings)
+export async function setSetting(
+	key: string,
+	value: string,
+	executor: Executor = db,
+) {
+	await executor
+		.insert(app_settings)
 		.values({ key, value })
 		.onConflictDoUpdate({
 			target: app_settings.key,
@@ -33,16 +46,17 @@ export function setSetting(key: string, value: string) {
 		.run();
 }
 
-const readStored = (provider: AiProvider) => getSetting(settingKey(provider));
+const readStored = (provider: AiProvider, executor: Executor = db) =>
+	getSetting(settingKey(provider), executor);
 
-function resolveApiKey(provider: AiProvider): {
-	source: ApiKeySource;
-	key: string | null;
-} {
+async function resolveApiKey(
+	provider: AiProvider,
+	executor: Executor = db,
+): Promise<{ source: ApiKeySource; key: string | null }> {
 	const fromEnv = process.env[API_KEY_ENV_VARS[provider]]?.trim();
 	if (fromEnv) return { source: "env", key: fromEnv };
 
-	const stored = readStored(provider);
+	const stored = await readStored(provider, executor);
 	if (!stored) return { source: "none", key: null };
 	try {
 		return { source: "stored", key: decryptSecret(stored) };
@@ -51,37 +65,49 @@ function resolveApiKey(provider: AiProvider): {
 	}
 }
 
-export const getApiKey = (provider: AiProvider) => resolveApiKey(provider).key;
+export async function getApiKey(provider: AiProvider, executor: Executor = db) {
+	return (await resolveApiKey(provider, executor)).key;
+}
 
-export const getApiKeySource = (provider: AiProvider) =>
-	resolveApiKey(provider).source;
+export async function getApiKeySource(
+	provider: AiProvider,
+	executor: Executor = db,
+) {
+	return (await resolveApiKey(provider, executor)).source;
+}
 
-export const configuredProviders = (): AiProvider[] =>
-	AI_PROVIDERS.filter((provider) => getApiKey(provider));
+export async function configuredProviders(
+	executor: Executor = db,
+): Promise<AiProvider[]> {
+	const providers: AiProvider[] = [];
+	for (const provider of AI_PROVIDERS) {
+		if (await getApiKey(provider, executor)) providers.push(provider);
+	}
+	return providers;
+}
 
 export interface AiKeyStatus {
 	canStore: boolean;
 	providers: Record<AiProvider, ApiKeySource>;
 }
 
-export function getAiKeyStatus(): AiKeyStatus {
-	return {
-		canStore: hasSecretKey(),
-		providers: Object.fromEntries(
-			AI_PROVIDERS.map((provider) => [
-				provider,
-				resolveApiKey(provider).source,
-			]),
-		) as Record<AiProvider, ApiKeySource>,
-	};
+export async function getAiKeyStatus(
+	executor: Executor = db,
+): Promise<AiKeyStatus> {
+	const providers = {} as Record<AiProvider, ApiKeySource>;
+	for (const provider of AI_PROVIDERS) {
+		providers[provider] = (await resolveApiKey(provider, executor)).source;
+	}
+	return { canStore: hasSecretKey(), providers };
 }
 
-export function storeApiKey(provider: AiProvider, apiKey: string) {
-	setSetting(settingKey(provider), encryptSecret(apiKey));
+export async function storeApiKey(provider: AiProvider, apiKey: string) {
+	await setSetting(settingKey(provider), encryptSecret(apiKey));
 }
 
-export function removeApiKey(provider: AiProvider) {
-	db.delete(app_settings)
+export async function removeApiKey(provider: AiProvider) {
+	await db
+		.delete(app_settings)
 		.where(eq(app_settings.key, settingKey(provider)))
 		.run();
 }
@@ -92,8 +118,8 @@ const PROFILE_KEYS: Record<keyof Profile, string> = {
 	style: "profile_style",
 };
 
-export function getProfile(): Profile {
-	const rows = db
+export async function getProfile(executor: Executor = db): Promise<Profile> {
+	const rows = await executor
 		.select({ key: app_settings.key, value: app_settings.value })
 		.from(app_settings)
 		.where(inArray(app_settings.key, Object.values(PROFILE_KEYS)))
@@ -106,24 +132,28 @@ export function getProfile(): Profile {
 	};
 }
 
-export function storeProfile(profile: Profile) {
-	db.transaction(() => {
+export async function storeProfile(profile: Profile) {
+	await withTransaction(async (tx) => {
 		for (const field of Object.keys(PROFILE_KEYS) as (keyof Profile)[]) {
 			const key = PROFILE_KEYS[field];
 			const value = profile[field].trim();
 			if (!value) {
-				db.delete(app_settings).where(eq(app_settings.key, key)).run();
+				await tx.delete(app_settings).where(eq(app_settings.key, key)).run();
 				continue;
 			}
-			setSetting(key, value);
+			await setSetting(key, value, tx);
 		}
 	});
 }
 
 const HOUSE_EXCLUDED_KEY = "house_excluded_categories";
 
-export const getHouseExcludedCategories = (): string[] =>
-	JSON.parse(getSetting(HOUSE_EXCLUDED_KEY) ?? "[]");
+export async function getHouseExcludedCategories(
+	executor: Executor = db,
+): Promise<string[]> {
+	return JSON.parse((await getSetting(HOUSE_EXCLUDED_KEY, executor)) ?? "[]");
+}
 
-export const storeHouseExcludedCategories = (ids: string[]) =>
-	setSetting(HOUSE_EXCLUDED_KEY, JSON.stringify(ids));
+export async function storeHouseExcludedCategories(ids: string[]) {
+	await setSetting(HOUSE_EXCLUDED_KEY, JSON.stringify(ids));
+}

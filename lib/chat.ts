@@ -1,6 +1,6 @@
 import { asc, desc, eq, sql } from "drizzle-orm";
 import type { CoachUIMessage } from "@/lib/ai/message-types";
-import { db } from "@/lib/db";
+import { db, type Executor, withTransaction } from "@/lib/db";
 import { chat_messages, chats } from "@/lib/db/schema";
 
 export interface ChatSummary {
@@ -11,64 +11,81 @@ export interface ChatSummary {
 
 export const CHAT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
-export function listChats(): ChatSummary[] {
-	return db
+export async function listChats(
+	executor: Executor = db,
+): Promise<ChatSummary[]> {
+	return await executor
 		.select({ id: chats.id, title: chats.title, updatedAt: chats.updated_at })
 		.from(chats)
 		.orderBy(desc(chats.updated_at), desc(chats.created_at))
 		.all();
 }
 
-export function getChat(id: string): ChatSummary | null {
+export async function getChat(
+	id: string,
+	executor: Executor = db,
+): Promise<ChatSummary | null> {
 	if (!CHAT_ID_RE.test(id)) return null;
 	return (
-		db
+		(await executor
 			.select({ id: chats.id, title: chats.title, updatedAt: chats.updated_at })
 			.from(chats)
 			.where(eq(chats.id, id))
-			.get() ?? null
+			.get()) ?? null
 	);
 }
 
-export function ensureChat(id: string): void {
+export async function ensureChat(id: string, executor: Executor = db) {
 	if (!CHAT_ID_RE.test(id)) throw new Error("Invalid chat id");
-	db.insert(chats).values({ id }).onConflictDoNothing().run();
+	await executor
+		.insert(chats)
+		.values({ id })
+		.onConflictDoNothing()
+		.run();
 }
 
-export function loadChatMessages(chatId: string): CoachUIMessage[] {
-	return db
-		.select()
-		.from(chat_messages)
-		.where(eq(chat_messages.chat_id, chatId))
-		.orderBy(asc(chat_messages.position))
-		.all()
-		.map((row) => ({
-			id: row.id,
-			role: row.role as CoachUIMessage["role"],
-			parts: JSON.parse(row.parts),
-			...(row.metadata ? { metadata: JSON.parse(row.metadata) } : {}),
-		}));
+export async function loadChatMessages(
+	chatId: string,
+	executor: Executor = db,
+): Promise<CoachUIMessage[]> {
+	return (
+		await executor
+			.select()
+			.from(chat_messages)
+			.where(eq(chat_messages.chat_id, chatId))
+			.orderBy(asc(chat_messages.position))
+			.all()
+	).map((row) => ({
+		id: row.id,
+		role: row.role as CoachUIMessage["role"],
+		parts: JSON.parse(row.parts),
+		...(row.metadata ? { metadata: JSON.parse(row.metadata) } : {}),
+	}));
 }
 
-export function saveChatMessages(
+export async function saveChatMessages(
 	chatId: string,
 	messages: CoachUIMessage[],
 	options: { onlyIfCurrent?: boolean } = {},
-): boolean {
-	return db.transaction(() => {
-		if (!getChat(chatId)) return false;
+): Promise<boolean> {
+	return await withTransaction(async (tx) => {
+		if (!(await getChat(chatId, tx))) return false;
 		if (options.onlyIfCurrent) {
 			const incoming = new Set(messages.map((message) => message.id));
-			const stored = db
+			const stored = await tx
 				.select({ id: chat_messages.id })
 				.from(chat_messages)
 				.where(eq(chat_messages.chat_id, chatId))
 				.all();
 			if (stored.some((row) => !incoming.has(row.id))) return false;
 		}
-		db.delete(chat_messages).where(eq(chat_messages.chat_id, chatId)).run();
-		messages.forEach((message, position) => {
-			db.insert(chat_messages)
+		await tx
+			.delete(chat_messages)
+			.where(eq(chat_messages.chat_id, chatId))
+			.run();
+		for (const [position, message] of messages.entries()) {
+			await tx
+				.insert(chat_messages)
 				.values({
 					id: message.id,
 					chat_id: chatId,
@@ -78,8 +95,9 @@ export function saveChatMessages(
 					metadata: message.metadata ? JSON.stringify(message.metadata) : null,
 				})
 				.run();
-		});
-		db.update(chats)
+		}
+		await tx
+			.update(chats)
 			.set({ updated_at: sql`(datetime('now'))` })
 			.where(eq(chats.id, chatId))
 			.run();
@@ -87,13 +105,14 @@ export function saveChatMessages(
 	});
 }
 
-export function setChatTitle(chatId: string, title: string) {
-	db.update(chats)
+export async function setChatTitle(chatId: string, title: string) {
+	await db
+		.update(chats)
 		.set({ title: title.trim().slice(0, 80) || null })
 		.where(eq(chats.id, chatId))
 		.run();
 }
 
-export function deleteChatRecord(chatId: string) {
-	db.delete(chats).where(eq(chats.id, chatId)).run();
+export async function deleteChatRecord(chatId: string) {
+	await db.delete(chats).where(eq(chats.id, chatId)).run();
 }

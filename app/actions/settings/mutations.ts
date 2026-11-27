@@ -48,26 +48,26 @@ export const saveApiKey = serverAction(
 			.max(300, "That doesn't look like an API key.")
 			.regex(/^\S+$/, "That doesn't look like an API key."),
 	}),
-	({ provider, apiKey }) => {
+	async ({ provider, apiKey }) => {
 		if (!hasSecretKey()) {
 			throw new UserError(
 				"No encryption key is configured, so API keys can't be stored securely. Set APP_SECRET_KEY (see README).",
 			);
 		}
-		storeApiKey(provider, apiKey);
+		await storeApiKey(provider, apiKey);
 		return { success: true, message: "API key saved." };
 	},
 );
 
-export const clearApiKey = serverAction(provider, (name) => {
-	removeApiKey(name);
+export const clearApiKey = serverAction(provider, async (name) => {
+	await removeApiKey(name);
 	return { success: true, message: "API key removed." };
 });
 
 export async function testAiConnection(name: string): Promise<ActionState> {
 	const parsed = provider.safeParse(name);
 	if (!parsed.success) return { success: false, message: "Unknown provider." };
-	const [model] = availableModels(
+	const [model] = await availableModels(
 		MODEL_CHAIN.filter((entry) => entry.provider === parsed.data),
 	);
 	if (!model) {
@@ -90,15 +90,15 @@ export async function testAiConnection(name: string): Promise<ActionState> {
 		return {
 			success: false,
 			message: describeAiError(error, parsed.data, {
-				source: getApiKeySource(parsed.data),
+				source: await getApiKeySource(parsed.data),
 				inSettings: true,
 			}),
 		};
 	}
 }
 
-export const saveProfile = serverAction(profileSchema, (profile) => {
-	storeProfile(profile);
+export const saveProfile = serverAction(profileSchema, async (profile) => {
+	await storeProfile(profile);
 	return {
 		success: true,
 		message: "Saved. The coach will use this from your next message.",
@@ -182,7 +182,7 @@ export const eraseAllData = serverAction(
 
 export const saveHouseExcludedCategories = serverAction(
 	z.array(z.string()),
-	(ids) => {
-		storeHouseExcludedCategories(ids);
+	async (ids) => {
+		await storeHouseExcludedCategories(ids);
 	},
 );

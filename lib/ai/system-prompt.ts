@@ -44,7 +44,7 @@ export async function buildSystemPrompt(
 ): Promise<string> {
 	const sections = [
 		INSTRUCTIONS,
-		buildProfileSection(getProfile()),
+		buildProfileSection(await getProfile()),
 		`--- FINANCE SNAPSHOT ---\n${await buildFinanceSnapshot(now)}`,
 	];
 	return sections.filter(Boolean).join("\n\n");

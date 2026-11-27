@@ -96,7 +96,7 @@ export const readTools = {
 			if (fromMonth > toMonth) return { error: "fromMonth is after toMonth" };
 			if (groupBy === "month") {
 				return {
-					months: getMonthlyTotals(fromMonth, toMonth).map((t) => ({
+					months: (await getMonthlyTotals(fromMonth, toMonth)).map((t) => ({
 						month: t.month,
 						income: pkr(t.income),
 						spending: pkr(t.expense),
@@ -107,7 +107,7 @@ export const readTools = {
 			const { start } = getMonthRange(fromMonth);
 			const { end } = getMonthRange(toMonth);
 			return {
-				categories: getCategorySpending(start, end)
+				categories: (await getCategorySpending(start, end))
 					.filter((row) => row.spent !== 0)
 					.sort((a, b) => Math.abs(b.spent) - Math.abs(a.spent))
 					.map((row) => ({
@@ -128,17 +128,19 @@ export const readTools = {
 			months: z.number().int().min(1).max(24).default(6),
 		}),
 		execute: async ({ category, months }) => {
-			const ref = resolveCategory(category);
+			const ref = await resolveCategory(category);
 			if (!ref) return { error: `No category named "${category}"` };
 			const toMonth = getMonthKey();
 			const fromMonth = addMonths(toMonth, -(months - 1));
 			return {
 				category: ref.name,
-				months: getCategoryTrend(ref.id, fromMonth, toMonth).map((m) => ({
-					month: m.month,
-					budgeted: pkr(m.budgeted),
-					spent: pkr(m.spent),
-				})),
+				months: (await getCategoryTrend(ref.id, fromMonth, toMonth)).map(
+					(m) => ({
+						month: m.month,
+						budgeted: pkr(m.budgeted),
+						spent: pkr(m.spent),
+					}),
+				),
 			};
 		},
 	}),
@@ -156,7 +158,7 @@ export const readTools = {
 		execute: async ({ query, category, from, to, limit }) => {
 			let categoryId: string | undefined;
 			if (category) {
-				const ref = resolveCategory(category);
+				const ref = await resolveCategory(category);
 				if (!ref) return { error: `No category named "${category}"` };
 				categoryId = ref.id;
 			}
@@ -262,13 +264,13 @@ export const writeTools = {
 		}) => {
 			let categoryId: string | undefined;
 			if (linkCategory) {
-				const ref = resolveCategory(linkCategory);
+				const ref = await resolveCategory(linkCategory);
 				if (!ref)
 					return { ok: false, error: `No category named "${linkCategory}"` };
 				categoryId = ref.id;
 			}
 			try {
-				const id = createGoalRecord({
+				const id = await createGoalRecord({
 					name,
 					targetAmount: toCents(targetAmount),
 					targetMonth: targetMonth ?? null,
@@ -298,7 +300,7 @@ export const writeTools = {
 		}),
 		execute: async ({ goalId, name, targetAmount, targetMonth, notes }) => {
 			try {
-				updateGoalRecord(goalId, {
+				await updateGoalRecord(goalId, {
 					name,
 					targetAmount:
 						targetAmount === undefined ? undefined : toCents(targetAmount),
@@ -330,7 +332,7 @@ export const writeTools = {
 				.describe("New budgeted amount in PKR for that month"),
 		}),
 		execute: async ({ category, month, amount: value }) => {
-			const ref = resolveCategory(category);
+			const ref = await resolveCategory(category);
 			if (!ref) return { ok: false, error: `No category named "${category}"` };
 			if (ref.isIncome) {
 				return { ok: false, error: "Income categories can't be budgeted" };

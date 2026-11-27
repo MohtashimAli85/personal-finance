@@ -10,7 +10,7 @@ import {
 } from "@/lib/bank-import";
 import { extractWithAi } from "@/lib/bank-parsers/ai";
 import { isRejectedImport } from "@/lib/bank-review";
-import { db } from "@/lib/db";
+import { type Executor, withTransaction } from "@/lib/db";
 import { type gmail_messages, transactions } from "@/lib/db/schema";
 import { extractWithLocalModel } from "@/lib/local-ai/extract";
 import { installedLocalModel, localModelPath } from "@/lib/local-ai/model-file";
@@ -32,8 +32,8 @@ interface Extractor {
 
 // A cloud key gives the best answers; without one, the on-device model reads
 // the mail on this computer, one email at a time.
-function chooseExtractor(): Extractor | null {
-	const models = availableModels();
+async function chooseExtractor(): Promise<Extractor | null> {
+	const models = await availableModels();
 	if (models.length > 0) {
 		const model = createFallbackModel(models);
 		return { extract: (email) => extractWithAi(email, model), concurrency: 4 };
@@ -56,11 +56,11 @@ export async function refineBankTransactions(): Promise<{
 	refined: number;
 	skipped: boolean;
 }> {
-	const extractor = chooseExtractor();
+	const extractor = await chooseExtractor();
 	if (!extractor) return { refined: 0, skipped: true };
 
-	const configs = getEnabledBankSenderConfigs();
-	const queue = getEmailsMissingAiParse()
+	const configs = await getEnabledBankSenderConfigs();
+	const queue = (await getEmailsMissingAiParse())
 		.flatMap((email) => {
 			const config = matchSenderConfig(email.from, configs);
 			return config ? [{ email, config }] : [];
@@ -94,9 +94,9 @@ async function refineEmail(
 	}
 
 	const hash = await hashEmailId(email.id);
-	db.transaction(() => {
-		saveAiParse(email.id, transaction);
-		if (transaction) applyAiResult(hash, transaction, config);
+	await withTransaction(async (tx) => {
+		await saveAiParse(email.id, transaction, tx);
+		if (transaction) await applyAiResult(hash, transaction, config, tx);
 	});
 	return true;
 }
@@ -104,23 +104,25 @@ async function refineEmail(
 // The regex row is the baseline. AI overwrites a pending row entirely, but an
 // accepted row only gets its name, since its amount and date are already in the
 // budget. An email the regex missed becomes a new pending row.
-function applyAiResult(
+async function applyAiResult(
 	hash: string,
 	transaction: ParsedBankTransaction,
 	config: BankSenderConfig,
+	executor: Executor,
 ) {
-	const existing = db
+	const existing = await executor
 		.select({ status: transactions.status })
 		.from(transactions)
 		.where(eq(transactions.external_hash, hash))
 		.get();
 
 	if (!existing) {
-		if (isRejectedImport(hash)) return;
-		db.insert(transactions)
+		if (await isRejectedImport(hash, executor)) return;
+		await executor
+			.insert(transactions)
 			.values({
 				id: crypto.randomUUID(),
-				account_id: resolveAccountId(config),
+				account_id: await resolveAccountId(config, executor),
 				...transactionFields(transaction),
 				source: "email",
 				external_hash: hash,
@@ -128,12 +130,14 @@ function applyAiResult(
 			})
 			.run();
 	} else if (existing.status === "pending") {
-		db.update(transactions)
+		await executor
+			.update(transactions)
 			.set(transactionFields(transaction))
 			.where(eq(transactions.external_hash, hash))
 			.run();
 	} else {
-		db.update(transactions)
+		await executor
+			.update(transactions)
 			.set({ notes: transaction.description })
 			.where(eq(transactions.external_hash, hash))
 			.run();

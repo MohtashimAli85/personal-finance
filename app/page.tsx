@@ -78,7 +78,7 @@ export default async function DashboardPage() {
 	);
 	const net = summary.income - summary.expense;
 	const daily = await getDailySpend();
-	const houseExcluded = getHouseExcludedCategories();
+	const houseExcluded = await getHouseExcludedCategories();
 	const overspent = getOverspent(budget);
 	const verifiedAt = await getBalanceVerifiedAt();
 	const pendingTotal = await getPendingTotal();

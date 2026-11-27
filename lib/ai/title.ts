@@ -21,7 +21,7 @@ export async function generateChatTitle(
 ) {
 	const opening = firstUserText(messages);
 	if (!opening) return;
-	setChatTitle(chatId, truncate(opening, 60));
+	await setChatTitle(chatId, truncate(opening, 60));
 
 	const cheapestFirst = [...models].sort(
 		(a, b) => Number(b.model.includes("20b")) - Number(a.model.includes("20b")),
@@ -37,7 +37,7 @@ export async function generateChatTitle(
 			abortSignal: AbortSignal.timeout(15_000),
 		});
 		const title = text.replace(/^["'\s]+|["'.\s]+$/g, "").split("\n")[0];
-		if (title) setChatTitle(chatId, truncate(title, 60));
+		if (title) await setChatTitle(chatId, truncate(title, 60));
 	} catch (error) {
 		console.error("[ai] title generation failed:", error);
 	}

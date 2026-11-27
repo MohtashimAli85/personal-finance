@@ -10,15 +10,15 @@ export default async function ChatPage({
 	params: Promise<{ id: string }>;
 }) {
 	const { id } = await params;
-	if (!getChat(id)) notFound();
+	if (!(await getChat(id))) notFound();
 	return (
 		<ChatView
 			key={id}
 			id={id}
-			initialMessages={loadChatMessages(id)}
+			initialMessages={await loadChatMessages(id)}
 			isNew={false}
-			models={availableModelEntries()}
-			hasProfile={Object.values(getProfile()).some(Boolean)}
+			models={await availableModelEntries()}
+			hasProfile={Object.values(await getProfile()).some(Boolean)}
 		/>
 	);
 }

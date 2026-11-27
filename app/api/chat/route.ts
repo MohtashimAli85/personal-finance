@@ -50,13 +50,20 @@ export async function POST(request: Request) {
 
 	const preferredModel =
 		typeof body?.model === "string" ? body.model : undefined;
-	const models = availableModels(MODEL_CHAIN, preferredModel);
+	const models = await availableModels(MODEL_CHAIN, preferredModel);
 	if (models.length === 0) {
 		return badRequest(
 			"Add an AI provider API key in Settings to use the AI coach.",
 			412,
 		);
 	}
+	const keySources = new Map(
+		await Promise.all(
+			[...new Set(models.map((model) => model.provider))].map(
+				async (provider) => [provider, await getApiKeySource(provider)] as const,
+			),
+		),
+	);
 
 	let messages: CoachUIMessage[];
 	try {
@@ -69,9 +76,9 @@ export async function POST(request: Request) {
 		return badRequest("The conversation could not be read.");
 	}
 
-	ensureChat(chatId);
-	saveChatMessages(chatId, messages);
-	if (!getChat(chatId)?.title) {
+	await ensureChat(chatId);
+	await saveChatMessages(chatId, messages);
+	if (!(await getChat(chatId))?.title) {
 		void generateChatTitle(chatId, messages, models);
 	}
 
@@ -109,9 +116,10 @@ export async function POST(request: Request) {
 				}
 				return undefined;
 			},
-			onError: (error) => describeChatError(error, getApiKeySource),
+			onError: (error) =>
+				describeChatError(error, (provider) => keySources.get(provider) ?? "none"),
 			onEnd: ({ messages: finalMessages }) => {
-				saveChatMessages(chatId, finalMessages, { onlyIfCurrent: true });
+				void saveChatMessages(chatId, finalMessages, { onlyIfCurrent: true });
 			},
 		}),
 	});

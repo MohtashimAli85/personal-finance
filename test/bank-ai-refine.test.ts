@@ -79,8 +79,8 @@ const useModel = (model: MockLanguageModelV4) => {
 	];
 };
 
-const onlyTransaction = () => {
-	const rows = ctx.db.select().from(ctx.schema.transactions).all();
+const onlyTransaction = async () => {
+	const rows = await ctx.db.select().from(ctx.schema.transactions).all();
 	expect(rows).toHaveLength(1);
 	return rows[0];
 };
@@ -94,15 +94,15 @@ beforeAll(async () => {
 
 afterAll(() => ctx.cleanup());
 
-beforeEach(() => {
-	ctx.db.delete(ctx.schema.transactions).run();
-	ctx.db.delete(ctx.schema.gmail_messages).run();
-	ctx.db.delete(ctx.schema.rejected_bank_imports).run();
-	ctx.db.delete(ctx.schema.bank_sender_configs).run();
-	ctx.db.delete(ctx.schema.accounts).run();
+beforeEach(async () => {
+	await ctx.db.delete(ctx.schema.transactions).run();
+	await ctx.db.delete(ctx.schema.gmail_messages).run();
+	await ctx.db.delete(ctx.schema.rejected_bank_imports).run();
+	await ctx.db.delete(ctx.schema.bank_sender_configs).run();
+	await ctx.db.delete(ctx.schema.accounts).run();
 
-	senders.addBankSenderConfig(SENDER, "Bank");
-	ctx.db
+	await senders.addBankSenderConfig(SENDER, "Bank");
+	await ctx.db
 		.insert(ctx.schema.gmail_messages)
 		.values({
 			id: MESSAGE_ID,
@@ -121,7 +121,7 @@ const regexImport = () => sync.syncBankTransactions();
 describe("AI refine pass", () => {
 	it("overwrites a pending regex row with the AI reading", async () => {
 		await regexImport();
-		expect(onlyTransaction().notes).toBe("K.SPORTS");
+		expect((await onlyTransaction()).notes).toBe("K.SPORTS");
 
 		useModel(
 			aiReply({
@@ -137,7 +137,7 @@ describe("AI refine pass", () => {
 			skipped: false,
 		});
 
-		const tx = onlyTransaction();
+		const tx = await onlyTransaction();
 		expect(tx.payment).toBe(65000);
 		expect(tx.date).toBe("2026-09-14");
 		expect(tx.notes).toBe("City Sports");
@@ -146,7 +146,7 @@ describe("AI refine pass", () => {
 
 	it("only renames an accepted row", async () => {
 		await regexImport();
-		ctx.db.update(ctx.schema.transactions).set({ status: "cleared" }).run();
+		await ctx.db.update(ctx.schema.transactions).set({ status: "cleared" }).run();
 
 		useModel(
 			aiReply({
@@ -159,7 +159,7 @@ describe("AI refine pass", () => {
 		);
 		await refine.refineBankTransactionsWithAi();
 
-		const tx = onlyTransaction();
+		const tx = await onlyTransaction();
 		expect(tx.payment).toBe(64000);
 		expect(tx.date).toBe("2026-09-13");
 		expect(tx.notes).toBe("City Sports");
@@ -202,7 +202,7 @@ describe("AI refine pass", () => {
 
 		await regexImport();
 
-		const tx = onlyTransaction();
+		const tx = await onlyTransaction();
 		expect(tx.notes).toBe("City Sports");
 		expect(tx.payment).toBe(65000);
 	});
@@ -220,7 +220,7 @@ describe("AI refine pass", () => {
 		);
 		await refine.refineBankTransactionsWithAi();
 
-		const tx = onlyTransaction();
+		const tx = await onlyTransaction();
 		expect(tx.notes).toBe("K.SPORTS");
 		expect(tx.payment).toBe(64000);
 	});
@@ -237,15 +237,15 @@ describe("AI refine pass", () => {
 describe("rejecting an imported transaction", () => {
 	const rejectOnly = async () => {
 		await regexImport();
-		await sync.rejectBankTransactions([onlyTransaction().id]);
+		await sync.rejectBankTransactions([(await onlyTransaction()).id]);
 	};
-	const transactionCount = () =>
-		ctx.db.select().from(ctx.schema.transactions).all().length;
+	const transactionCount = async () =>
+		(await ctx.db.select().from(ctx.schema.transactions).all()).length;
 
 	it("is not re-imported by the next sync", async () => {
 		await rejectOnly();
 		await regexImport();
-		expect(transactionCount()).toBe(0);
+		expect(await transactionCount()).toBe(0);
 	});
 
 	it("is not re-added by the AI refine pass", async () => {
@@ -260,7 +260,7 @@ describe("rejecting an imported transaction", () => {
 			}),
 		);
 		await refine.refineBankTransactionsWithAi();
-		expect(transactionCount()).toBe(0);
+		expect(await transactionCount()).toBe(0);
 	});
 });
 
@@ -290,7 +290,7 @@ describe("on-device model", () => {
 			skipped: false,
 		});
 		expect(localExtract).toHaveBeenCalledTimes(1);
-		expect(onlyTransaction().notes).toBe("K.SPORTS");
+		expect((await onlyTransaction()).notes).toBe("K.SPORTS");
 	});
 
 	it("is not used when a key is added", async () => {
@@ -309,6 +309,6 @@ describe("on-device model", () => {
 
 		await refine.refineBankTransactionsWithAi();
 		expect(localExtract).not.toHaveBeenCalled();
-		expect(onlyTransaction().notes).toBe("City Sports");
+		expect((await onlyTransaction()).notes).toBe("City Sports");
 	});
 });

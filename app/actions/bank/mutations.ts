@@ -44,11 +44,11 @@ export const connectMail = serverAction(
 					: "Couldn't reach Gmail. Check your connection and that IMAP is enabled.",
 			);
 		}
-		storeMailCredentials(credentials);
+		await storeMailCredentials(credentials);
 		return { success: true, message: "Gmail connected." };
 	},
 );
 
-export const disconnectMail = serverAction(z.void(), () => {
-	clearMailCredentials();
+export const disconnectMail = serverAction(z.void(), async () => {
+	await clearMailCredentials();
 });

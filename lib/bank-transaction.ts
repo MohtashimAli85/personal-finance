@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import { cache } from "react";
-import { db } from "@/lib/db";
+import { db, type Executor } from "@/lib/db";
 import { accounts, categories, transactions } from "@/lib/db/schema";
 
 export const BANK_HISTORY_LIMIT = 200;
@@ -19,40 +19,42 @@ export interface BankTransactionRow {
 	status: string;
 }
 
-export const getBankTransactions = cache((): BankTransactionRow[] => {
-	const rows = db
-		.select({
-			id: transactions.id,
-			payment: transactions.payment,
-			deposit: transactions.deposit,
-			date: transactions.date,
-			notes: transactions.notes,
-			account_id: transactions.account_id,
-			account: accounts.name,
-			category_id: transactions.category_id,
-			category: categories.name,
-			source: transactions.source,
-			status: transactions.status,
-		})
-		.from(transactions)
-		.innerJoin(accounts, eq(transactions.account_id, accounts.id))
-		.leftJoin(categories, eq(transactions.category_id, categories.id))
-		.where(eq(transactions.source, "email"))
-		.orderBy(desc(transactions.date))
-		.limit(BANK_HISTORY_LIMIT)
-		.all();
+export const getBankTransactions = cache(
+	async (executor: Executor = db): Promise<BankTransactionRow[]> => {
+		const rows = await executor
+			.select({
+				id: transactions.id,
+				payment: transactions.payment,
+				deposit: transactions.deposit,
+				date: transactions.date,
+				notes: transactions.notes,
+				account_id: transactions.account_id,
+				account: accounts.name,
+				category_id: transactions.category_id,
+				category: categories.name,
+				source: transactions.source,
+				status: transactions.status,
+			})
+			.from(transactions)
+			.innerJoin(accounts, eq(transactions.account_id, accounts.id))
+			.leftJoin(categories, eq(transactions.category_id, categories.id))
+			.where(eq(transactions.source, "email"))
+			.orderBy(desc(transactions.date))
+			.limit(BANK_HISTORY_LIMIT)
+			.all();
 
-	return rows.map((r) => ({
-		id: r.id,
-		payment: r.payment,
-		deposit: r.deposit,
-		date: r.date,
-		notes: r.notes,
-		account_id: r.account_id,
-		account_name: r.account,
-		category_id: r.category_id,
-		category_name: r.category,
-		source: r.source,
-		status: r.status,
-	}));
-});
+		return rows.map((r) => ({
+			id: r.id,
+			payment: r.payment,
+			deposit: r.deposit,
+			date: r.date,
+			notes: r.notes,
+			account_id: r.account_id,
+			account_name: r.account,
+			category_id: r.category_id,
+			category_name: r.category,
+			source: r.source,
+			status: r.status,
+		}));
+	},
+);

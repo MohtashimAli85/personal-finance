@@ -17,7 +17,7 @@ export async function pickCategory(
 	text: string,
 	names: [string, ...string[]],
 ): Promise<string | null> {
-	const models = availableModels();
+	const models = await availableModels();
 	if (models.length > 0) {
 		const inputSchema = z.object({ category: z.enum(names) });
 		const { toolCalls } = await generateText({

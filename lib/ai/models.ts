@@ -36,15 +36,15 @@ function createModel(entry: ModelEntry, apiKey: string): LanguageModelV4 {
 	}
 }
 
-export function availableModels(
+export async function availableModels(
 	chain: ModelEntry[] = MODEL_CHAIN,
 	preferred?: string,
-): ResolvedModel[] {
+): Promise<ResolvedModel[]> {
 	const keys = new Map<AiProvider, string | null>();
 	const resolved: ResolvedModel[] = [];
 	for (const entry of chain) {
 		if (!keys.has(entry.provider)) {
-			keys.set(entry.provider, getApiKey(entry.provider));
+			keys.set(entry.provider, await getApiKey(entry.provider));
 		}
 		const apiKey = keys.get(entry.provider);
 		if (apiKey) {
@@ -56,6 +56,9 @@ export function availableModels(
 	return resolved;
 }
 
-export function availableModelEntries(): ModelEntry[] {
-	return availableModels().map(({ provider, model }) => ({ provider, model }));
+export async function availableModelEntries(): Promise<ModelEntry[]> {
+	return (await availableModels()).map(({ provider, model }) => ({
+		provider,
+		model,
+	}));
 }

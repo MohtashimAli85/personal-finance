@@ -2,7 +2,7 @@ import { asc, eq, isNull, sql } from "drizzle-orm";
 import { cache } from "react";
 import { getBudgetView } from "@/lib/budget";
 import { getMonthKey, isMonthKey, monthsBetween } from "@/lib/date";
-import { db } from "@/lib/db";
+import { db, type Executor, withTransaction } from "@/lib/db";
 import { categories, category_group, goals } from "@/lib/db/schema";
 import { UserError } from "@/lib/user-error";
 
@@ -91,9 +91,10 @@ export const getGoals = cache(
 			month?: string;
 			budget?: BudgetView;
 		} = {},
+		executor: Executor = db,
 	): Promise<GoalView[]> => {
 		const month = options.month ?? getMonthKey();
-		const rows = db
+		const rows = await executor
 			.select({
 				id: goals.id,
 				name: goals.name,
@@ -143,8 +144,8 @@ export const getGoals = cache(
 
 export class GoalError extends UserError {}
 
-function ensureSavingsGroup(): string {
-	const existing = db
+async function ensureSavingsGroup(executor: Executor): Promise<string> {
+	const existing = await executor
 		.select({ id: category_group.id })
 		.from(category_group)
 		.where(eq(category_group.name, SAVINGS_GROUP_NAME))
@@ -152,30 +153,35 @@ function ensureSavingsGroup(): string {
 	if (existing) return existing.id;
 
 	const maxSort =
-		db
-			.select({
-				max: sql<number>`coalesce(max(${category_group.sort_order}), 0)`,
-			})
-			.from(category_group)
-			.where(eq(category_group.is_income, false))
-			.get()?.max ?? 0;
+		(
+			await executor
+				.select({
+					max: sql<number>`coalesce(max(${category_group.sort_order}), 0)`,
+				})
+				.from(category_group)
+				.where(eq(category_group.is_income, false))
+				.get()
+		)?.max ?? 0;
 	const id = crypto.randomUUID();
-	db.insert(category_group)
+	await executor
+		.insert(category_group)
 		.values({ id, name: SAVINGS_GROUP_NAME, sort_order: maxSort + 1 })
 		.run();
 	return id;
 }
 
-function findCategoryByName(name: string) {
-	return db
-		.select({ id: categories.id })
-		.from(categories)
-		.where(sql`lower(${categories.name}) = lower(${name})`)
-		.get();
+async function findCategoryByName(name: string, executor: Executor) {
+	return (
+		(await executor
+			.select({ id: categories.id })
+			.from(categories)
+			.where(sql`lower(${categories.name}) = lower(${name})`)
+			.get()) ?? null
+	);
 }
 
-function assertLinkableCategory(categoryId: string) {
-	const category = db
+async function assertLinkableCategory(categoryId: string, executor: Executor) {
+	const category = await executor
 		.select({ id: categories.id, isIncome: category_group.is_income })
 		.from(categories)
 		.leftJoin(category_group, eq(categories.group_id, category_group.id))
@@ -185,7 +191,7 @@ function assertLinkableCategory(categoryId: string) {
 	if (category.isIncome) {
 		throw new GoalError("An income category can't back a savings goal.");
 	}
-	const linked = db
+	const linked = await executor
 		.select({ id: goals.id })
 		.from(goals)
 		.where(eq(goals.category_id, categoryId))
@@ -203,7 +209,7 @@ export interface GoalRecordInput {
 	notes?: string | null;
 }
 
-export function createGoalRecord(input: GoalRecordInput): string {
+export async function createGoalRecord(input: GoalRecordInput): Promise<string> {
 	const name = input.name.trim();
 	if (!name) throw new GoalError("Goal name is required.");
 	if (!(input.targetAmount > 0)) {
@@ -213,27 +219,30 @@ export function createGoalRecord(input: GoalRecordInput): string {
 		throw new GoalError("Target month must be YYYY-MM.");
 	}
 
-	return db.transaction(() => {
+	return await withTransaction(async (tx) => {
 		let categoryId = input.categoryId ?? null;
 		if (categoryId) {
-			assertLinkableCategory(categoryId);
+			await assertLinkableCategory(categoryId, tx);
 		} else {
-			if (findCategoryByName(name)) {
+			if (await findCategoryByName(name, tx)) {
 				throw new GoalError(
 					`A category named "${name}" already exists. Link it to the goal instead.`,
 				);
 			}
-			const groupId = ensureSavingsGroup();
+			const groupId = await ensureSavingsGroup(tx);
 			const maxSort =
-				db
-					.select({
-						max: sql<number>`coalesce(max(${categories.sort_order}), 0)`,
-					})
-					.from(categories)
-					.where(eq(categories.group_id, groupId))
-					.get()?.max ?? 0;
+				(
+					await tx
+						.select({
+							max: sql<number>`coalesce(max(${categories.sort_order}), 0)`,
+						})
+						.from(categories)
+						.where(eq(categories.group_id, groupId))
+						.get()
+				)?.max ?? 0;
 			categoryId = crypto.randomUUID();
-			db.insert(categories)
+			await tx
+				.insert(categories)
 				.values({
 					id: categoryId,
 					name,
@@ -244,7 +253,8 @@ export function createGoalRecord(input: GoalRecordInput): string {
 		}
 
 		const id = crypto.randomUUID();
-		db.insert(goals)
+		await tx
+			.insert(goals)
 			.values({
 				id,
 				name,
@@ -258,17 +268,20 @@ export function createGoalRecord(input: GoalRecordInput): string {
 	});
 }
 
-function requireGoal(id: string) {
-	const goal = db.select().from(goals).where(eq(goals.id, id)).get();
+async function requireGoal(id: string, executor: Executor) {
+	const goal = await executor
+		.select()
+		.from(goals)
+		.where(eq(goals.id, id))
+		.get();
 	if (!goal) throw new GoalError("Goal not found.");
 	return goal;
 }
 
-export function updateGoalRecord(
+export async function updateGoalRecord(
 	id: string,
 	input: Partial<Omit<GoalRecordInput, "categoryId">>,
 ) {
-	const goal = requireGoal(id);
 	if (input.targetAmount !== undefined && !(input.targetAmount > 0)) {
 		throw new GoalError("Target must be more than 0.");
 	}
@@ -277,8 +290,10 @@ export function updateGoalRecord(
 	}
 	const nextName = input.name?.trim();
 
-	db.transaction(() => {
-		db.update(goals)
+	await withTransaction(async (tx) => {
+		const goal = await requireGoal(id, tx);
+		await tx
+			.update(goals)
 			.set({
 				...(nextName ? { name: nextName } : {}),
 				...(input.targetAmount !== undefined
@@ -295,14 +310,15 @@ export function updateGoalRecord(
 			.run();
 
 		if (nextName && nextName !== goal.name) {
-			const category = db
+			const category = await tx
 				.select({ name: categories.name })
 				.from(categories)
 				.where(eq(categories.id, goal.category_id))
 				.get();
-			const clash = findCategoryByName(nextName);
+			const clash = await findCategoryByName(nextName, tx);
 			if (category?.name === goal.name && !clash) {
-				db.update(categories)
+				await tx
+					.update(categories)
 					.set({ name: nextName })
 					.where(eq(categories.id, goal.category_id))
 					.run();
@@ -311,22 +327,28 @@ export function updateGoalRecord(
 	});
 }
 
-export function setGoalArchived(id: string, archived: boolean) {
-	requireGoal(id);
-	db.update(goals)
-		.set({ archived_at: archived ? sql`(datetime('now'))` : null })
-		.where(eq(goals.id, id))
-		.run();
+export async function setGoalArchived(id: string, archived: boolean) {
+	await withTransaction(async (tx) => {
+		await requireGoal(id, tx);
+		await tx
+			.update(goals)
+			.set({ archived_at: archived ? sql`(datetime('now'))` : null })
+			.where(eq(goals.id, id))
+			.run();
+	});
 }
 
-export function setGoalAchieved(id: string, achieved: boolean) {
-	requireGoal(id);
-	db.update(goals)
-		.set({ achieved_at: achieved ? sql`(datetime('now'))` : null })
-		.where(eq(goals.id, id))
-		.run();
+export async function setGoalAchieved(id: string, achieved: boolean) {
+	await withTransaction(async (tx) => {
+		await requireGoal(id, tx);
+		await tx
+			.update(goals)
+			.set({ achieved_at: achieved ? sql`(datetime('now'))` : null })
+			.where(eq(goals.id, id))
+			.run();
+	});
 }
 
-export function deleteGoalRecord(id: string) {
-	db.delete(goals).where(eq(goals.id, id)).run();
+export async function deleteGoalRecord(id: string) {
+	await db.delete(goals).where(eq(goals.id, id)).run();
 }

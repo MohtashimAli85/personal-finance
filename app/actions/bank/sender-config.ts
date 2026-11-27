@@ -31,11 +31,13 @@ export interface UnparsedEmail {
  * nothing is being silently dropped.
  */
 export async function listUnparsedBankEmailsAction(): Promise<UnparsedEmail[]> {
-	const configs = getBankSenderConfigs().filter((config) => config.enabled);
+	const configs = (await getBankSenderConfigs()).filter(
+		(config) => config.enabled,
+	);
 	if (configs.length === 0) return [];
 
 	const unparsed: UnparsedEmail[] = [];
-	for (const email of getAllEmails()) {
+	for (const email of await getAllEmails()) {
 		if (!matchSenderConfig(email.from, configs)) continue;
 		// The AI pass has already read it, so it isn't stuck anymore.
 		if (email.ai_parse) continue;
@@ -62,7 +64,7 @@ export async function listUnparsedBankEmailsAction(): Promise<UnparsedEmail[]> {
 export async function listBankSenderConfigsAction(): Promise<
 	BankSenderConfig[]
 > {
-	return getBankSenderConfigs();
+	return await getBankSenderConfigs();
 }
 
 export const addBankSenderConfigAction = serverAction(
@@ -73,9 +75,9 @@ export const addBankSenderConfigAction = serverAction(
 			.pipe(z.email("Enter a valid email address.")),
 		accountName: requiredText("Account name"),
 	}),
-	({ senderEmail, accountName }) => {
+	async ({ senderEmail, accountName }) => {
 		try {
-			addBankSenderConfig(senderEmail, accountName);
+			await addBankSenderConfig(senderEmail, accountName);
 		} catch {
 			throw new UserError("That sender is already configured.");
 		}
@@ -84,11 +86,11 @@ export const addBankSenderConfigAction = serverAction(
 
 export const setBankSenderConfigEnabledAction = serverAction(
 	z.object({ id, enabled: z.boolean() }),
-	({ id, enabled }) => {
-		setBankSenderConfigEnabled(id, enabled);
+	async ({ id, enabled }) => {
+		await setBankSenderConfigEnabled(id, enabled);
 	},
 );
 
-export const removeBankSenderConfigAction = serverAction(id, (configId) => {
-	removeBankSenderConfig(configId);
+export const removeBankSenderConfigAction = serverAction(id, async (configId) => {
+	await removeBankSenderConfig(configId);
 });

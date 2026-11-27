@@ -17,15 +17,15 @@ export const renameChat = serverAction(
 		chatId,
 		title: z.string().trim().min(1, "Give the chat a name."),
 	}),
-	({ chatId, title }) => {
-		setChatTitle(chatId, title);
+	async ({ chatId, title }) => {
+		await setChatTitle(chatId, title);
 	},
 );
 
-export const deleteChat = serverAction(chatId, (id) => {
-	deleteChatRecord(id);
+export const deleteChat = serverAction(chatId, async (id) => {
+	await deleteChatRecord(id);
 });
 
 export async function listChatsAction(): Promise<ChatSummary[]> {
-	return listChats();
+	return await listChats();
 }

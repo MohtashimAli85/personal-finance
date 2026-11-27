@@ -1,5 +1,5 @@
 import { eq, inArray } from "drizzle-orm";
-import { db, withTransaction } from "@/lib/db";
+import { db, type Executor, withTransaction } from "@/lib/db";
 import { rejected_bank_imports, transactions } from "@/lib/db/schema";
 
 /** Accepts pending imported transactions into the ledger with the category
@@ -43,9 +43,12 @@ export async function rejectBankTransactions(ids: string[]) {
 	});
 }
 
-export function isRejectedImport(hash: string) {
+export async function isRejectedImport(
+	hash: string,
+	executor: Executor = db,
+): Promise<boolean> {
 	return Boolean(
-		db
+		await executor
 			.select()
 			.from(rejected_bank_imports)
 			.where(eq(rejected_bank_imports.external_hash, hash))

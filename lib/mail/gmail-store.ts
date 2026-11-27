@@ -1,27 +1,34 @@
 import "server-only";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import type { ParsedBankTransaction } from "@/lib/bank-parsers/types";
-import { db } from "@/lib/db";
+import { db, type Executor } from "@/lib/db";
 import { gmail_messages } from "@/lib/db/schema";
 import type { ProcessedEmail } from "./imap";
 
 // Messages already stored with a body; anything else is (re)downloaded.
-export function getStoredEmailIds(): Set<string> {
+export async function getStoredEmailIds(
+	executor: Executor = db,
+): Promise<Set<string>> {
 	return new Set(
-		db
-			.select({ id: gmail_messages.id })
-			.from(gmail_messages)
-			.where(ne(gmail_messages.body_text, ""))
-			.all()
-			.map((row) => row.id),
+		(
+			await executor
+				.select({ id: gmail_messages.id })
+				.from(gmail_messages)
+				.where(ne(gmail_messages.body_text, ""))
+				.all()
+		).map((row) => row.id),
 	);
 }
 
-export function upsertEmails(emails: ProcessedEmail[]): void {
+export async function upsertEmails(
+	emails: ProcessedEmail[],
+	executor: Executor = db,
+): Promise<void> {
 	if (emails.length === 0) return;
 
 	for (const email of emails) {
-		db.insert(gmail_messages)
+		await executor
+			.insert(gmail_messages)
 			.values({
 				id: email.id,
 				thread_id: email.threadId,
@@ -51,14 +58,20 @@ export function upsertEmails(emails: ProcessedEmail[]): void {
 
 // Every stored message, processed or not - the import re-derives transactions
 // from scratch instead of trusting the processed flag.
-export function getAllEmails(): (typeof gmail_messages.$inferSelect)[] {
-	return db.select().from(gmail_messages).all();
+export async function getAllEmails(
+	executor: Executor = db,
+): Promise<(typeof gmail_messages.$inferSelect)[]> {
+	return await executor.select().from(gmail_messages).all();
 }
 
-export function markEmailsProcessed(ids: string[]): void {
+export async function markEmailsProcessed(
+	ids: string[],
+	executor: Executor = db,
+): Promise<void> {
 	if (ids.length === 0) return;
 	for (const id of ids) {
-		db.update(gmail_messages)
+		await executor
+			.update(gmail_messages)
 			.set({ processed: true })
 			.where(and(eq(gmail_messages.id, id)))
 			.run();
@@ -67,19 +80,23 @@ export function markEmailsProcessed(ids: string[]): void {
 
 // Every stored message the AI pass has not answered yet. A failed model call
 // leaves the column null, so it is retried on the next sync.
-export function getEmailsMissingAiParse(): (typeof gmail_messages.$inferSelect)[] {
-	return db
+export async function getEmailsMissingAiParse(
+	executor: Executor = db,
+): Promise<(typeof gmail_messages.$inferSelect)[]> {
+	return await executor
 		.select()
 		.from(gmail_messages)
 		.where(isNull(gmail_messages.ai_parse))
 		.all();
 }
 
-export function saveAiParse(
+export async function saveAiParse(
 	id: string,
 	transaction: ParsedBankTransaction | null,
-): void {
-	db.update(gmail_messages)
+	executor: Executor = db,
+): Promise<void> {
+	await executor
+		.update(gmail_messages)
 		.set({ ai_parse: JSON.stringify({ transaction }) })
 		.where(eq(gmail_messages.id, id))
 		.run();

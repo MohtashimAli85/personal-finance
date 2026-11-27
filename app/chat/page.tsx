@@ -13,8 +13,8 @@ export default async function NewChatPage() {
 			id={id}
 			initialMessages={[]}
 			isNew
-			models={availableModelEntries()}
-			hasProfile={Object.values(getProfile()).some(Boolean)}
+			models={await availableModelEntries()}
+			hasProfile={Object.values(await getProfile()).some(Boolean)}
 		/>
 	);
 }

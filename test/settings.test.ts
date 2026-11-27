@@ -14,23 +14,23 @@ beforeAll(async () => {
 
 afterAll(() => ctx.cleanup());
 
-beforeEach(() => {
+beforeEach(async () => {
 	process.env.APP_SECRET_KEY = newKey();
 	delete process.env.GROQ_API_KEY;
 	delete process.env.GEMINI_API_KEY;
-	ctx.db.delete(ctx.schema.app_settings).run();
+	await ctx.db.delete(ctx.schema.app_settings).run();
 });
 
 describe("AI key settings", () => {
-	it("stores keys encrypted and reads them back", () => {
-		settings.storeApiKey("groq", "gsk_secret_value_123456");
+	it("stores keys encrypted and reads them back", async () => {
+		await settings.storeApiKey("groq", "gsk_secret_value_123456");
 
-		const row = ctx.db.select().from(ctx.schema.app_settings).get();
+		const row = await ctx.db.select().from(ctx.schema.app_settings).get();
 		expect(row?.value).toBeDefined();
 		expect(row?.value).not.toContain("gsk_secret_value_123456");
 
-		expect(settings.getApiKey("groq")).toBe("gsk_secret_value_123456");
-		expect(settings.getAiKeyStatus().providers).toEqual({
+		expect(await settings.getApiKey("groq")).toBe("gsk_secret_value_123456");
+		expect((await settings.getAiKeyStatus()).providers).toEqual({
 			groq: "stored",
 			gemini: "none",
 			anthropic: "none",
@@ -38,68 +38,77 @@ describe("AI key settings", () => {
 		});
 	});
 
-	it("replaces an existing key", () => {
-		settings.storeApiKey("groq", "gsk_first_value_1234567");
-		settings.storeApiKey("groq", "gsk_second_value_123456");
-		expect(settings.getApiKey("groq")).toBe("gsk_second_value_123456");
-		expect(ctx.db.select().from(ctx.schema.app_settings).all()).toHaveLength(1);
+	it("replaces an existing key", async () => {
+		await settings.storeApiKey("groq", "gsk_first_value_1234567");
+		await settings.storeApiKey("groq", "gsk_second_value_123456");
+		expect(await settings.getApiKey("groq")).toBe("gsk_second_value_123456");
+		expect(
+			await ctx.db.select().from(ctx.schema.app_settings).all(),
+		).toHaveLength(1);
 	});
 
-	it("prefers the environment over the stored key", () => {
-		settings.storeApiKey("gemini", "AIza_stored_value_12345");
+	it("prefers the environment over the stored key", async () => {
+		await settings.storeApiKey("gemini", "AIza_stored_value_12345");
 		process.env.GEMINI_API_KEY = "AIza_env_value_123456789";
-		expect(settings.getApiKey("gemini")).toBe("AIza_env_value_123456789");
-		expect(settings.getAiKeyStatus().providers.gemini).toBe("env");
+		expect(await settings.getApiKey("gemini")).toBe("AIza_env_value_123456789");
+		expect((await settings.getAiKeyStatus()).providers.gemini).toBe("env");
 	});
 
-	it("reports a key encrypted under a lost secret as unreadable", () => {
-		settings.storeApiKey("groq", "gsk_secret_value_123456");
+	it("reports a key encrypted under a lost secret as unreadable", async () => {
+		await settings.storeApiKey("groq", "gsk_secret_value_123456");
 		process.env.APP_SECRET_KEY = newKey();
-		expect(settings.getApiKey("groq")).toBeNull();
-		expect(settings.getAiKeyStatus().providers.groq).toBe("unreadable");
+		expect(await settings.getApiKey("groq")).toBeNull();
+		expect((await settings.getAiKeyStatus()).providers.groq).toBe("unreadable");
 	});
 
-	it("never exposes key material in the status", () => {
-		settings.storeApiKey("groq", "gsk_secret_value_123456");
-		expect(JSON.stringify(settings.getAiKeyStatus())).not.toContain("gsk_");
+	it("never exposes key material in the status", async () => {
+		await settings.storeApiKey("groq", "gsk_secret_value_123456");
+		expect(JSON.stringify(await settings.getAiKeyStatus())).not.toContain(
+			"gsk_",
+		);
 	});
 
-	it("removes a stored key", () => {
-		settings.storeApiKey("groq", "gsk_secret_value_123456");
-		settings.removeApiKey("groq");
-		expect(settings.getApiKey("groq")).toBeNull();
+	it("removes a stored key", async () => {
+		await settings.storeApiKey("groq", "gsk_secret_value_123456");
+		await settings.removeApiKey("groq");
+		expect(await settings.getApiKey("groq")).toBeNull();
 	});
 
-	it("reports canStore based on the secret key", () => {
-		expect(settings.getAiKeyStatus().canStore).toBe(true);
+	it("reports canStore based on the secret key", async () => {
+		expect((await settings.getAiKeyStatus()).canStore).toBe(true);
 		delete process.env.APP_SECRET_KEY;
-		expect(settings.getAiKeyStatus().canStore).toBe(false);
+		expect((await settings.getAiKeyStatus()).canStore).toBe(false);
 	});
 });
 
 describe("profile", () => {
-	it("stores, reads back and clears profile fields", () => {
-		expect(settings.getProfile()).toEqual({ name: "", about: "", style: "" });
-		settings.storeProfile({
+	it("stores, reads back and clears profile fields", async () => {
+		expect(await settings.getProfile()).toEqual({
+			name: "",
+			about: "",
+			style: "",
+		});
+		await settings.storeProfile({
 			name: "Mo",
 			about: "Paid on the 1st, saving for a car.",
 			style: "",
 		});
-		expect(settings.getProfile()).toEqual({
+		expect(await settings.getProfile()).toEqual({
 			name: "Mo",
 			about: "Paid on the 1st, saving for a car.",
 			style: "",
 		});
-		settings.storeProfile({ name: "", about: "Updated", style: "Be blunt" });
-		expect(settings.getProfile()).toEqual({
+		await settings.storeProfile({
 			name: "",
 			about: "Updated",
 			style: "Be blunt",
 		});
-		const keys = ctx.db
-			.select()
-			.from(ctx.schema.app_settings)
-			.all()
+		expect(await settings.getProfile()).toEqual({
+			name: "",
+			about: "Updated",
+			style: "Be blunt",
+		});
+		const keys = (await ctx.db.select().from(ctx.schema.app_settings).all())
 			.map((row) => row.key)
 			.sort();
 		expect(keys).toEqual(["profile_about", "profile_style"]);

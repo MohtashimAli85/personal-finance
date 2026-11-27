@@ -72,7 +72,7 @@ export async function buildFinanceSnapshot(
 
 	const lastMonth = addMonths(month, -1);
 	const firstMonth = addMonths(month, -3);
-	const totals = getMonthlyTotals(firstMonth, lastMonth);
+	const totals = await getMonthlyTotals(firstMonth, lastMonth);
 	const activeMonths = totals.filter((t) => t.income || t.expense);
 	if (activeMonths.length) {
 		const avgIncome =
@@ -94,7 +94,7 @@ export async function buildFinanceSnapshot(
 
 		const { start } = getMonthRange(firstMonth);
 		const { end } = getMonthRange(lastMonth);
-		const top = getCategorySpending(start, end)
+		const top = (await getCategorySpending(start, end))
 			.filter((row) => !row.isIncome && row.spent > 0)
 			.sort((a, b) => b.spent - a.spent)
 			.slice(0, 12);

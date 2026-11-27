@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { db, type Executor } from "@/lib/db";
 import { monthly_budgets } from "@/lib/db/schema";
 import { getGoals } from "@/lib/goal";
 import { fromCents } from "@/lib/money";
@@ -30,20 +30,26 @@ export async function describeGoalUpdate(goalId: string): Promise<string> {
 	return `Changes "${goal.name}" (currently ${rupees(goal.targetAmount)}${deadline}).`;
 }
 
-export function describeBudgetChange(category: string, month: string): string {
-	const ref = resolveCategory(category);
+export async function describeBudgetChange(
+	category: string,
+	month: string,
+	executor: Executor = db,
+): Promise<string> {
+	const ref = await resolveCategory(category, executor);
 	if (!ref) return `There is no category named "${category}".`;
 	const current =
-		db
-			.select({ amount: monthly_budgets.amount })
-			.from(monthly_budgets)
-			.where(
-				and(
-					eq(monthly_budgets.category_id, ref.id),
-					eq(monthly_budgets.month, month),
-				),
-			)
-			.get()?.amount ?? 0;
+		(
+			await executor
+				.select({ amount: monthly_budgets.amount })
+				.from(monthly_budgets)
+				.where(
+					and(
+						eq(monthly_budgets.category_id, ref.id),
+						eq(monthly_budgets.month, month),
+					),
+				)
+				.get()
+		)?.amount ?? 0;
 	const label = ref.group ? `${ref.group} / ${ref.name}` : ref.name;
 	return `${label} currently has ${rupees(current)} budgeted for ${month}.`;
 }
@@ -55,9 +61,9 @@ export function writeToolApproval() {
 			type: "user-approval" as const,
 			reason: await describeGoalUpdate(input.goalId),
 		}),
-		setBudgetAmount: (input: { category: string; month: string }) => ({
+		setBudgetAmount: async (input: { category: string; month: string }) => ({
 			type: "user-approval" as const,
-			reason: describeBudgetChange(input.category, input.month),
+			reason: await describeBudgetChange(input.category, input.month),
 		}),
 	} as const satisfies Record<WriteToolName, unknown>;
 }

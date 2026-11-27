@@ -7,7 +7,7 @@ import type {
 } from "@/lib/bank-parsers/types";
 import { isRejectedImport } from "@/lib/bank-review";
 import { toDateKey } from "@/lib/date";
-import { db } from "@/lib/db";
+import { db, type Executor } from "@/lib/db";
 import { accounts, type gmail_messages, transactions } from "@/lib/db/schema";
 import {
 	type BankSenderConfig,
@@ -58,10 +58,13 @@ export function transactionFields(tx: ParsedBankTransaction) {
 
 // Fallback only - normally every enabled sender config already carries a
 // resolved account_id (see lib/mail/bank-sender-config.ts).
-export function resolveAccountId(config: BankSenderConfig): string {
+export async function resolveAccountId(
+	config: BankSenderConfig,
+	executor: Executor = db,
+): Promise<string> {
 	if (config.accountId) return config.accountId;
 
-	const existing = db
+	const existing = await executor
 		.select({ id: accounts.id })
 		.from(accounts)
 		.where(eq(accounts.name, config.accountName))
@@ -69,7 +72,10 @@ export function resolveAccountId(config: BankSenderConfig): string {
 	if (existing) return existing.id;
 
 	const id = crypto.randomUUID();
-	db.insert(accounts).values({ id, name: config.accountName }).run();
+	await executor
+		.insert(accounts)
+		.values({ id, name: config.accountName })
+		.run();
 	return id;
 }
 
@@ -82,13 +88,16 @@ export async function importEmailTransactions(
 	emails: (typeof gmail_messages.$inferSelect)[],
 	configs: BankSenderConfig[],
 	{ repairDescriptions = false }: { repairDescriptions?: boolean } = {},
+	executor: Executor = db,
 ): Promise<{ inserted: number; fetched: number }> {
 	const known = new Map(
-		db
-			.select({ hash: transactions.external_hash, notes: transactions.notes })
-			.from(transactions)
-			.where(eq(transactions.source, "email"))
-			.all()
+		(
+			await executor
+				.select({ hash: transactions.external_hash, notes: transactions.notes })
+				.from(transactions)
+				.where(eq(transactions.source, "email"))
+				.all()
+		)
 			.filter((row): row is { hash: string; notes: string | null } =>
 				Boolean(row.hash),
 			)
@@ -113,23 +122,25 @@ export async function importEmailTransactions(
 		if (known.has(hash)) {
 			processedIds.push(email.id);
 			if (repairDescriptions && known.get(hash) !== tx.description) {
-				db.update(transactions)
+				await executor
+					.update(transactions)
 					.set({ notes: tx.description })
 					.where(eq(transactions.external_hash, hash))
 					.run();
 			}
 			continue;
 		}
-		if (isRejectedImport(hash)) {
+		if (await isRejectedImport(hash, executor)) {
 			processedIds.push(email.id);
 			continue;
 		}
 		known.set(hash, tx.description);
 
-		db.insert(transactions)
+		await executor
+			.insert(transactions)
 			.values({
 				id: crypto.randomUUID(),
-				account_id: resolveAccountId(config),
+				account_id: await resolveAccountId(config, executor),
 				...transactionFields(tx),
 				source: "email",
 				external_hash: hash,
@@ -142,6 +153,6 @@ export async function importEmailTransactions(
 		processedIds.push(email.id);
 	}
 
-	markEmailsProcessed(processedIds);
+	await markEmailsProcessed(processedIds, executor);
 	return { inserted, fetched };
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { inArray } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { db, withTransaction } from "@/lib/db";
 import { app_settings } from "@/lib/db/schema";
 import { decryptSecret, encryptSecret } from "@/lib/secrets";
 import { getSetting, setSetting } from "@/lib/settings";
@@ -19,14 +19,17 @@ export interface MailStatus {
 	email: string | null;
 }
 
-export function getMailStatus(): MailStatus {
-	const email = getSetting(EMAIL_KEY);
-	return { configured: Boolean(email && getSetting(PASSWORD_KEY)), email };
+export async function getMailStatus(): Promise<MailStatus> {
+	const email = await getSetting(EMAIL_KEY);
+	return {
+		configured: Boolean(email && (await getSetting(PASSWORD_KEY))),
+		email,
+	};
 }
 
-export function getMailCredentials(): MailCredentials | null {
-	const email = getSetting(EMAIL_KEY);
-	const password = getSetting(PASSWORD_KEY);
+export async function getMailCredentials(): Promise<MailCredentials | null> {
+	const email = await getSetting(EMAIL_KEY);
+	const password = await getSetting(PASSWORD_KEY);
 	if (!email || !password) return null;
 	try {
 		return { email, appPassword: decryptSecret(password) };
@@ -37,15 +40,19 @@ export function getMailCredentials(): MailCredentials | null {
 	}
 }
 
-export function storeMailCredentials({ email, appPassword }: MailCredentials) {
-	db.transaction(() => {
-		setSetting(EMAIL_KEY, email);
-		setSetting(PASSWORD_KEY, encryptSecret(appPassword));
+export async function storeMailCredentials({
+	email,
+	appPassword,
+}: MailCredentials) {
+	await withTransaction(async (tx) => {
+		await setSetting(EMAIL_KEY, email, tx);
+		await setSetting(PASSWORD_KEY, encryptSecret(appPassword), tx);
 	});
 }
 
-export function clearMailCredentials() {
-	db.delete(app_settings)
+export async function clearMailCredentials() {
+	await db
+		.delete(app_settings)
 		.where(inArray(app_settings.key, [EMAIL_KEY, PASSWORD_KEY]))
 		.run();
 }

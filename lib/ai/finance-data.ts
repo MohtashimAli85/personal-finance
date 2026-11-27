@@ -1,6 +1,6 @@
 import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { getMonthRange, isMonthKey, monthsBetween } from "@/lib/date";
-import { db } from "@/lib/db";
+import { db, type Executor } from "@/lib/db";
 import {
 	accounts,
 	categories,
@@ -36,29 +36,31 @@ export interface CategorySpending {
 	spent: number;
 }
 
-export function getCategorySpending(
+export async function getCategorySpending(
 	from: string,
 	to: string,
-): CategorySpending[] {
-	return db
-		.select({
-			category: sql<string>`coalesce(${categories.name}, 'Uncategorized')`,
-			group: category_group.name,
-			isIncome: sql<number>`coalesce(${category_group.is_income}, 0)`,
-			spent: spentExpr,
-		})
-		.from(transactions)
-		.innerJoin(accounts, eq(transactions.account_id, accounts.id))
-		.leftJoin(categories, eq(transactions.category_id, categories.id))
-		.leftJoin(category_group, eq(categories.group_id, category_group.id))
-		.where(reportableTransactions(from, to))
-		.groupBy(transactions.category_id)
-		.all()
-		.map((row) => ({
-			...row,
-			isIncome: Boolean(row.isIncome),
-			spent: Number(row.spent) || 0,
-		}));
+	executor: Executor = db,
+): Promise<CategorySpending[]> {
+	return (
+		await executor
+			.select({
+				category: sql<string>`coalesce(${categories.name}, 'Uncategorized')`,
+				group: category_group.name,
+				isIncome: sql<number>`coalesce(${category_group.is_income}, 0)`,
+				spent: spentExpr,
+			})
+			.from(transactions)
+			.innerJoin(accounts, eq(transactions.account_id, accounts.id))
+			.leftJoin(categories, eq(transactions.category_id, categories.id))
+			.leftJoin(category_group, eq(categories.group_id, category_group.id))
+			.where(reportableTransactions(from, to))
+			.groupBy(transactions.category_id)
+			.all()
+	).map((row) => ({
+		...row,
+		isIncome: Boolean(row.isIncome),
+		spent: Number(row.spent) || 0,
+	}));
 }
 
 export interface MonthTotals {
@@ -67,15 +69,16 @@ export interface MonthTotals {
 	expense: number;
 }
 
-export function getMonthlyTotals(
+export async function getMonthlyTotals(
 	fromMonth: string,
 	toMonth: string,
-): MonthTotals[] {
+	executor: Executor = db,
+): Promise<MonthTotals[]> {
 	const months = monthsBetween(fromMonth, toMonth);
 	if (months.length === 0) return [];
 	const { start } = getMonthRange(months[0]);
 	const { end } = getMonthRange(months[months.length - 1]);
-	const rows = db
+	const rows = await executor
 		.select({
 			month: sql<string>`substr(${transactions.date}, 1, 7)`,
 			income: sql<number>`coalesce(sum(${transactions.deposit}), 0)`,
@@ -101,9 +104,12 @@ export interface CategoryRef {
 	isIncome: boolean;
 }
 
-export function resolveCategory(nameOrId: string): CategoryRef | null {
+export async function resolveCategory(
+	nameOrId: string,
+	executor: Executor = db,
+): Promise<CategoryRef | null> {
 	const value = nameOrId.trim();
-	const row = db
+	const row = await executor
 		.select({
 			id: categories.id,
 			name: categories.name,
@@ -128,17 +134,18 @@ export interface CategoryMonth {
 	spent: number;
 }
 
-export function getCategoryTrend(
+export async function getCategoryTrend(
 	categoryId: string,
 	fromMonth: string,
 	toMonth: string,
-): CategoryMonth[] {
+	executor: Executor = db,
+): Promise<CategoryMonth[]> {
 	if (!isMonthKey(fromMonth) || !isMonthKey(toMonth)) return [];
 	const months = monthsBetween(fromMonth, toMonth);
 	const { start } = getMonthRange(fromMonth);
 	const { end } = getMonthRange(toMonth);
 
-	const spentRows = db
+	const spentRows = await executor
 		.select({
 			month: sql<string>`substr(${transactions.date}, 1, 7)`,
 			spent: spentExpr,
@@ -153,7 +160,7 @@ export function getCategoryTrend(
 		)
 		.groupBy(sql`substr(${transactions.date}, 1, 7)`)
 		.all();
-	const budgetRows = db
+	const budgetRows = await executor
 		.select({ month: monthly_budgets.month, amount: monthly_budgets.amount })
 		.from(monthly_budgets)
 		.where(
