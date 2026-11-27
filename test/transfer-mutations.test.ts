@@ -24,9 +24,9 @@ beforeAll(async () => {
 
 afterAll(() => ctx.cleanup());
 
-beforeEach(() => {
-	ctx.db.delete(ctx.schema.transactions).run();
-	ctx.db.delete(ctx.schema.accounts).run();
+beforeEach(async () => {
+	await ctx.db.delete(ctx.schema.transactions).run();
+	await ctx.db.delete(ctx.schema.accounts).run();
 	for (const [key, id] of Object.entries(ids)) {
 		ctx.makeAccount({ id, name: key });
 	}
@@ -37,8 +37,8 @@ const balances = () =>
 		Object.entries(ids).map(([key, id]) => [key, ctx.balanceOf(id)]),
 	);
 
-const legs = () => {
-	const rows = ctx.db.select().from(ctx.schema.transactions).all();
+const legs = async () => {
+	const rows = await ctx.db.select().from(ctx.schema.transactions).all();
 	return {
 		out: rows.find((r) => r.payment !== null),
 		in: rows.find((r) => r.deposit !== null),
@@ -65,7 +65,7 @@ describe("transfer legs", () => {
 			column: "payment",
 			value: 250,
 		});
-		let after = legs();
+		let after = await legs();
 		expect(after.out?.payment).toBe(25000);
 		expect(after.in?.deposit).toBe(25000);
 		expect(balances()).toMatchObject({ a: -25000, b: 25000 });
@@ -75,7 +75,7 @@ describe("transfer legs", () => {
 			column: "date",
 			value: "2026-10-05",
 		});
-		after = legs();
+		after = await legs();
 		expect(after.out?.date).toBe("2026-10-05");
 		expect(after.in?.date).toBe("2026-10-05");
 
@@ -84,7 +84,7 @@ describe("transfer legs", () => {
 			column: "deposit",
 			value: 40,
 		});
-		after = legs();
+		after = await legs();
 		expect(after.out?.payment).toBe(4000);
 		expect(after.in?.deposit).toBe(4000);
 		expect(balances()).toMatchObject({ a: -4000, b: 4000 });
@@ -98,7 +98,7 @@ describe("transfer legs", () => {
 			column: "account_id",
 			value: ids.c,
 		});
-		const after = legs();
+		const after = await legs();
 		expect(after.out?.account_id).toBe(ids.c);
 		expect(after.in?.account_id).toBe(inLeg!.account_id);
 		expect(balances()).toMatchObject({ a: 0, b: 10000, c: -10000 });
@@ -116,7 +116,7 @@ describe("transfer legs", () => {
 		const { out } = await seedTransfer();
 
 		await actions.bulkDeleteTransactions([out!.id]);
-		expect(legs().count).toBe(0);
+		expect((await legs()).count).toBe(0);
 		expect(balances()).toMatchObject({ a: 0, b: 0 });
 	});
 
@@ -131,7 +131,7 @@ describe("transfer legs", () => {
 		});
 
 		await actions.bulkDeleteTransactions([out!.id]);
-		expect(legs().count).toBe(1);
+		expect((await legs()).count).toBe(1);
 		expect(balances()).toMatchObject({ a: 50000, b: 0 });
 	});
 });
@@ -145,6 +145,6 @@ describe("createTransaction", () => {
 				date: "not a date",
 			}),
 		).toMatchObject({ success: false });
-		expect(legs().count).toBe(0);
+		expect((await legs()).count).toBe(0);
 	});
 });

@@ -13,20 +13,20 @@ beforeAll(async () => {
 	actions = await import("@/app/actions/transaction/mutations");
 });
 
-function addTransaction(
+async function addTransaction(
 	accountId: string,
 	values: Partial<typeof ctx.schema.transactions.$inferInsert> = {},
 ) {
 	const id = randomUUID();
-	ctx.db
+	await ctx.db
 		.insert(ctx.schema.transactions)
 		.values({ id, account_id: accountId, date: "2026-03-10", ...values })
 		.run();
 	return id;
 }
 
-const rowsOf = (accountId: string) =>
-	ctx.db
+const rowsOf = async (accountId: string) =>
+	await ctx.db
 		.select()
 		.from(ctx.schema.transactions)
 		.where(eq(ctx.schema.transactions.account_id, accountId))
@@ -42,23 +42,25 @@ async function deleteRows(ids: string[]) {
 describe("undoing a transaction delete", () => {
 	it("restores the deleted rows exactly, and the balance", async () => {
 		const accountId = ctx.makeAccount({}, 10000);
-		const kept = addTransaction(accountId, { payment: 500 });
-		const removed = addTransaction(accountId, {
+		const kept = await addTransaction(accountId, { payment: 500 });
+		const removed = await addTransaction(accountId, {
 			payment: 2500,
 			notes: "groceries",
 			source: "email",
 			status: "pending",
 			external_hash: `hash-${randomUUID()}`,
 		});
-		const before = rowsOf(accountId);
+		const before = await rowsOf(accountId);
 
 		const token = await deleteRows([removed]);
-		expect(rowsOf(accountId).map((row) => row.id)).not.toContain(removed);
-		expect(rowsOf(accountId).map((row) => row.id)).toContain(kept);
+		expect((await rowsOf(accountId)).map((row) => row.id)).not.toContain(
+			removed,
+		);
+		expect((await rowsOf(accountId)).map((row) => row.id)).toContain(kept);
 
 		const undone = await actions.undoDeleteTransactions(token);
 		expect(undone).toMatchObject({ success: true, payload: { restored: 1 } });
-		expect(rowsOf(accountId)).toEqual(before);
+		expect(await rowsOf(accountId)).toEqual(before);
 		expect(ctx.balanceOf(accountId)).toBe(9500);
 	});
 
@@ -73,40 +75,40 @@ describe("undoing a transaction delete", () => {
 			notes: null,
 		});
 		expect(created.success).toBe(true);
-		const [toLeg] = rowsOf(to);
+		const [toLeg] = await rowsOf(to);
 
 		const token = await deleteRows([toLeg.id]);
-		expect(rowsOf(to)).toHaveLength(0);
+		expect(await rowsOf(to)).toHaveLength(0);
 		expect(ctx.balanceOf(from)).toBe(50000);
 
 		await actions.undoDeleteTransactions(token);
-		expect(rowsOf(to)).toEqual([toLeg]);
+		expect(await rowsOf(to)).toEqual([toLeg]);
 		expect(ctx.balanceOf(from)).toBe(30000);
 		expect(ctx.balanceOf(to)).toBe(20000);
 	});
 
 	it("rejects an unknown, reused or superseded token", async () => {
 		const accountId = ctx.makeAccount();
-		const first = await deleteRows([addTransaction(accountId)]);
-		const second = await deleteRows([addTransaction(accountId)]);
+		const first = await deleteRows([await addTransaction(accountId)]);
+		const second = await deleteRows([await addTransaction(accountId)]);
 
 		expect((await actions.undoDeleteTransactions("nope")).success).toBe(false);
 		expect((await actions.undoDeleteTransactions(first)).success).toBe(false);
 		expect((await actions.undoDeleteTransactions(second)).success).toBe(true);
 		expect((await actions.undoDeleteTransactions(second)).success).toBe(false);
-		expect(rowsOf(accountId)).toHaveLength(1);
+		expect(await rowsOf(accountId)).toHaveLength(1);
 	});
 
 	it("restores nothing when a row can no longer be inserted", async () => {
 		const accountId = ctx.makeAccount();
 		const hash = `hash-${randomUUID()}`;
-		const plain = addTransaction(accountId, { payment: 100 });
-		const hashed = addTransaction(accountId, { external_hash: hash });
+		const plain = await addTransaction(accountId, { payment: 100 });
+		const hashed = await addTransaction(accountId, { external_hash: hash });
 		const token = await deleteRows([plain, hashed]);
-		addTransaction(accountId, { external_hash: hash });
+		await addTransaction(accountId, { external_hash: hash });
 
 		const undone = await actions.undoDeleteTransactions(token);
 		expect(undone.success).toBe(false);
-		expect(rowsOf(accountId)).toHaveLength(1);
+		expect(await rowsOf(accountId)).toHaveLength(1);
 	});
 });

@@ -4,6 +4,7 @@ import { serializeCSV } from "@/lib/csv";
 import { type ImportRow, importCsvRows, planImport } from "@/lib/csv-import";
 import { fromCents } from "@/lib/money";
 import { addTransactionFromText } from "@/lib/quick-add/add";
+import { pickCategory } from "@/lib/quick-add/pick-category";
 import { serverAction } from "@/lib/server-action";
 import { getTransactions } from "@/lib/transaction";
 import {
@@ -48,9 +49,13 @@ function toPatch(edit: z.output<typeof editSchema>): TransactionPatch {
 	}
 }
 
-export const updateTransactionColumn = serverAction(editSchema, (edit) => {
-	updateTransactionRecord(edit.id, toPatch(edit));
-});
+export const updateTransactionColumn = serverAction(
+	editSchema,
+	async (edit) => {
+		await updateTransactionRecord(edit.id, toPatch(edit));
+		return undefined;
+	},
+);
 
 export const createTransaction = serverAction(
 	z.object({
@@ -61,12 +66,13 @@ export const createTransaction = serverAction(
 		date: dateKey,
 		notes: optionalText,
 	}),
-	(tx) => {
-		createTransactionRecord({
+	async (tx) => {
+		await createTransactionRecord({
 			...tx,
 			payment: tx.payment ?? null,
 			deposit: tx.deposit ?? null,
 		});
+		return undefined;
 	},
 );
 
@@ -74,23 +80,23 @@ export const quickAddTransaction = serverAction(
 	z.string().trim().min(1, "Type an amount and a category.").max(200),
 	async (text) => ({
 		success: true,
-		payload: await addTransactionFromText(text),
+		payload: await addTransactionFromText(text, { pickCategory }),
 	}),
 );
 
 export const bulkDeleteTransactions = serverAction(
 	z.array(id).min(1),
-	(ids) => ({
+	async (ids) => ({
 		success: true,
-		payload: { undoToken: stashDeleted(deleteTransactionRecords(ids)) },
+		payload: { undoToken: stashDeleted(await deleteTransactionRecords(ids)) },
 	}),
 );
 
 export const undoDeleteTransactions = serverAction(
 	z.string().min(1),
-	(token) => ({
+	async (token) => ({
 		success: true,
-		payload: { restored: restoreDeleted(token) },
+		payload: { restored: await restoreDeleted(token) },
 	}),
 );
 
@@ -102,8 +108,9 @@ export const createTransfer = serverAction(
 		date: dateKey,
 		notes: optionalText,
 	}),
-	(input) => {
-		createTransferRecord(input);
+	async (input) => {
+		await createTransferRecord(input);
+		return undefined;
 	},
 );
 

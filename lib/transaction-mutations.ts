@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { db, type Executor, withTransaction } from "@/lib/db";
 import { transactions } from "@/lib/db/schema";
 import { UserError } from "@/lib/user-error";
 
@@ -26,9 +26,12 @@ function mirrorPatch(patch: TransactionPatch): TransactionPatch {
 
 const isEmpty = (patch: TransactionPatch) => Object.keys(patch).length === 0;
 
-export function updateTransactionRecord(id: string, patch: TransactionPatch) {
-	db.transaction(() => {
-		const existing = db
+export async function updateTransactionRecord(
+	id: string,
+	patch: TransactionPatch,
+) {
+	await withTransaction(async (tx) => {
+		const existing = await tx
 			.select({ transfer_id: transactions.transfer_id })
 			.from(transactions)
 			.where(eq(transactions.id, id))
@@ -36,7 +39,7 @@ export function updateTransactionRecord(id: string, patch: TransactionPatch) {
 		if (!existing) throw new UserError("Transaction not found.");
 
 		const partner = existing.transfer_id
-			? db
+			? await tx
 					.select({ id: transactions.id, account_id: transactions.account_id })
 					.from(transactions)
 					.where(
@@ -56,11 +59,16 @@ export function updateTransactionRecord(id: string, patch: TransactionPatch) {
 		}
 
 		if (!isEmpty(patch)) {
-			db.update(transactions).set(patch).where(eq(transactions.id, id)).run();
+			await tx
+				.update(transactions)
+				.set(patch)
+				.where(eq(transactions.id, id))
+				.run();
 		}
 		const mirrored = mirrorPatch(patch);
 		if (partner && !isEmpty(mirrored)) {
-			db.update(transactions)
+			await tx
+				.update(transactions)
 				.set(mirrored)
 				.where(eq(transactions.id, partner.id))
 				.run();
@@ -68,11 +76,13 @@ export function updateTransactionRecord(id: string, patch: TransactionPatch) {
 	});
 }
 
-export function createTransactionRecord(
+export async function createTransactionRecord(
 	values: Omit<TransactionInsert, "id">,
-): string {
+	executor: Executor = db,
+): Promise<string> {
 	const id = crypto.randomUUID();
-	db.insert(transactions)
+	await executor
+		.insert(transactions)
 		.values({ ...values, id })
 		.run();
 	return id;
@@ -80,18 +90,22 @@ export function createTransactionRecord(
 
 /** Deletes the transactions and the other leg of any transfer among them,
  * returning every row removed. */
-export function deleteTransactionRecords(ids: string[]) {
+export async function deleteTransactionRecords(ids: string[]) {
 	if (ids.length === 0) return [];
-	return db.transaction(() => {
-		const transferIds = db
-			.select({ transfer_id: transactions.transfer_id })
-			.from(transactions)
-			.where(
-				and(inArray(transactions.id, ids), isNotNull(transactions.transfer_id)),
-			)
-			.all()
-			.flatMap((row) => (row.transfer_id ? [row.transfer_id] : []));
-		return db
+	return withTransaction(async (tx) => {
+		const transferIds = (
+			await tx
+				.select({ transfer_id: transactions.transfer_id })
+				.from(transactions)
+				.where(
+					and(
+						inArray(transactions.id, ids),
+						isNotNull(transactions.transfer_id),
+					),
+				)
+				.all()
+		).flatMap((row) => (row.transfer_id ? [row.transfer_id] : []));
+		return await tx
 			.delete(transactions)
 			.where(
 				or(
@@ -112,13 +126,16 @@ export function deleteTransactionRecords(ids: string[]) {
  * income/expense summaries and budget activity, so moving your own money is
  * never counted as income or spending.
  */
-export function createTransferRecord(input: {
-	fromAccountId: string;
-	toAccountId: string;
-	amount: number;
-	date: string;
-	notes?: string | null;
-}) {
+export async function createTransferRecord(
+	input: {
+		fromAccountId: string;
+		toAccountId: string;
+		amount: number;
+		date: string;
+		notes?: string | null;
+	},
+	executor: Executor = db,
+) {
 	if (input.fromAccountId === input.toAccountId) {
 		throw new UserError("Cannot transfer an account to itself");
 	}
@@ -141,7 +158,8 @@ export function createTransferRecord(input: {
 		status: "cleared",
 		transfer_id: transferId,
 	});
-	db.insert(transactions)
+	await executor
+		.insert(transactions)
 		.values([
 			leg(input.fromAccountId, input.amount, null),
 			leg(input.toAccountId, null, input.amount),

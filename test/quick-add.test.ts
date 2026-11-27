@@ -88,33 +88,34 @@ describe("quickAddTransaction", () => {
 		ctx = await createTestDb();
 		actions = await import("@/app/actions/transaction/mutations");
 		const groupId = randomUUID();
-		ctx.db
+		await ctx.db
 			.insert(ctx.schema.category_group)
 			.values({ id: groupId, name: "Daily" })
 			.run();
 		fastFoodId = randomUUID();
-		ctx.db
+		await ctx.db
 			.insert(ctx.schema.categories)
 			.values({ id: fastFoodId, name: "fast food", group_id: groupId })
 			.run();
-		const incomeGroup = ctx.db
+		const incomeGroup = await ctx.db
 			.select()
 			.from(ctx.schema.category_group)
 			.where(eq(ctx.schema.category_group.is_income, true))
 			.get();
 		salaryId = randomUUID();
-		ctx.db
+		await ctx.db
 			.insert(ctx.schema.categories)
 			.values({ id: salaryId, name: "Salary", group_id: incomeGroup?.id })
 			.run();
 		accountId = ctx.makeAccount({ name: "Wallet" });
 	});
 
-	beforeEach(() => {
-		ctx.db.delete(ctx.schema.transactions).run();
+	beforeEach(async () => {
+		await ctx.db.delete(ctx.schema.transactions).run();
 	});
 
-	const rows = () => ctx.db.select().from(ctx.schema.transactions).all();
+	const rows = async () =>
+		await ctx.db.select().from(ctx.schema.transactions).all();
 
 	it("adds a payment from an exact instruction", async () => {
 		const result = await actions.quickAddTransaction("3000 fast food");
@@ -125,7 +126,7 @@ describe("quickAddTransaction", () => {
 			category: "fast food",
 			account: "Wallet",
 		});
-		expect(rows()).toMatchObject([
+		expect(await rows()).toMatchObject([
 			{
 				account_id: accountId,
 				category_id: fastFoodId,
@@ -138,7 +139,7 @@ describe("quickAddTransaction", () => {
 
 	it("books an income category as a deposit", async () => {
 		await actions.quickAddTransaction("250000 salary");
-		expect(rows()).toMatchObject([
+		expect(await rows()).toMatchObject([
 			{ category_id: salaryId, deposit: 25000000, payment: null },
 		]);
 	});
@@ -151,6 +152,6 @@ describe("quickAddTransaction", () => {
 		const noCategory = await actions.quickAddTransaction("3000 pizza");
 		expect(noCategory.success).toBe(false);
 		expect(noCategory.message).toMatch(/category/);
-		expect(rows()).toHaveLength(0);
+		expect(await rows()).toHaveLength(0);
 	});
 });

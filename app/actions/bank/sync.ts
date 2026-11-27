@@ -51,14 +51,16 @@ export const syncBankTransactions = serverAction(z.void(), async () => {
 
 export const acceptBankTransactions = serverAction(
 	z.array(z.object({ id, categoryId: optionalId })).min(1),
-	(items) => {
-		review.acceptBankTransactions(items);
+	async (items) => {
+		await review.acceptBankTransactions(items);
+		return undefined;
 	},
 );
 
 export const rejectBankTransactions = serverAction(
 	z.array(id).min(1),
-	(ids) => {
-		review.rejectBankTransactions(ids);
+	async (ids) => {
+		await review.rejectBankTransactions(ids);
+		return undefined;
 	},
 );

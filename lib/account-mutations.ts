@@ -1,7 +1,7 @@
 import { and, eq, ne } from "drizzle-orm";
 import { accountBalance } from "@/lib/balance";
 import { toDateKey } from "@/lib/date";
-import { db } from "@/lib/db";
+import { db, type Executor, withTransaction } from "@/lib/db";
 import { accounts, categories, category_group } from "@/lib/db/schema";
 import {
 	createTransactionRecord,
@@ -9,8 +9,12 @@ import {
 } from "@/lib/transaction-mutations";
 import { UserError } from "@/lib/user-error";
 
-function assertNameFree(name: string, exceptId?: string) {
-	const clash = db
+async function assertNameFree(
+	name: string,
+	exceptId?: string,
+	executor: Executor = db,
+) {
+	const clash = await executor
 		.select({ id: accounts.id })
 		.from(accounts)
 		.where(
@@ -28,22 +32,27 @@ function assertNameFree(name: string, exceptId?: string) {
 /** Finds (or creates) the "Starting Balances" category used to attribute a
  * new account's opening balance, so it appears in history and budget
  * activity like any other transaction instead of being an unexplained number. */
-function ensureStartingBalanceCategory(): string {
-	const existing = db
+async function ensureStartingBalanceCategory(
+	executor: Executor = db,
+): Promise<string> {
+	const existing = await executor
 		.select({ id: categories.id })
 		.from(categories)
 		.where(eq(categories.name, "Starting Balances"))
 		.get();
 	if (existing) return existing.id;
 
-	let incomeGroupId = db
-		.select({ id: category_group.id })
-		.from(category_group)
-		.where(eq(category_group.is_income, true))
-		.get()?.id;
+	let incomeGroupId = (
+		await executor
+			.select({ id: category_group.id })
+			.from(category_group)
+			.where(eq(category_group.is_income, true))
+			.get()
+	)?.id;
 	if (!incomeGroupId) {
 		incomeGroupId = crypto.randomUUID();
-		db.insert(category_group)
+		await executor
+			.insert(category_group)
 			.values({
 				id: incomeGroupId,
 				name: "Income",
@@ -53,21 +62,23 @@ function ensureStartingBalanceCategory(): string {
 			.run();
 	}
 	const id = crypto.randomUUID();
-	db.insert(categories)
+	await executor
+		.insert(categories)
 		.values({ id, name: "Starting Balances", group_id: incomeGroupId })
 		.run();
 	return id;
 }
 
-export function createAccountRecord(input: {
+export async function createAccountRecord(input: {
 	name: string;
 	startingBalance: number;
 	offBudget: boolean;
-}): string {
-	assertNameFree(input.name);
+}): Promise<string> {
+	await assertNameFree(input.name);
 	const id = crypto.randomUUID();
-	db.transaction(() => {
-		db.insert(accounts)
+	await withTransaction(async (tx) => {
+		await tx
+			.insert(accounts)
 			.values({
 				id,
 				name: input.name,
@@ -76,23 +87,26 @@ export function createAccountRecord(input: {
 			.run();
 		const cents = input.startingBalance;
 		if (cents === 0) return;
-		createTransactionRecord({
-			account_id: id,
-			category_id: ensureStartingBalanceCategory(),
-			payment: cents < 0 ? -cents : null,
-			deposit: cents > 0 ? cents : null,
-			date: toDateKey(new Date()),
-			notes: "Starting balance",
-			source: "manual",
-			status: "cleared",
-		});
+		await createTransactionRecord(
+			{
+				account_id: id,
+				category_id: await ensureStartingBalanceCategory(tx),
+				payment: cents < 0 ? -cents : null,
+				deposit: cents > 0 ? cents : null,
+				date: toDateKey(new Date()),
+				notes: "Starting balance",
+				source: "manual",
+				status: "cleared",
+			},
+			tx,
+		);
 	});
 	return id;
 }
 
-export function renameAccountRecord(id: string, name: string) {
-	assertNameFree(name, id);
-	db.update(accounts).set({ name }).where(eq(accounts.id, id)).run();
+export async function renameAccountRecord(id: string, name: string) {
+	await assertNameFree(name, id);
+	await db.update(accounts).set({ name }).where(eq(accounts.id, id)).run();
 }
 
 /**
@@ -102,12 +116,12 @@ export function renameAccountRecord(id: string, name: string) {
  * there first (as a transfer, not a raw balance edit) so the number is
  * accounted for rather than vanishing.
  */
-export function archiveAccountRecord(
+export async function archiveAccountRecord(
 	id: string,
 	transferAccountId: string | null,
 ) {
-	db.transaction(() => {
-		const account = db
+	await withTransaction(async (tx) => {
+		const account = await tx
 			.select({ balance: accountBalance })
 			.from(accounts)
 			.where(eq(accounts.id, id))
@@ -115,15 +129,19 @@ export function archiveAccountRecord(
 		if (!account) throw new UserError("Account not found.");
 		const cents = account.balance;
 		if (transferAccountId && transferAccountId !== id && cents !== 0) {
-			createTransferRecord({
-				fromAccountId: cents > 0 ? id : transferAccountId,
-				toAccountId: cents > 0 ? transferAccountId : id,
-				amount: Math.abs(cents),
-				date: toDateKey(new Date()),
-				notes: "Transfer before closing account",
-			});
+			await createTransferRecord(
+				{
+					fromAccountId: cents > 0 ? id : transferAccountId,
+					toAccountId: cents > 0 ? transferAccountId : id,
+					amount: Math.abs(cents),
+					date: toDateKey(new Date()),
+					notes: "Transfer before closing account",
+				},
+				tx,
+			);
 		}
-		db.update(accounts)
+		await tx
+			.update(accounts)
 			.set({ closed_at: new Date().toISOString() })
 			.where(eq(accounts.id, id))
 			.run();
@@ -135,6 +153,6 @@ export function archiveAccountRecord(
  * Irreversible - callers must confirm with the user first, including how
  * many transactions will be destroyed (see lib/account.ts countAccountTransactions).
  */
-export function deleteAccountRecord(id: string) {
-	db.delete(accounts).where(eq(accounts.id, id)).run();
+export async function deleteAccountRecord(id: string) {
+	await db.delete(accounts).where(eq(accounts.id, id)).run();
 }

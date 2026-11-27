@@ -48,12 +48,13 @@ describe("balance check", () => {
 
 		expect(result.success).toBe(true);
 		expect(ctx.balanceOf(accountId)).toBe(97500);
-		const rows = ctx.db
-			.select()
-			.from(ctx.schema.transactions)
-			.where(eq(ctx.schema.transactions.account_id, accountId))
-			.all()
-			.filter((row) => row.notes === "Balance adjustment");
+		const rows = (
+			await ctx.db
+				.select()
+				.from(ctx.schema.transactions)
+				.where(eq(ctx.schema.transactions.account_id, accountId))
+				.all()
+		).filter((row) => row.notes === "Balance adjustment");
 		expect(rows).toHaveLength(2);
 		expect(rows.find((row) => row.category_id === food)).toMatchObject({
 			payment: 3000,
@@ -62,7 +63,7 @@ describe("balance check", () => {
 			notes: "Balance adjustment",
 		});
 		expect(rows.find((row) => row.category_id === salary)?.deposit).toBe(500);
-		expect(getBalanceVerifiedAt()).not.toBeNull();
+		expect(await getBalanceVerifiedAt()).not.toBeNull();
 	});
 
 	it("requires an account when there are adjustments", async () => {
@@ -78,7 +79,7 @@ describe("balance check", () => {
 
 	it("sums pending rows of open accounts only", async () => {
 		const { getPendingTotal } = await import("@/lib/balance-check");
-		const before = getPendingTotal();
+		const before = await getPendingTotal();
 		const open = makeAccount(0);
 		const closed = makeAccount(0, true);
 		for (const [accountId, payment] of [
@@ -96,6 +97,6 @@ describe("balance check", () => {
 				})
 				.run();
 		}
-		expect(getPendingTotal() - before).toBe(-2500);
+		expect((await getPendingTotal()) - before).toBe(-2500);
 	});
 });

@@ -20,6 +20,13 @@ const devRoutes =
 							Component: module.default,
 						})),
 				},
+				{
+					path: "dev/pilot",
+					lazy: () =>
+						import("./pages/pilot-page").then((module) => ({
+							Component: module.default,
+						})),
+				},
 			]
 		: [];
 

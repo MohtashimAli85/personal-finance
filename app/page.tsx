@@ -80,7 +80,8 @@ export default async function DashboardPage() {
 	const daily = getDailySpend();
 	const houseExcluded = getHouseExcludedCategories();
 	const overspent = getOverspent(budget);
-	const verifiedAt = getBalanceVerifiedAt();
+	const verifiedAt = await getBalanceVerifiedAt();
+	const pendingTotal = await getPendingTotal();
 
 	const header = (
 		<PageHeader
@@ -131,7 +132,7 @@ export default async function DashboardPage() {
 								·
 								<VerifyBalanceDialog
 									appTotal={onBudget + offBudget}
-									pendingTotal={getPendingTotal()}
+									pendingTotal={pendingTotal}
 								/>
 							</div>
 						</div>

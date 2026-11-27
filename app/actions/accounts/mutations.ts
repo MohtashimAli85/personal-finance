@@ -15,26 +15,33 @@ export const createAccount = serverAction(
 		initialBalance: cents,
 		offBudget: z.boolean().default(false),
 	}),
-	({ name, initialBalance, offBudget }) => {
-		createAccountRecord({ name, startingBalance: initialBalance, offBudget });
+	async ({ name, initialBalance, offBudget }) => {
+		await createAccountRecord({
+			name,
+			startingBalance: initialBalance,
+			offBudget,
+		});
 		return { success: true, message: "Account created successfully!" };
 	},
 );
 
 export const renameAccount = serverAction(
 	z.object({ id, name: requiredText("Account name") }),
-	({ id, name }) => {
-		renameAccountRecord(id, name);
+	async ({ id, name }) => {
+		await renameAccountRecord(id, name);
+		return undefined;
 	},
 );
 
 export const archiveAccount = serverAction(
 	z.object({ id, transferAccountId: optionalId }),
-	({ id, transferAccountId }) => {
-		archiveAccountRecord(id, transferAccountId);
+	async ({ id, transferAccountId }) => {
+		await archiveAccountRecord(id, transferAccountId);
+		return undefined;
 	},
 );
 
-export const deleteAccount = serverAction(id, (accountId) => {
-	deleteAccountRecord(accountId);
+export const deleteAccount = serverAction(id, async (accountId) => {
+	await deleteAccountRecord(accountId);
+	return undefined;
 });

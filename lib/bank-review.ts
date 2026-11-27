@@ -1,16 +1,17 @@
 import { eq, inArray } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { db, withTransaction } from "@/lib/db";
 import { rejected_bank_imports, transactions } from "@/lib/db/schema";
 
 /** Accepts pending imported transactions into the ledger with the category
  * chosen for each (null leaves it uncategorized), so they count toward budget
  * activity immediately. */
-export function acceptBankTransactions(
+export async function acceptBankTransactions(
 	items: { id: string; categoryId: string | null }[],
 ) {
-	db.transaction(() => {
+	await withTransaction(async (tx) => {
 		for (const { id, categoryId } of items) {
-			db.update(transactions)
+			await tx
+				.update(transactions)
 				.set({ status: "cleared", category_id: categoryId })
 				.where(eq(transactions.id, id))
 				.run();
@@ -20,23 +21,25 @@ export function acceptBankTransactions(
 
 /** Rejects pending imported transactions: removes them from the ledger and
  * remembers their emails so a later sync doesn't import them again. */
-export function rejectBankTransactions(ids: string[]) {
-	db.transaction(() => {
-		const rejected = db
-			.select({ external_hash: transactions.external_hash })
-			.from(transactions)
-			.where(inArray(transactions.id, ids))
-			.all()
-			.filter((row): row is { external_hash: string } =>
-				Boolean(row.external_hash),
-			);
+export async function rejectBankTransactions(ids: string[]) {
+	await withTransaction(async (tx) => {
+		const rejected = (
+			await tx
+				.select({ external_hash: transactions.external_hash })
+				.from(transactions)
+				.where(inArray(transactions.id, ids))
+				.all()
+		).filter((row): row is { external_hash: string } =>
+			Boolean(row.external_hash),
+		);
 		if (rejected.length > 0) {
-			db.insert(rejected_bank_imports)
+			await tx
+				.insert(rejected_bank_imports)
 				.values(rejected)
 				.onConflictDoNothing()
 				.run();
 		}
-		db.delete(transactions).where(inArray(transactions.id, ids)).run();
+		await tx.delete(transactions).where(inArray(transactions.id, ids)).run();
 	});
 }
 

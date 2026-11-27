@@ -15,9 +15,9 @@ beforeAll(async () => {
 
 const makeAccount = (balance: number) => ctx.makeAccount({}, balance);
 
-function addPending(accountId: string, payment: number) {
+async function addPending(accountId: string, payment: number) {
 	const id = randomUUID();
-	ctx.db
+	await ctx.db
 		.insert(ctx.schema.transactions)
 		.values({
 			id,
@@ -36,7 +36,7 @@ const balanceOf = (accountId: string) => ctx.balanceOf(accountId);
 describe("pending transactions and account balance", () => {
 	it("balance ignores pending rows", async () => {
 		const accountId = makeAccount(0);
-		ctx.db
+		await ctx.db
 			.insert(ctx.schema.transactions)
 			.values({
 				id: randomUUID(),
@@ -45,7 +45,7 @@ describe("pending transactions and account balance", () => {
 				date: "2026-08-01",
 			})
 			.run();
-		addPending(accountId, 4000);
+		await addPending(accountId, 4000);
 
 		expect(balanceOf(accountId)).toBe(10000);
 	});
@@ -59,13 +59,13 @@ describe("pending transactions and account balance", () => {
 		);
 		const accountId = makeAccount(10000);
 
-		await rejectBankTransactions([addPending(accountId, 1000)]);
+		await rejectBankTransactions([await addPending(accountId, 1000)]);
 		expect(balanceOf(accountId)).toBe(10000);
 
-		await bulkDeleteTransactions([addPending(accountId, 2000)]);
+		await bulkDeleteTransactions([await addPending(accountId, 2000)]);
 		expect(balanceOf(accountId)).toBe(10000);
 
-		await acceptBankTransactions([{ id: addPending(accountId, 3000) }]);
+		await acceptBankTransactions([{ id: await addPending(accountId, 3000) }]);
 		expect(balanceOf(accountId)).toBe(7000);
 	});
 
@@ -76,14 +76,14 @@ describe("pending transactions and account balance", () => {
 		const accountId = makeAccount(10000);
 
 		await rejectBankTransactions([
-			addPending(accountId, 1000),
-			addPending(accountId, 2000),
+			await addPending(accountId, 1000),
+			await addPending(accountId, 2000),
 		]);
 		expect(balanceOf(accountId)).toBe(10000);
 
 		await acceptBankTransactions([
-			{ id: addPending(accountId, 1000) },
-			{ id: addPending(accountId, 2000) },
+			{ id: await addPending(accountId, 1000) },
+			{ id: await addPending(accountId, 2000) },
 		]);
 		expect(balanceOf(accountId)).toBe(7000);
 	});

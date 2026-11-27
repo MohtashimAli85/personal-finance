@@ -10,8 +10,8 @@ export const saveBalanceCheck = serverAction(
 		accountId: optionalId,
 		adjustments: z.array(z.object({ categoryId: optionalId, amount: cents })),
 	}),
-	({ accountId, adjustments }) => {
-		saveBalanceCheckRecord(accountId, adjustments);
+	async ({ accountId, adjustments }) => {
+		await saveBalanceCheckRecord(accountId, adjustments);
 		return { success: true, message: "Balance verified." };
 	},
 );

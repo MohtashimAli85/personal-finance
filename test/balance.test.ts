@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "./db-test-utils";
 
@@ -11,13 +11,21 @@ beforeAll(async () => {
 	ctx = await createTestDb();
 });
 
-const sumOfTransactions = (accountId: string) =>
-	Number(
-		ctx.db.get<{ total: number }>(
-			sql`select coalesce(sum(coalesce(deposit, 0) - coalesce(payment, 0)), 0) as total
-				from transactions where account_id = ${accountId} and status != 'pending'`,
-		)?.total ?? 0,
-	);
+const sumOfTransactions = async (accountId: string) => {
+	const row = await ctx.db
+		.select({
+			total: sql<number>`coalesce(sum(coalesce(deposit, 0) - coalesce(payment, 0)), 0)`,
+		})
+		.from(ctx.schema.transactions)
+		.where(
+			and(
+				eq(ctx.schema.transactions.account_id, accountId),
+				ne(ctx.schema.transactions.status, "pending"),
+			),
+		)
+		.get();
+	return Number(row?.total ?? 0);
+};
 
 describe("account balance", () => {
 	it("always equals the sum of cleared transactions across mixed writes", async () => {
@@ -41,7 +49,7 @@ describe("account balance", () => {
 			amount: 100,
 			date: "2026-10-02",
 		});
-		const rows = ctx.db.select().from(ctx.schema.transactions).all();
+		const rows = await ctx.db.select().from(ctx.schema.transactions).all();
 		const spend = rows.find((row) => row.payment === 250_50);
 		const out = rows.find((row) => row.source === "transfer" && row.payment);
 		if (!spend || !out) throw new Error("seed rows missing");
@@ -58,7 +66,7 @@ describe("account balance", () => {
 		});
 
 		const pending = randomUUID();
-		ctx.db
+		await ctx.db
 			.insert(ctx.schema.transactions)
 			.values({
 				id: pending,
@@ -72,7 +80,7 @@ describe("account balance", () => {
 		await bank.acceptBankTransactions([{ id: pending }]);
 
 		const doomed = randomUUID();
-		ctx.db
+		await ctx.db
 			.insert(ctx.schema.transactions)
 			.values({ id: doomed, account_id: a, payment: 5_00, date: "2026-10-04" })
 			.run();
@@ -84,7 +92,7 @@ describe("account balance", () => {
 		expect(ctx.balanceOf(b)).toBe(100_00 - 30_00);
 		expect(ctx.balanceOf(c)).toBe(0);
 		for (const id of [a, b, c]) {
-			expect(ctx.balanceOf(id)).toBe(sumOfTransactions(id));
+			expect(ctx.balanceOf(id)).toBe(await sumOfTransactions(id));
 		}
 		expect((await getAccounts()).map((account) => account.id)).not.toContain(c);
 	});

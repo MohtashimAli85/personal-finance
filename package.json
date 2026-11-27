@@ -22,7 +22,7 @@
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
 		"test:watch": "vitest",
-		"test:proxy": "cross-env APP_DB_DRIVER=proxy vitest run test/account.test.ts test/transaction-sort.test.ts test/transaction-totals.test.ts",
+		"test:proxy": "cross-env APP_DB_DRIVER=proxy vitest run test/account.test.ts test/transaction-sort.test.ts test/transaction-totals.test.ts test/transaction-undo.test.ts test/transfer-mutations.test.ts test/quick-add.test.ts test/balance.test.ts test/balance-check.test.ts test/pending-balance.test.ts test/with-transaction.test.ts",
 		"tauri": "tauri",
 		"tauri:dev": "tauri dev",
 		"format": "biome check --write .",
