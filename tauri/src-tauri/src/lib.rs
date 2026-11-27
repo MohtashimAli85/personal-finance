@@ -131,6 +131,27 @@ fn db_status(db: tauri::State<'_, DatabaseState>) -> Result<db::DbStatus, String
     Ok(db.inner().handle()?.status())
 }
 
+#[tauri::command]
+async fn secret_get(name: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || db::secret_get(&name))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn secret_set(name: String, value: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || db::secret_set(&name, &value))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn secret_delete(name: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || db::secret_delete(&name))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
 #[cfg(target_os = "macos")]
 fn init_secure_store() -> Result<(), String> {
     let store = apple_native_keyring_store::keychain::Store::new()
@@ -215,6 +236,9 @@ pub fn run() {
         db_status,
         db_import,
         db_import_plan,
+        secret_get,
+        secret_set,
+        secret_delete,
         dev_bench_config,
         dev_bench_finish
     ]);
@@ -227,7 +251,10 @@ pub fn run() {
         db_rollback,
         db_status,
         db_import,
-        db_import_plan
+        db_import_plan,
+        secret_get,
+        secret_set,
+        secret_delete
     ]);
 
     builder

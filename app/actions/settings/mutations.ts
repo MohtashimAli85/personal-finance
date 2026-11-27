@@ -1,6 +1,5 @@
 "use server";
 
-import { generateText } from "ai";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -10,9 +9,6 @@ import {
 	previewActualImport as buildPreview,
 	loadActualData,
 } from "@/lib/actual-import";
-import { describeAiError } from "@/lib/ai/errors";
-import { modelLabel } from "@/lib/ai/labels";
-import { availableModels, MODEL_CHAIN } from "@/lib/ai/models";
 import { backupDatabase, backupDirFor } from "@/lib/db/backup";
 import { dbPath, sqlite } from "@/lib/db/client";
 import { eraseDatabase } from "@/lib/db/erase";
@@ -23,86 +19,14 @@ import {
 	startLocalModelDownload,
 } from "@/lib/local-ai/download";
 import { LOCAL_MODEL_IDS } from "@/lib/local-ai/models";
-import { profileSchema } from "@/lib/profile-schema";
-import { hasSecretKey } from "@/lib/secrets";
 import { serverAction } from "@/lib/server-action";
-import {
-	AI_PROVIDERS,
-	getApiKeySource,
-	removeApiKey,
-	storeApiKey,
-	storeProfile,
-} from "@/lib/settings";
 import { UserError } from "@/lib/user-error";
 
-const provider = z.enum(AI_PROVIDERS, { error: "Unknown provider." });
+import { clearApiKey, saveApiKey } from "./key-mutations";
+import { saveProfile } from "./profile-mutations";
+import { testAiConnection } from "./test-connection";
 
-export const saveApiKey = serverAction(
-	z.object({
-		provider,
-		apiKey: z
-			.string()
-			.trim()
-			.min(20, "That doesn't look like an API key.")
-			.max(300, "That doesn't look like an API key.")
-			.regex(/^\S+$/, "That doesn't look like an API key."),
-	}),
-	async ({ provider, apiKey }) => {
-		if (!hasSecretKey()) {
-			throw new UserError(
-				"No encryption key is configured, so API keys can't be stored securely. Set APP_SECRET_KEY (see README).",
-			);
-		}
-		await storeApiKey(provider, apiKey);
-		return { success: true, message: "API key saved." };
-	},
-);
-
-export const clearApiKey = serverAction(provider, async (name) => {
-	await removeApiKey(name);
-	return { success: true, message: "API key removed." };
-});
-
-export async function testAiConnection(name: string): Promise<ActionState> {
-	const parsed = provider.safeParse(name);
-	if (!parsed.success) return { success: false, message: "Unknown provider." };
-	const [model] = await availableModels(
-		MODEL_CHAIN.filter((entry) => entry.provider === parsed.data),
-	);
-	if (!model) {
-		return { success: false, message: "No usable API key for this provider." };
-	}
-
-	try {
-		await generateText({
-			model: model.languageModel,
-			prompt: "Reply with the single word OK.",
-			reasoning: "low",
-			maxRetries: 0,
-			abortSignal: AbortSignal.timeout(20_000),
-		});
-		return {
-			success: true,
-			message: `Connected. ${modelLabel(model.model)} replied.`,
-		};
-	} catch (error) {
-		return {
-			success: false,
-			message: describeAiError(error, parsed.data, {
-				source: await getApiKeySource(parsed.data),
-				inSettings: true,
-			}),
-		};
-	}
-}
-
-export const saveProfile = serverAction(profileSchema, async (profile) => {
-	await storeProfile(profile);
-	return {
-		success: true,
-		message: "Saved. The coach will use this from your next message.",
-	};
-});
+export { clearApiKey, saveApiKey, saveProfile, testAiConnection };
 
 export type ActualPreviewResult =
 	| { success: true; preview: ActualPreview }

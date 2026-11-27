@@ -83,7 +83,14 @@ export const router = createBrowserRouter([
 			},
 			{ path: "chat", element: <PlaceholderPage title="AI Coach" /> },
 			{ path: "chat/:id", element: <PlaceholderPage title="AI Coach" /> },
-			{ path: "settings", element: <PlaceholderPage title="Settings" /> },
+			{
+				path: "settings",
+				lazy: () =>
+					import("./pages/settings-page").then((module) => ({
+						Component: module.default,
+						loader: module.loader,
+					})),
+			},
 			...devRoutes,
 			{ path: "*", element: <NotFoundPage /> },
 		],

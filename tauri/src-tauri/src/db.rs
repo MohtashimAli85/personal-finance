@@ -66,6 +66,81 @@ impl SecureStore for KeyringStore {
     }
 }
 
+const SECRET_SERVICE: &str = "com.personal-finance.app";
+const MAX_SECRET_VALUE_BYTES: usize = 8192;
+
+fn validate_secret_name(name: &str) -> Result<(), String> {
+    let mut chars = name.chars();
+    let Some(first) = chars.next() else {
+        return Err("secret name is invalid".to_string());
+    };
+    if !first.is_ascii_lowercase() {
+        return Err("secret name is invalid".to_string());
+    }
+    let mut len = 1usize;
+    for c in chars {
+        if !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
+            return Err("secret name is invalid".to_string());
+        }
+        len += 1;
+        if len > 64 {
+            return Err("secret name is invalid".to_string());
+        }
+    }
+    if len < 2 {
+        return Err("secret name is invalid".to_string());
+    }
+    Ok(())
+}
+
+fn secret_user(name: &str) -> Result<String, String> {
+    validate_secret_name(name)?;
+    Ok(format!("secret:{name}"))
+}
+
+pub fn secret_get_with_store(
+    store: &dyn SecureStore,
+    name: &str,
+) -> Result<Option<String>, String> {
+    let user = secret_user(name)?;
+    let value = store.get_secret(SECRET_SERVICE, &user)?;
+    match value {
+        Some(bytes) => String::from_utf8(bytes)
+            .map(Some)
+            .map_err(|_| "stored secret is not valid UTF-8".to_string()),
+        None => Ok(None),
+    }
+}
+
+pub fn secret_set_with_store(
+    store: &dyn SecureStore,
+    name: &str,
+    value: &str,
+) -> Result<(), String> {
+    let user = secret_user(name)?;
+    if value.len() > MAX_SECRET_VALUE_BYTES {
+        return Err("secret value is too large".to_string());
+    }
+    store.set_secret(SECRET_SERVICE, &user, value.as_bytes())
+}
+
+pub fn secret_delete_with_store(store: &dyn SecureStore, name: &str) -> Result<(), String> {
+    let user = secret_user(name)?;
+    store.delete(SECRET_SERVICE, &user)
+}
+
+pub fn secret_get(name: &str) -> Result<Option<String>, String> {
+    secret_get_with_store(&KeyringStore, name)
+}
+
+pub fn secret_set(name: &str, value: &str) -> Result<(), String> {
+    secret_set_with_store(&KeyringStore, name, value)
+}
+
+pub fn secret_delete(name: &str) -> Result<(), String> {
+    secret_delete_with_store(&KeyringStore, name)
+}
+
 pub struct KeychainKeySource {
     store: Box<dyn SecureStore>,
     service: String,
@@ -1269,5 +1344,33 @@ mod tests {
         assert!(failed.is_err());
         handle.rollback(tx).unwrap();
         assert_eq!(count(&handle, "t"), 0);
+    }
+
+    #[test]
+    fn secret_store_round_trip_with_fake_store() {
+        let store = MemoryStore::default();
+        assert_eq!(secret_get_with_store(&store, "groq_api_key").unwrap(), None);
+        secret_set_with_store(&store, "groq_api_key", "gsk_test_value").unwrap();
+        assert_eq!(
+            secret_get_with_store(&store, "groq_api_key").unwrap(),
+            Some("gsk_test_value".to_string())
+        );
+        secret_set_with_store(&store, "groq_api_key", "gsk_new_value").unwrap();
+        assert_eq!(
+            secret_get_with_store(&store, "groq_api_key").unwrap(),
+            Some("gsk_new_value".to_string())
+        );
+        secret_delete_with_store(&store, "groq_api_key").unwrap();
+        assert_eq!(secret_get_with_store(&store, "groq_api_key").unwrap(), None);
+    }
+
+    #[test]
+    fn secret_store_rejects_invalid_name() {
+        let store = MemoryStore::default();
+        assert!(secret_get_with_store(&store, "BAD").is_err());
+        assert!(secret_get_with_store(&store, "").is_err());
+        assert!(secret_get_with_store(&store, "1bad").is_err());
+        assert!(secret_set_with_store(&store, "bad-name", "x").is_err());
+        assert!(secret_delete_with_store(&store, "bad name").is_err());
     }
 }

@@ -1,7 +1,5 @@
-import {
-	clearApiKey,
-	testAiConnection,
-} from "@/app/actions/settings/mutations";
+import { clearApiKey } from "@/app/actions/settings/key-mutations";
+import { testAiConnection } from "@/app/actions/settings/test-connection";
 import { useActionFeedback } from "@/hooks/use-action-feedback";
 import type { AiProvider } from "@/lib/settings";
 

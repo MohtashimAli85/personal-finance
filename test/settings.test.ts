@@ -114,3 +114,38 @@ describe("profile", () => {
 		expect(keys).toEqual(["profile_about", "profile_style"]);
 	});
 });
+
+describe("secret store driver", () => {
+	it("supports set/get/delete/has through settings functions", async () => {
+		const { setSecretStore } = await import("@/lib/secret-store");
+		const values = new Map<string, string>();
+		setSecretStore({
+			async getSecret(name) {
+				return values.get(name) ?? null;
+			},
+			async setSecret(name, value) {
+				values.set(name, value);
+			},
+			async deleteSecret(name) {
+				values.delete(name);
+			},
+			async hasSecret(name) {
+				return values.has(name);
+			},
+		});
+		try {
+			expect((await settings.getAiKeyStatus()).canStore).toBe(true);
+			await settings.storeApiKey("groq", "gsk_fake_store_12345678");
+			expect(await settings.getApiKey("groq")).toBe("gsk_fake_store_12345678");
+			expect((await settings.getAiKeyStatus()).providers.groq).toBe("stored");
+			expect(JSON.stringify(await settings.getAiKeyStatus())).not.toContain(
+				"gsk_fake_store_12345678",
+			);
+			await settings.removeApiKey("groq");
+			expect(await settings.getApiKey("groq")).toBeNull();
+			expect((await settings.getAiKeyStatus()).providers.groq).toBe("none");
+		} finally {
+			setSecretStore(null);
+		}
+	});
+});

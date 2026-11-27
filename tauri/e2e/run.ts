@@ -1282,6 +1282,297 @@ async function main() {
 			record("reload on a deep link (/budget) works", false, String(error));
 		}
 
+		// Scenario: settings loads
+		try {
+			resetTracking();
+			await page.setViewportSize({ width: 1280, height: 800 });
+			await page.goto(`${viteUrl}/settings`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("AI providers"),
+				{ timeout: 60000 },
+			);
+			const body = (await page.locator("body").textContent()) ?? "";
+			const ok =
+				body.includes("Settings") &&
+				body.includes("Appearance") &&
+				body.includes("Profile") &&
+				body.includes("AI providers") &&
+				body.includes("House spend");
+			await screenshot("settings-loads.png");
+			record(
+				"settings loads",
+				ok,
+				ok ? "settings page rendered" : "missing sections",
+			);
+			assertNoTrackingIssues("settings loads");
+		} catch (error) {
+			await screenshot("settings-loads-fail.png");
+			record("settings loads", false, String(error));
+		}
+
+		// Scenario: save the profile and see it persisted after reload
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/settings`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("About you"),
+				{ timeout: 60000 },
+			);
+			const nameInput = page.getByPlaceholder("Your name or nickname");
+			await nameInput.fill("E2E User");
+			await page
+				.getByPlaceholder(
+					"Your work and payday, who you support, your goals, and the habits you want help with",
+				)
+				.fill("Testing the Tauri settings screen.");
+			await page
+				.getByPlaceholder(
+					"e.g. Be blunt, keep it short, use Roman Urdu sometimes.",
+				)
+				.fill("Be concise.");
+			await page.getByRole("button", { name: "Save" }).first().click();
+			await page.waitForFunction(
+				() =>
+					document.body.textContent?.includes(
+						"Saved. The coach will use this from your next message.",
+					),
+				{ timeout: 60000 },
+			);
+			await page.reload({ waitUntil: "load", timeout: 60000 });
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("About you"),
+				{ timeout: 60000 },
+			);
+			const nameValue = await page
+				.getByPlaceholder("Your name or nickname")
+				.inputValue();
+			const aboutValue = await page
+				.getByPlaceholder(
+					"Your work and payday, who you support, your goals, and the habits you want help with",
+				)
+				.inputValue();
+			const styleValue = await page
+				.getByPlaceholder(
+					"e.g. Be blunt, keep it short, use Roman Urdu sometimes.",
+				)
+				.inputValue();
+			const ok =
+				nameValue === "E2E User" &&
+				aboutValue === "Testing the Tauri settings screen." &&
+				styleValue === "Be concise.";
+			await screenshot("settings-profile-persisted.png");
+			record(
+				"save the profile and see it persisted after reload",
+				ok,
+				`name=${nameValue} about=${aboutValue} style=${styleValue}`,
+			);
+			assertNoTrackingIssues(
+				"save the profile and see it persisted after reload",
+			);
+		} catch (error) {
+			await screenshot("settings-profile-persisted-fail.png");
+			record(
+				"save the profile and see it persisted after reload",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: switch theme and see it applied and persisted
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/settings`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Appearance"),
+				{ timeout: 60000 },
+			);
+			await page
+				.getByRole("radio", { name: "Light" })
+				.or(page.getByRole("button", { name: "Light" }))
+				.first()
+				.click();
+			await page.waitForFunction(
+				() => document.documentElement.classList.contains("light"),
+				{ timeout: 30000 },
+			);
+			await page.reload({ waitUntil: "load", timeout: 60000 });
+			await page.waitForFunction(
+				() => document.documentElement.classList.contains("light"),
+				{ timeout: 30000 },
+			);
+			const lightOk = await page.evaluate(() =>
+				document.documentElement.classList.contains("light"),
+			);
+			await page
+				.getByRole("radio", { name: "Dark" })
+				.or(page.getByRole("button", { name: "Dark" }))
+				.first()
+				.click();
+			await page.waitForFunction(
+				() => document.documentElement.classList.contains("dark"),
+				{ timeout: 30000 },
+			);
+			await page.reload({ waitUntil: "load", timeout: 60000 });
+			await page.waitForFunction(
+				() => document.documentElement.classList.contains("dark"),
+				{ timeout: 30000 },
+			);
+			const darkOk = await page.evaluate(() =>
+				document.documentElement.classList.contains("dark"),
+			);
+			await screenshot("settings-theme-persisted.png");
+			record(
+				"switch theme and see it applied and persisted",
+				lightOk && darkOk,
+				`light=${lightOk} dark=${darkOk}`,
+			);
+			assertNoTrackingIssues("switch theme and see it applied and persisted");
+		} catch (error) {
+			await screenshot("settings-theme-persisted-fail.png");
+			record(
+				"switch theme and see it applied and persisted",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: add an API key (shows "stored", the value never appears in the page) and delete it
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/settings`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Add an API key"),
+				{ timeout: 60000 },
+			);
+			const secret = "gsk_e2e_test_secret_value_1234567890";
+			await page.getByPlaceholder("Paste an API key").fill(secret);
+			await page
+				.locator("form")
+				.filter({ has: page.getByPlaceholder("Paste an API key") })
+				.getByRole("button", { name: "Save" })
+				.click();
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Saved (encrypted)"),
+				{ timeout: 60000 },
+			);
+			const bodyAfterAdd = (await page.locator("body").textContent()) ?? "";
+			const valueNotShown = !bodyAfterAdd.includes(secret);
+			await screenshot("settings-key-stored.png");
+			await page.getByRole("button", { name: "Remove key" }).first().click();
+			const dialog = page.getByRole("alertdialog");
+			await dialog.waitFor({ state: "visible", timeout: 30000 });
+			await dialog.getByRole("button", { name: "Remove key" }).click();
+			await page.waitForFunction(
+				() => {
+					const cards = Array.from(
+						document.querySelectorAll("[data-slot='card']"),
+					);
+					const groq = cards.find((card) => {
+						const title = card
+							.querySelector("[data-slot='card-title']")
+							?.textContent?.trim();
+						return title === "Groq";
+					});
+					return groq?.textContent?.includes("Not set") ?? false;
+				},
+				undefined,
+				{ timeout: 60000 },
+			);
+			await screenshot("settings-key-deleted.png");
+			const bodyAfterDelete = (await page.locator("body").textContent()) ?? "";
+			const removed = bodyAfterDelete.includes("Not set");
+			record(
+				'add an API key (shows "stored", the value never appears in the page) and delete it',
+				valueNotShown && removed,
+				`valueNotShown=${valueNotShown} removed=${removed}`,
+			);
+			assertNoTrackingIssues(
+				'add an API key (shows "stored", the value never appears in the page) and delete it',
+			);
+		} catch (error) {
+			await screenshot("settings-key-fail.png");
+			record(
+				'add an API key (shows "stored", the value never appears in the page) and delete it',
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: the later-step Alert is shown
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/settings`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Coming in a later step"),
+				{ timeout: 60000 },
+			);
+			const body = (await page.locator("body").textContent()) ?? "";
+			const ok =
+				body.includes("Coming in a later step") &&
+				body.includes("Local model") &&
+				body.includes("backup");
+			await screenshot("settings-later-step-alert.png");
+			record(
+				"the later-step Alert is shown",
+				ok,
+				ok ? "alert visible" : "missing alert",
+			);
+			assertNoTrackingIssues("the later-step Alert is shown");
+		} catch (error) {
+			await screenshot("settings-later-step-alert-fail.png");
+			record("the later-step Alert is shown", false, String(error));
+		}
+
+		// Scenario: settings phone-width screenshots in light and dark
+		try {
+			resetTracking();
+			for (const theme of ["light", "dark"] as const) {
+				await page.setViewportSize({ width: 390, height: 844 });
+				await page.evaluate((t) => localStorage.setItem("theme", t), theme);
+				await page.goto(`${viteUrl}/settings`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await page.waitForFunction(
+					() => document.body.textContent?.includes("AI providers"),
+					{ timeout: 60000 },
+				);
+				await delay(500);
+				await screenshot(`settings-${theme}-390x844.png`);
+			}
+			await page.setViewportSize({ width: 1280, height: 800 });
+			record(
+				"settings phone-width screenshots in light and dark",
+				true,
+				"settings-light-390x844.png, settings-dark-390x844.png",
+			);
+			assertNoTrackingIssues(
+				"settings phone-width screenshots in light and dark",
+			);
+		} catch (error) {
+			await screenshot("settings-phone-fail.png");
+			record(
+				"settings phone-width screenshots in light and dark",
+				false,
+				String(error),
+			);
+		}
+
 		// Scenario: app shell renders in light and dark theme and at phone width (390x844)
 		try {
 			await page.setViewportSize({ width: 1280, height: 800 });

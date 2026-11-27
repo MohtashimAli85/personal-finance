@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { saveApiKey } from "@/app/actions/settings/mutations";
+import { saveApiKey } from "@/app/actions/settings/key-mutations";
 import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { detectProvider } from "@/lib/ai/detect-provider";
 import type { AiProvider } from "@/lib/settings";

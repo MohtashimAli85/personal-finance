@@ -1,10 +1,14 @@
-import "server-only";
 import { eq, inArray } from "drizzle-orm";
 import { API_KEY_ENV_VARS } from "@/lib/ai/labels";
 import { db, type Executor, withTransaction } from "@/lib/db";
 import { app_settings } from "@/lib/db/schema";
 import type { Profile } from "@/lib/profile-schema";
-import { decryptSecret, encryptSecret, hasSecretKey } from "@/lib/secrets";
+import {
+	canStoreSecrets,
+	deleteSecret,
+	getSecret,
+	setSecret,
+} from "@/lib/secret-store";
 import { getSetting, setSetting } from "@/lib/settings-store";
 
 export { getSetting, setSetting };
@@ -19,20 +23,22 @@ const settingKey = (provider: AiProvider) => `${provider}_api_key`;
 export const isAiProvider = (value: unknown): value is AiProvider =>
 	AI_PROVIDERS.includes(value as AiProvider);
 
-const readStored = (provider: AiProvider, executor: Executor = db) =>
-	getSetting(settingKey(provider), executor);
-
 async function resolveApiKey(
 	provider: AiProvider,
 	executor: Executor = db,
 ): Promise<{ source: ApiKeySource; key: string | null }> {
-	const fromEnv = process.env[API_KEY_ENV_VARS[provider]]?.trim();
+	const env = (
+		globalThis as {
+			process?: { env?: Record<string, string | undefined> };
+		}
+	).process?.env;
+	const fromEnv = env?.[API_KEY_ENV_VARS[provider]]?.trim();
 	if (fromEnv) return { source: "env", key: fromEnv };
 
-	const stored = await readStored(provider, executor);
-	if (!stored) return { source: "none", key: null };
 	try {
-		return { source: "stored", key: decryptSecret(stored) };
+		const stored = await getSecret(settingKey(provider), executor);
+		if (!stored) return { source: "none", key: null };
+		return { source: "stored", key: stored };
 	} catch {
 		return { source: "unreadable", key: null };
 	}
@@ -71,18 +77,15 @@ export async function getAiKeyStatus(
 	for (const provider of AI_PROVIDERS) {
 		providers[provider] = (await resolveApiKey(provider, executor)).source;
 	}
-	return { canStore: hasSecretKey(), providers };
+	return { canStore: canStoreSecrets(), providers };
 }
 
 export async function storeApiKey(provider: AiProvider, apiKey: string) {
-	await setSetting(settingKey(provider), encryptSecret(apiKey));
+	await setSecret(settingKey(provider), apiKey);
 }
 
 export async function removeApiKey(provider: AiProvider) {
-	await db
-		.delete(app_settings)
-		.where(eq(app_settings.key, settingKey(provider)))
-		.run();
+	await deleteSecret(settingKey(provider));
 }
 
 const PROFILE_KEYS: Record<keyof Profile, string> = {

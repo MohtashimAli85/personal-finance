@@ -5,18 +5,18 @@ import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import PageSection from "@/components/page-section";
 import ActualImportCard from "@/components/settings/actual-import-card";
+import AddKeyCard from "@/components/settings/add-key-card";
+import AppearanceSetting from "@/components/settings/appearance-setting";
 import BackupCard from "@/components/settings/backup-card";
 import EraseDataCard from "@/components/settings/erase-data-card";
+import ProfileCard from "@/components/settings/profile-card";
+import ProviderCard from "@/components/settings/provider-card";
+import { PROVIDERS } from "@/components/settings/providers";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { LocalModelStatus } from "@/lib/local-ai/download";
 import type { Profile } from "@/lib/profile-schema";
 import type { AiKeyStatus } from "@/lib/settings";
-import AddKeyCard from "./add-key-card";
-import AppearanceSetting from "./appearance-setting";
 import LocalModelCard from "./local-model-card";
-import ProfileCard from "./profile-card";
-import ProviderCard from "./provider-card";
-import { PROVIDERS } from "./providers";
 
 export default function SettingsClient({
 	status,

@@ -51,6 +51,20 @@ export default defineConfig({
 				),
 			},
 			{
+				find: /^@\/lib\/secret-store$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/secret-store.ts",
+				),
+			},
+			{
+				find: /^@\/app\/actions\/settings\/test-connection$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/test-connection.ts",
+				),
+			},
+			{
 				find: "server-only",
 				replacement: path.resolve(
 					import.meta.dirname,

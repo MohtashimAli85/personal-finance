@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { saveProfile } from "@/app/actions/settings/mutations";
+import { saveProfile } from "@/app/actions/settings/profile-mutations";
 import { useActionFeedback } from "@/hooks/use-action-feedback";
 import type { Profile } from "@/lib/profile-schema";
 

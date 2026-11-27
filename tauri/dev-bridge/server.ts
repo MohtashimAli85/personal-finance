@@ -60,6 +60,10 @@ async function seedDatabase() {
 	await seedDevBridgeFixture();
 }
 
+function isValidSecretName(name: unknown): name is string {
+	return typeof name === "string" && /^[a-z][a-z0-9_]{1,63}$/.test(name);
+}
+
 async function main() {
 	const args = parseArgs(process.argv.slice(2));
 	const dbPath = ensureDbPath(args);
@@ -89,6 +93,8 @@ async function main() {
 	if (args.seed) {
 		await seedDatabase();
 	}
+
+	const secrets = new Map<string, string>();
 
 	const server = createServer(async (req, res) => {
 		res.setHeader("Access-Control-Allow-Origin", "*");
@@ -153,6 +159,36 @@ async function main() {
 				case "db_status":
 					result = dbStatus();
 					break;
+				case "secret_get": {
+					const name = cmdArgs?.name;
+					if (!isValidSecretName(name)) {
+						throw new Error("secret name is invalid");
+					}
+					result = secrets.get(name) ?? null;
+					break;
+				}
+				case "secret_set": {
+					const name = cmdArgs?.name;
+					const value = cmdArgs?.value;
+					if (!isValidSecretName(name)) {
+						throw new Error("secret name is invalid");
+					}
+					if (typeof value !== "string" || value.length > 8192) {
+						throw new Error("secret value is invalid");
+					}
+					secrets.set(name, value);
+					result = null;
+					break;
+				}
+				case "secret_delete": {
+					const name = cmdArgs?.name;
+					if (!isValidSecretName(name)) {
+						throw new Error("secret name is invalid");
+					}
+					secrets.delete(name);
+					result = null;
+					break;
+				}
 				default:
 					res.statusCode = 400;
 					res.setHeader("Content-Type", "application/json");
