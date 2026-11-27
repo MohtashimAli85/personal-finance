@@ -14,14 +14,14 @@ beforeAll(async () => {
 const makeAccount = (balance: number, closed = false) =>
 	ctx.makeAccount({ closed_at: closed ? "2026-01-01" : null }, balance);
 
-function makeCategory() {
+async function makeCategory() {
 	const groupId = randomUUID();
 	const id = randomUUID();
-	ctx.db
+	await ctx.db
 		.insert(ctx.schema.category_group)
 		.values({ id: groupId, name: `Group ${groupId}` })
 		.run();
-	ctx.db
+	await ctx.db
 		.insert(ctx.schema.categories)
 		.values({ id, name: `Category ${id}`, group_id: groupId })
 		.run();
@@ -35,8 +35,8 @@ describe("balance check", () => {
 		);
 		const { getBalanceVerifiedAt } = await import("@/lib/balance-check");
 		const accountId = makeAccount(100000);
-		const food = makeCategory();
-		const salary = makeCategory();
+		const food = await makeCategory();
+		const salary = await makeCategory();
 
 		const result = await saveBalanceCheck({
 			accountId,
@@ -86,7 +86,7 @@ describe("balance check", () => {
 			[open, 2500],
 			[closed, 9999],
 		] as const) {
-			ctx.db
+			await ctx.db
 				.insert(ctx.schema.transactions)
 				.values({
 					id: randomUUID(),
@@ -98,5 +98,31 @@ describe("balance check", () => {
 				.run();
 		}
 		expect((await getPendingTotal()) - before).toBe(-2500);
+	});
+
+	it("rolls back saveBalanceCheckRecord when verification write fails", async () => {
+		const { saveBalanceCheckRecord } = await import("@/lib/balance-check");
+		const accountId = makeAccount(100000);
+		const categoryId = await makeCategory();
+		const trigger = `fail_${randomUUID().replace(/-/g, "")}`;
+		ctx.sqlite.exec(
+			`CREATE TRIGGER ${trigger} BEFORE INSERT ON app_settings BEGIN SELECT RAISE(ABORT,'boom') WHERE NEW.key = 'balance_verified_at'; END`,
+		);
+		try {
+			await expect(
+				saveBalanceCheckRecord(accountId, [{ categoryId, amount: -30 }]),
+			).rejects.toThrow();
+		} finally {
+			ctx.sqlite.exec(`DROP TRIGGER ${trigger}`);
+		}
+		expect(ctx.balanceOf(accountId)).toBe(100000);
+		const rows = (
+			await ctx.db
+				.select()
+				.from(ctx.schema.transactions)
+				.where(eq(ctx.schema.transactions.account_id, accountId))
+				.all()
+		).filter((row) => row.notes === "Balance adjustment");
+		expect(rows).toHaveLength(0);
 	});
 });

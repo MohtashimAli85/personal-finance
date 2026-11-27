@@ -36,7 +36,7 @@ const amount = z.number().positive().describe("Amount in PKR (not paisa)");
 // Tools run in the chat route handler, where refresh() isn't available.
 const revalidateAll = () => revalidatePath("/", "layout");
 
-const goalSummary = (goal: ReturnType<typeof getGoals>[number]) => ({
+const goalSummary = (goal: Awaited<ReturnType<typeof getGoals>>[number]) => ({
 	id: goal.id,
 	name: goal.name,
 	category: goal.categoryName,
@@ -60,7 +60,7 @@ export const readTools = {
 			"Budget for one month: each category's budgeted amount, spending and balance (rolled over from earlier months), plus how To Budget is made up.",
 		inputSchema: z.object({ month: monthKey }),
 		execute: async ({ month }) => {
-			const view = getBudgetView(month);
+			const view = await getBudgetView(month);
 			return {
 				month,
 				toBudget: pkr(view.toBudget),
@@ -185,7 +185,7 @@ export const readTools = {
 		description: "All savings goals with progress, including achieved ones.",
 		inputSchema: z.object({}),
 		execute: async () => ({
-			goals: getGoals({ includeArchived: false }).map(goalSummary),
+			goals: (await getGoals({ includeArchived: false })).map(goalSummary),
 		}),
 	}),
 
@@ -276,7 +276,7 @@ export const writeTools = {
 					notes,
 				});
 				revalidateAll();
-				const goal = getGoals().find((g) => g.id === id);
+				const goal = (await getGoals()).find((g) => g.id === id);
 				return { ok: true, goal: goal ? goalSummary(goal) : { id } };
 			} catch (error) {
 				if (error instanceof UserError)
@@ -306,7 +306,7 @@ export const writeTools = {
 					notes,
 				});
 				revalidateAll();
-				const goal = getGoals({ includeArchived: true }).find(
+				const goal = (await getGoals({ includeArchived: true })).find(
 					(g) => g.id === goalId,
 				);
 				return { ok: true, goal: goal ? goalSummary(goal) : { id: goalId } };
@@ -335,9 +335,9 @@ export const writeTools = {
 			if (ref.isIncome) {
 				return { ok: false, error: "Income categories can't be budgeted" };
 			}
-			setBudgetedAmount(ref.id, month, toCents(value));
+			await setBudgetedAmount(ref.id, month, toCents(value));
 			revalidateAll();
-			const view = getBudgetView(month);
+			const view = await getBudgetView(month);
 			const row = view.groups
 				.flatMap((g) => g.categories)
 				.find((c) => c.id === ref.id);

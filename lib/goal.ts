@@ -85,13 +85,13 @@ export function computeGoalProgress(input: {
 }
 
 export const getGoals = cache(
-	(
+	async (
 		options: {
 			includeArchived?: boolean;
 			month?: string;
 			budget?: BudgetView;
 		} = {},
-	): GoalView[] => {
+	): Promise<GoalView[]> => {
 		const month = options.month ?? getMonthKey();
 		const rows = db
 			.select({
@@ -115,7 +115,8 @@ export const getGoals = cache(
 		if (rows.length === 0) return [];
 
 		const envelopes = new Map<string, { balance: number; budgeted: number }>();
-		for (const group of (options.budget ?? getBudgetView(month)).groups) {
+		for (const group of (options.budget ?? (await getBudgetView(month)))
+			.groups) {
 			for (const category of group.categories) {
 				envelopes.set(category.id, {
 					balance: category.balance,

@@ -26,8 +26,8 @@ export default async function BudgetPage(props: SearchPageProps) {
 	const monthParam = searchParams.month;
 	const month =
 		monthParam && isMonthKey(monthParam) ? monthParam : getMonthKey();
-	if (month === getMonthKey()) applyRecurringBudgets(month);
-	const budget = getBudgetView(month);
+	if (month === getMonthKey()) await applyRecurringBudgets(month);
+	const budget = await getBudgetView(month);
 	const cookieStore = await cookies();
 	return (
 		<BudgetProvider

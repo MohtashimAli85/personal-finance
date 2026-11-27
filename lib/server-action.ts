@@ -18,7 +18,7 @@ type RunResult = ActionState | void;
  * refresh the router on success, and return a UserError as ActionState. */
 export function serverAction<S extends z.ZodType>(
 	schema: S,
-	run: (input: z.output<S>) => RunResult | Promise<ActionState | undefined>,
+	run: (input: z.output<S>) => RunResult | Promise<RunResult>,
 ) {
 	return async (input: z.input<S>): Promise<ActionState> => {
 		const parsed = await schema.safeParseAsync(input);

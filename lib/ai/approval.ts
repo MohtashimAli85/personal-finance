@@ -21,8 +21,10 @@ export function toolApprovalSecret(): Uint8Array {
 const rupees = (cents: number) =>
 	`PKR ${Math.round(fromCents(cents)).toLocaleString("en-US")}`;
 
-export function describeGoalUpdate(goalId: string): string {
-	const goal = getGoals({ includeArchived: true }).find((g) => g.id === goalId);
+export async function describeGoalUpdate(goalId: string): Promise<string> {
+	const goal = (await getGoals({ includeArchived: true })).find(
+		(g) => g.id === goalId,
+	);
 	if (!goal) return "This goal doesn't exist, so the change will fail.";
 	const deadline = goal.targetMonth ? ` by ${goal.targetMonth}` : "";
 	return `Changes "${goal.name}" (currently ${rupees(goal.targetAmount)}${deadline}).`;
@@ -49,9 +51,9 @@ export function describeBudgetChange(category: string, month: string): string {
 export function writeToolApproval() {
 	return {
 		createSavingsGoal: "user-approval",
-		updateSavingsGoal: (input: { goalId: string }) => ({
+		updateSavingsGoal: async (input: { goalId: string }) => ({
 			type: "user-approval" as const,
-			reason: describeGoalUpdate(input.goalId),
+			reason: await describeGoalUpdate(input.goalId),
 		}),
 		setBudgetAmount: (input: { category: string; month: string }) => ({
 			type: "user-approval" as const,

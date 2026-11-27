@@ -44,7 +44,7 @@ export default async function RootLayout({
 }>) {
 	const sidebarOpen = (await cookies()).get("sidebar_state")?.value !== "false";
 	const accounts = await getAccounts();
-	const groupedCategories = getGroupedCategories();
+	const groupedCategories = await getGroupedCategories();
 	return (
 		<html
 			lang="en"

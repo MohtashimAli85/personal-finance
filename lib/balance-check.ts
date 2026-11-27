@@ -1,14 +1,16 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { toDateKey } from "@/lib/date";
-import { db, withTransaction } from "@/lib/db";
+import { db, type Executor, withTransaction } from "@/lib/db";
 import { accounts, app_settings, transactions } from "@/lib/db/schema";
 import { createTransactionRecord } from "@/lib/transaction-mutations";
 import { UserError } from "@/lib/user-error";
 
 export const BALANCE_VERIFIED_KEY = "balance_verified_at";
 
-export async function getPendingTotal(): Promise<number> {
-	const row = await db
+export async function getPendingTotal(
+	executor: Executor = db,
+): Promise<number> {
+	const row = await executor
 		.select({
 			total: sql<number>`coalesce(sum(coalesce(${transactions.deposit},0) - coalesce(${transactions.payment},0)), 0)`,
 		})
@@ -19,8 +21,10 @@ export async function getPendingTotal(): Promise<number> {
 	return Number(row?.total ?? 0);
 }
 
-export async function getBalanceVerifiedAt(): Promise<string | null> {
-	const row = await db
+export async function getBalanceVerifiedAt(
+	executor: Executor = db,
+): Promise<string | null> {
+	const row = await executor
 		.select({ value: app_settings.value })
 		.from(app_settings)
 		.where(eq(app_settings.key, BALANCE_VERIFIED_KEY))

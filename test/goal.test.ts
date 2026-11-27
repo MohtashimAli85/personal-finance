@@ -161,7 +161,7 @@ describe("goal records", () => {
 		).toThrow(/already backs/);
 	});
 
-	it("reads progress from the category's envelope balance", () => {
+	it("reads progress from the category's envelope balance", async () => {
 		const accountId = randomUUID();
 		ctx.db
 			.insert(ctx.schema.accounts)
@@ -186,9 +186,9 @@ describe("goal records", () => {
 			])
 			.run();
 
-		const motorbike = goalLib
-			.getGoals({ month: "2026-10" })
-			.find((goal) => goal.id === id);
+		const motorbike = (await goalLib.getGoals({ month: "2026-10" })).find(
+			(goal) => goal.id === id,
+		);
 		expect(motorbike).toMatchObject({
 			saved: 40_000_00,
 			remaining: 80_000_00,
@@ -199,12 +199,12 @@ describe("goal records", () => {
 		});
 	});
 
-	it("renames the category along with the goal, archives and deletes", () => {
+	it("renames the category along with the goal, archives and deletes", async () => {
 		const id = goalLib.createGoalRecord({ name: "Phone", targetAmount: 100 });
 		goalLib.updateGoalRecord(id, { name: "New phone", targetAmount: 200 });
-		const goal = goalLib
-			.getGoals({ month: "2026-10" })
-			.find((item) => item.id === id);
+		const goal = (await goalLib.getGoals({ month: "2026-10" })).find(
+			(item) => item.id === id,
+		);
 		expect(goal).toMatchObject({
 			name: "New phone",
 			categoryName: "New phone",
@@ -213,12 +213,14 @@ describe("goal records", () => {
 
 		goalLib.setGoalArchived(id, true);
 		expect(
-			goalLib.getGoals({ month: "2026-10" }).some((item) => item.id === id),
+			(await goalLib.getGoals({ month: "2026-10" })).some(
+				(item) => item.id === id,
+			),
 		).toBe(false);
 		expect(
-			goalLib
-				.getGoals({ month: "2026-10", includeArchived: true })
-				.some((item) => item.id === id),
+			(
+				await goalLib.getGoals({ month: "2026-10", includeArchived: true })
+			).some((item) => item.id === id),
 		).toBe(true);
 
 		goalLib.deleteGoalRecord(id);

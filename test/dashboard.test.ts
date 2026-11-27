@@ -8,13 +8,13 @@ beforeAll(async () => {
 	ctx = await createTestDb();
 });
 
-const spend = (
+const spend = async (
 	account_id: string,
 	date: string,
 	payment: number,
 	extra: Partial<typeof ctx.schema.transactions.$inferInsert> = {},
 ) =>
-	ctx.db
+	await ctx.db
 		.insert(ctx.schema.transactions)
 		.values({ id: randomUUID(), account_id, date, payment, ...extra })
 		.run();
@@ -28,16 +28,16 @@ describe("getDailySpend", () => {
 			account_type: "off_budget",
 		});
 
-		spend(wallet, "2026-11-01", 30_00);
-		spend(wallet, "2026-11-09", 20_00);
-		spend(wallet, "2026-11-10", 15_00);
-		spend(wallet, "2026-11-10", 5_00, { status: "pending" });
-		spend(wallet, "2026-11-11", 40_00);
-		spend(wallet, "2026-11-20", 99_00);
-		spend(wallet, "2026-10-31", 77_00);
-		spend(offBudget, "2026-11-11", 500_00);
+		await spend(wallet, "2026-11-01", 30_00);
+		await spend(wallet, "2026-11-09", 20_00);
+		await spend(wallet, "2026-11-10", 15_00);
+		await spend(wallet, "2026-11-10", 5_00, { status: "pending" });
+		await spend(wallet, "2026-11-11", 40_00);
+		await spend(wallet, "2026-11-20", 99_00);
+		await spend(wallet, "2026-10-31", 77_00);
+		await spend(offBudget, "2026-11-11", 500_00);
 
-		expect(getDailySpend(new Date(2026, 10, 11, 9, 30))).toEqual({
+		expect(await getDailySpend(new Date(2026, 10, 11, 9, 30))).toEqual({
 			today: 40_00,
 			yesterday: 15_00,
 			average: Math.round(105_00 / 11 / 100) * 100,

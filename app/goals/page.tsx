@@ -11,9 +11,9 @@ export const metadata: Metadata = {
 
 export default async function GoalsPage() {
 	await connection();
-	const goals = getGoals({ includeArchived: true });
+	const goals = await getGoals({ includeArchived: true });
 	const linked = new Set(goals.map((goal) => goal.categoryId));
-	const linkableCategories = getGroupedCategories()
+	const linkableCategories = (await getGroupedCategories())
 		.filter((group) => !group.is_income)
 		.flatMap((group) =>
 			group.categories

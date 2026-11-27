@@ -35,7 +35,7 @@ export async function buildFinanceSnapshot(
 	}
 	lines.push(`Net worth: ${money(netWorth)}`);
 
-	const budget = getBudgetView(month);
+	const budget = await getBudgetView(month);
 	lines.push(
 		"",
 		`BUDGET ${month}:`,
@@ -108,7 +108,7 @@ export async function buildFinanceSnapshot(
 		}
 	}
 
-	const goals = getGoals({ month, budget });
+	const goals = await getGoals({ month, budget });
 	lines.push("", "SAVINGS GOALS:");
 	if (goals.length === 0) {
 		lines.push("None yet.");

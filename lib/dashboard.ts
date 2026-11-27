@@ -1,7 +1,7 @@
 import { addDays, addMonths, format, subDays } from "date-fns";
 import { sql } from "drizzle-orm";
 import { getMonthKey, getMonthRange, toDateKey } from "@/lib/date";
-import { db } from "@/lib/db";
+import { db, type Executor } from "@/lib/db";
 import { transactions } from "@/lib/db/schema";
 import { getSummary } from "@/lib/summary";
 
@@ -16,31 +16,34 @@ const lastMonths = (count: number): MonthPoint[] =>
 		return { month: getMonthKey(date), label: format(date, "MMM") };
 	});
 
-export function getCashFlow(count = 6) {
-	return lastMonths(count).map((point) => {
+export async function getCashFlow(count = 6, executor: Executor = db) {
+	const months = lastMonths(count);
+	const points = [];
+	for (const point of months) {
 		const { start, end } = getMonthRange(point.month);
-		const { income, expense } = getSummary(start, end);
-		return { ...point, income, spent: expense };
-	});
+		const { income, expense } = await getSummary(start, end, executor);
+		points.push({ ...point, income, spent: expense });
+	}
+	return points;
 }
 
-export function getDailySpend(now = new Date()) {
+export async function getDailySpend(now = new Date(), executor: Executor = db) {
 	const today = toDateKey(now);
 	const tomorrow = toDateKey(addDays(now, 1));
 	const yesterday = toDateKey(subDays(now, 1));
 	const { start } = getMonthRange(getMonthKey(now));
-	const monthToDate = getSummary(start, tomorrow).expense;
+	const monthToDate = (await getSummary(start, tomorrow, executor)).expense;
 
 	return {
-		today: getSummary(today, tomorrow).expense,
-		yesterday: getSummary(yesterday, today).expense,
+		today: (await getSummary(today, tomorrow, executor)).expense,
+		yesterday: (await getSummary(yesterday, today, executor)).expense,
 		average: Math.round(monthToDate / now.getDate() / 100) * 100,
 	};
 }
 
-export function getNetWorthTrend(count = 12) {
+export async function getNetWorthTrend(count = 12, executor: Executor = db) {
 	const months = lastMonths(count);
-	const rows = db
+	const rows = await executor
 		.select({
 			month: sql<string>`substr(${transactions.date}, 1, 7)`,
 			change: sql<number>`coalesce(sum(coalesce(${transactions.deposit}, 0) - coalesce(${transactions.payment}, 0)), 0)`,

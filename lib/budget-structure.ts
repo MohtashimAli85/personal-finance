@@ -1,7 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { getCategoryGoalName, isCategoryInUse } from "@/lib/budget";
 import { inheritedCarryover } from "@/lib/budget-mutations";
-import { db } from "@/lib/db";
+import { db, type Executor, withTransaction } from "@/lib/db";
 import {
 	categories,
 	category_group,
@@ -10,9 +10,9 @@ import {
 } from "@/lib/db/schema";
 import { UserError } from "@/lib/user-error";
 
-function withUniqueName(label: string, write: () => void) {
+async function withUniqueName(label: string, write: () => Promise<void>) {
 	try {
-		write();
+		await write();
 	} catch (error) {
 		if ((error as { code?: string }).code === "SQLITE_CONSTRAINT_UNIQUE") {
 			throw new UserError(`A ${label} with this name already exists.`);
@@ -21,27 +21,29 @@ function withUniqueName(label: string, write: () => void) {
 	}
 }
 
-const resequenceExpenseGroups = () => {
-	const groups = db
+const resequenceExpenseGroups = async (executor: Executor) => {
+	const groups = await executor
 		.select({ id: category_group.id })
 		.from(category_group)
 		.where(eq(category_group.is_income, false))
 		.orderBy(asc(category_group.sort_order), asc(category_group.id))
 		.all();
-	groups.forEach((group, index) => {
-		db.update(category_group)
+	for (const [index, group] of groups.entries()) {
+		await executor
+			.update(category_group)
 			.set({ sort_order: index + 1 })
 			.where(eq(category_group.id, group.id))
 			.run();
-	});
-	db.update(category_group)
+	}
+	await executor
+		.update(category_group)
 		.set({ sort_order: 9999 })
 		.where(eq(category_group.is_income, true))
 		.run();
 };
 
-const requireExpenseGroup = (groupId: string) => {
-	const group = db
+const requireExpenseGroup = async (groupId: string, executor: Executor) => {
+	const group = await executor
 		.select({ id: category_group.id, is_income: category_group.is_income })
 		.from(category_group)
 		.where(eq(category_group.id, groupId))
@@ -53,8 +55,11 @@ const requireExpenseGroup = (groupId: string) => {
 	return group;
 };
 
-const requireExpenseCategory = (categoryId: string) => {
-	const category = db
+const requireExpenseCategory = async (
+	categoryId: string,
+	executor: Executor,
+) => {
+	const category = await executor
 		.select({ id: categories.id, is_income: category_group.is_income })
 		.from(categories)
 		.leftJoin(category_group, eq(categories.group_id, category_group.id))
@@ -67,12 +72,17 @@ const requireExpenseCategory = (categoryId: string) => {
 	return category;
 };
 
-const mergeCategoryInto = (fromId: string, toId: string) => {
-	db.update(transactions)
+const mergeCategoryInto = async (
+	fromId: string,
+	toId: string,
+	executor: Executor,
+) => {
+	await executor
+		.update(transactions)
 		.set({ category_id: toId })
 		.where(eq(transactions.category_id, fromId))
 		.run();
-	const rows = db
+	const rows = await executor
 		.select({
 			month: monthly_budgets.month,
 			amount: monthly_budgets.amount,
@@ -84,12 +94,14 @@ const mergeCategoryInto = (fromId: string, toId: string) => {
 		.all();
 	for (const { month, amount, carryover } of rows) {
 		if (amount === 0 && !carryover) continue;
-		db.insert(monthly_budgets)
+		await executor
+			.insert(monthly_budgets)
 			.values({
 				category_id: toId,
 				month,
 				amount,
-				carryover: carryover || inheritedCarryover(toId, month),
+				carryover:
+					carryover || (await inheritedCarryover(toId, month, executor)),
 			})
 			.onConflictDoUpdate({
 				target: [monthly_budgets.category_id, monthly_budgets.month],
@@ -99,10 +111,11 @@ const mergeCategoryInto = (fromId: string, toId: string) => {
 	}
 };
 
-export function createBudgetGroup(name: string) {
-	withUniqueName("group", () =>
-		db.transaction(() => {
-			db.insert(category_group)
+export async function createBudgetGroup(name: string) {
+	await withUniqueName("group", () =>
+		withTransaction(async (tx) => {
+			await tx
+				.insert(category_group)
 				.values({
 					id: crypto.randomUUID(),
 					name,
@@ -110,42 +123,50 @@ export function createBudgetGroup(name: string) {
 					is_income: false,
 				})
 				.run();
-			resequenceExpenseGroups();
+			await resequenceExpenseGroups(tx);
 		}),
 	);
 }
 
-export function renameBudgetGroup(groupId: string, name: string) {
-	const group = requireExpenseGroup(groupId);
-	withUniqueName("group", () =>
-		db
-			.update(category_group)
-			.set({ name })
-			.where(eq(category_group.id, group.id))
-			.run(),
-	);
-}
-
-export function deleteBudgetGroup(groupId: string) {
-	const group = requireExpenseGroup(groupId);
-	const count = db
-		.select({ count: sql<number>`count(*)` })
-		.from(categories)
-		.where(eq(categories.group_id, group.id))
-		.get();
-	if ((count?.count ?? 0) > 0) {
-		throw new UserError("Move or delete categories before deleting this group");
-	}
-	db.transaction(() => {
-		db.delete(category_group).where(eq(category_group.id, group.id)).run();
-		resequenceExpenseGroups();
+export async function renameBudgetGroup(groupId: string, name: string) {
+	await withTransaction(async (tx) => {
+		const group = await requireExpenseGroup(groupId, tx);
+		await withUniqueName("group", async () => {
+			await tx
+				.update(category_group)
+				.set({ name })
+				.where(eq(category_group.id, group.id))
+				.run();
+		});
 	});
 }
 
-export function reorderBudgetGroups(groupIds: string[]) {
-	db.transaction(() => {
-		groupIds.forEach((groupId, index) => {
-			db.update(category_group)
+export async function deleteBudgetGroup(groupId: string) {
+	await withTransaction(async (tx) => {
+		const group = await requireExpenseGroup(groupId, tx);
+		const count = await tx
+			.select({ count: sql<number>`count(*)` })
+			.from(categories)
+			.where(eq(categories.group_id, group.id))
+			.get();
+		if ((count?.count ?? 0) > 0) {
+			throw new UserError(
+				"Move or delete categories before deleting this group",
+			);
+		}
+		await tx
+			.delete(category_group)
+			.where(eq(category_group.id, group.id))
+			.run();
+		await resequenceExpenseGroups(tx);
+	});
+}
+
+export async function reorderBudgetGroups(groupIds: string[]) {
+	await withTransaction(async (tx) => {
+		for (const [index, groupId] of groupIds.entries()) {
+			await tx
+				.update(category_group)
 				.set({ sort_order: index + 1 })
 				.where(
 					and(
@@ -154,15 +175,15 @@ export function reorderBudgetGroups(groupIds: string[]) {
 					),
 				)
 				.run();
-		});
-		resequenceExpenseGroups();
+		}
+		await resequenceExpenseGroups(tx);
 	});
 }
 
-export function createBudgetCategory(groupId: string, name: string) {
-	const group = requireExpenseGroup(groupId);
-	db.transaction(() => {
-		const maxSort = db
+export async function createBudgetCategory(groupId: string, name: string) {
+	await withTransaction(async (tx) => {
+		const group = await requireExpenseGroup(groupId, tx);
+		const maxSort = await tx
 			.select({
 				max_sort: sql<number>`coalesce(max(${categories.sort_order}), 0)`,
 			})
@@ -170,8 +191,8 @@ export function createBudgetCategory(groupId: string, name: string) {
 			.where(eq(categories.group_id, group.id))
 			.get();
 
-		withUniqueName("category", () =>
-			db
+		await withUniqueName("category", async () => {
+			await tx
 				.insert(categories)
 				.values({
 					id: crypto.randomUUID(),
@@ -179,14 +200,14 @@ export function createBudgetCategory(groupId: string, name: string) {
 					group_id: group.id,
 					sort_order: (maxSort?.max_sort || 0) + 1,
 				})
-				.run(),
-		);
+				.run();
+		});
 	});
 }
 
-export function renameBudgetCategory(categoryId: string, name: string) {
-	withUniqueName("category", () => {
-		const updated = db
+export async function renameBudgetCategory(categoryId: string, name: string) {
+	await withUniqueName("category", async () => {
+		const updated = await db
 			.update(categories)
 			.set({ name })
 			.where(eq(categories.id, categoryId))
@@ -199,36 +220,36 @@ export function renameBudgetCategory(categoryId: string, name: string) {
  * `transferToId` before it's deleted, so balances and To Budget don't change.
  * Rollover flags move too, except in months where the target already has its
  * own row. A category linked to a goal can't be deleted. */
-export function deleteBudgetCategory(
+export async function deleteBudgetCategory(
 	categoryId: string,
 	transferToId: string | null,
 ) {
 	if (transferToId === categoryId) {
 		throw new UserError("Pick a different category to transfer to");
 	}
-	db.transaction(() => {
-		const category = db
+	await withTransaction(async (tx) => {
+		const category = await tx
 			.select({ id: categories.id })
 			.from(categories)
 			.where(eq(categories.id, categoryId))
 			.get();
 		if (!category) return;
-		const goalName = getCategoryGoalName(category.id);
+		const goalName = await getCategoryGoalName(category.id, tx);
 		if (goalName) {
 			throw new UserError(
 				`This category is linked to the goal "${goalName}". Delete the goal first.`,
 			);
 		}
 		if (!transferToId) {
-			if (isCategoryInUse(category.id)) {
+			if (await isCategoryInUse(category.id, tx)) {
 				throw new UserError(
 					"Pick a category to transfer this category's money to",
 				);
 			}
 		} else {
-			requireExpenseCategory(transferToId);
-			mergeCategoryInto(category.id, transferToId);
+			await requireExpenseCategory(transferToId, tx);
+			await mergeCategoryInto(category.id, transferToId, tx);
 		}
-		db.delete(categories).where(eq(categories.id, category.id)).run();
+		await tx.delete(categories).where(eq(categories.id, category.id)).run();
 	});
 }

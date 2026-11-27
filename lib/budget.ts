@@ -2,7 +2,7 @@ import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { getGroupedCategories } from "@/lib/category";
 import { getMonthRange, isMonthKey, monthsBetween } from "@/lib/date";
-import { db } from "@/lib/db";
+import { db, type Executor, withTransaction } from "@/lib/db";
 import {
 	accounts,
 	budget_months,
@@ -25,8 +25,8 @@ interface Ledger {
 
 const cellKey = (month: string, categoryId: string) => `${month}|${categoryId}`;
 
-function loadLedger(): Ledger {
-	const spentRows = db
+async function loadLedger(executor: Executor): Promise<Ledger> {
+	const spentRows = await executor
 		.select({
 			month: sql<string>`substr(${transactions.date}, 1, 7)`,
 			categoryId: transactions.category_id,
@@ -42,8 +42,8 @@ function loadLedger(): Ledger {
 		)
 		.groupBy(sql`substr(${transactions.date}, 1, 7)`, transactions.category_id)
 		.all();
-	const budgetRows = db.select().from(monthly_budgets).all();
-	const bufferedRows = db.select().from(budget_months).all();
+	const budgetRows = await executor.select().from(monthly_budgets).all();
+	const bufferedRows = await executor.select().from(budget_months).all();
 
 	const months = [
 		...spentRows.map((row) => row.month),
@@ -68,58 +68,74 @@ function loadLedger(): Ledger {
 	};
 }
 
-export function usedCategoryIds(): Set<string> {
-	const rows = db
+export async function usedCategoryIds(
+	executor: Executor = db,
+): Promise<Set<string>> {
+	const rows = await executor
 		.select({ id: transactions.category_id })
 		.from(transactions)
 		.where(isNotNull(transactions.category_id))
 		.union(
-			db
+			executor
 				.select({ id: monthly_budgets.category_id })
 				.from(monthly_budgets)
 				.where(ne(monthly_budgets.amount, 0)),
 		)
-		.union(db.select({ id: goals.category_id }).from(goals))
+		.union(executor.select({ id: goals.category_id }).from(goals))
 		.all();
 	return new Set(rows.map((row) => row.id ?? ""));
 }
 
-export function getCategoryGoalName(categoryId: string): string | null {
+export async function getCategoryGoalName(
+	categoryId: string,
+	executor: Executor = db,
+): Promise<string | null> {
 	return (
-		db
-			.select({ name: goals.name })
-			.from(goals)
-			.where(eq(goals.category_id, categoryId))
-			.get()?.name ?? null
+		(
+			await executor
+				.select({ name: goals.name })
+				.from(goals)
+				.where(eq(goals.category_id, categoryId))
+				.get()
+		)?.name ?? null
 	);
 }
 
-export function isCategoryInUse(categoryId: string): boolean {
-	const row = db.get<{ used: number }>(
+export async function isCategoryInUse(
+	categoryId: string,
+	executor: Executor = db,
+): Promise<boolean> {
+	const [row] = await executor.all<unknown[] | { used: number }>(
 		sql`select exists(select 1 from ${transactions} where ${transactions.category_id} = ${categoryId}) or exists(select 1 from ${monthly_budgets} where ${monthly_budgets.category_id} = ${categoryId} and ${monthly_budgets.amount} != 0) as used`,
 	);
-	return Boolean(row?.used);
+	const used = Array.isArray(row) ? row[0] : row?.used;
+	return Boolean(used);
 }
 
-function uncategorizedSpending(month: string): number {
+async function uncategorizedSpending(
+	month: string,
+	executor: Executor,
+): Promise<number> {
 	const { start, end } = getMonthRange(month);
 	return (
-		db
-			.select({
-				total: sql<number>`coalesce(sum(coalesce(${transactions.payment},0) - coalesce(${transactions.deposit},0)), 0)`,
-			})
-			.from(transactions)
-			.innerJoin(accounts, eq(transactions.account_id, accounts.id))
-			.where(
-				and(
-					isNull(transactions.category_id),
-					isNull(transactions.transfer_id),
-					eq(accounts.account_type, "on_budget"),
-					sql`${transactions.date} >= ${start}`,
-					sql`${transactions.date} < ${end}`,
-				),
-			)
-			.get()?.total ?? 0
+		(
+			await executor
+				.select({
+					total: sql<number>`coalesce(sum(coalesce(${transactions.payment},0) - coalesce(${transactions.deposit},0)), 0)`,
+				})
+				.from(transactions)
+				.innerJoin(accounts, eq(transactions.account_id, accounts.id))
+				.where(
+					and(
+						isNull(transactions.category_id),
+						isNull(transactions.transfer_id),
+						eq(accounts.account_type, "on_budget"),
+						sql`${transactions.date} >= ${start}`,
+						sql`${transactions.date} < ${end}`,
+					),
+				)
+				.get()
+		)?.total ?? 0
 	);
 }
 
@@ -133,17 +149,20 @@ function uncategorizedSpending(month: string): number {
  * - To Budget = income + last month's To Budget and hold + last month's
  *   overspending - budgeted - held for next month.
  */
-export function computeBudgetView(month: string): BudgetView {
+export async function computeBudgetView(
+	month: string,
+	executor: Executor = db,
+): Promise<BudgetView> {
 	if (!isMonthKey(month)) {
 		throw new Error(`Invalid month key: ${month}`);
 	}
 
-	const allGroups = getGroupedCategories();
+	const allGroups = await getGroupedCategories(executor);
 	const expenseGroups = allGroups.filter((g) => !g.is_income);
 	const expenseCategories = expenseGroups.flatMap((g) => g.categories);
 	const incomeGroup = allGroups.find((g) => g.is_income) ?? null;
 	const incomeCategories = incomeGroup?.categories ?? [];
-	const ledger = loadLedger();
+	const ledger = await loadLedger(executor);
 
 	const spentIn = (m: string, id: string) =>
 		ledger.spent.get(cellKey(m, id)) ?? 0;
@@ -189,7 +208,7 @@ export function computeBudgetView(month: string): BudgetView {
 		const toBudget = availableFunds + lastMonthOverspent - budgeted - buffered;
 
 		if (m === month) {
-			const used = usedCategoryIds();
+			const used = await usedCategoryIds(executor);
 			const groups: BudgetGroup[] = expenseGroups.map((group) => ({
 				id: group.id,
 				name: group.name,
@@ -221,7 +240,7 @@ export function computeBudgetView(month: string): BudgetView {
 				toBudget,
 				spent: expenseCategories.reduce((sum, c) => sum + spentIn(m, c.id), 0),
 				balance: [...balance.values()].reduce((sum, v) => sum + v, 0),
-				uncategorizedActivity: uncategorizedSpending(m),
+				uncategorizedActivity: await uncategorizedSpending(m, executor),
 				groups,
 				incomeGroup: incomeGroup
 					? {
@@ -252,14 +271,14 @@ export const getBudgetView = cache(computeBudgetView);
 
 /** Copies every category's budgeted amount from `fromMonth` into `toMonth`,
  * skipping categories that already have an assignment in `toMonth`. */
-export function copyBudgetFromMonth(
+export async function copyBudgetFromMonth(
 	fromMonth: string,
 	toMonth: string,
-): number {
+): Promise<number> {
 	if (!isMonthKey(fromMonth) || !isMonthKey(toMonth)) {
 		throw new Error("Invalid month key");
 	}
-	const source = db
+	const source = await db
 		.select({
 			category_id: monthly_budgets.category_id,
 			amount: monthly_budgets.amount,
@@ -269,19 +288,21 @@ export function copyBudgetFromMonth(
 		.where(eq(monthly_budgets.month, fromMonth))
 		.all();
 	const existingTarget = new Set(
-		db
-			.select({ category_id: monthly_budgets.category_id })
-			.from(monthly_budgets)
-			.where(eq(monthly_budgets.month, toMonth))
-			.all()
-			.map((r) => r.category_id),
+		(
+			await db
+				.select({ category_id: monthly_budgets.category_id })
+				.from(monthly_budgets)
+				.where(eq(monthly_budgets.month, toMonth))
+				.all()
+		).map((r) => r.category_id),
 	);
 
 	let copied = 0;
-	db.transaction(() => {
+	await withTransaction(async (tx) => {
 		for (const row of source) {
 			if (existingTarget.has(row.category_id) || row.amount === 0) continue;
-			db.insert(monthly_budgets)
+			await tx
+				.insert(monthly_budgets)
 				.values({
 					category_id: row.category_id,
 					month: toMonth,

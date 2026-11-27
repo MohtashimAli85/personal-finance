@@ -63,10 +63,10 @@ export default async function DashboardPage() {
 	const monthName = format(new Date(), "MMMM");
 	const { start, end } = getMonthRange(month);
 	const accounts = await getAccounts();
-	const summary = getSummary(start, end);
-	const budget = getBudgetView(month);
+	const summary = await getSummary(start, end);
+	const budget = await getBudgetView(month);
 	const { data: recentTransactions } = await getTransactions({ limit: "10" });
-	const goals = getGoals()
+	const goals = (await getGoals())
 		.filter((goal) => !goal.achievedAt)
 		.slice(0, 4);
 
@@ -77,7 +77,7 @@ export default async function DashboardPage() {
 		accounts.filter((a) => a.account_type === "off_budget"),
 	);
 	const net = summary.income - summary.expense;
-	const daily = getDailySpend();
+	const daily = await getDailySpend();
 	const houseExcluded = getHouseExcludedCategories();
 	const overspent = getOverspent(budget);
 	const verifiedAt = await getBalanceVerifiedAt();
@@ -231,10 +231,10 @@ export default async function DashboardPage() {
 					title="Cash flow"
 					description="Income vs spent, last 6 months"
 				>
-					<CashFlowChart data={getCashFlow()} />
+					<CashFlowChart data={await getCashFlow()} />
 				</ChartCard>
 				<ChartCard title="Net worth" description="All accounts, last 12 months">
-					<NetWorthChart data={getNetWorthTrend()} />
+					<NetWorthChart data={await getNetWorthTrend()} />
 				</ChartCard>
 				<ChartCard
 					title="Spending by group"
