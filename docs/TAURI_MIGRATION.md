@@ -97,16 +97,41 @@ Code and full results are in `poc/tauri` on the `tauri-poc` branch.
 10. **Branching:** the port happens on a long-lived `tauri` branch. `main` keeps the
     Electron app shippable with fixes only, and the branches merge at feature parity.
 
+## Electron `db.sqlite` import
+
+`/dev/import` and `db_import` copy a plaintext Electron `db.sqlite`, its `-wal`, and `-shm`
+siblings into a temporary directory, work only on the copy, and delete it afterwards. The
+original is never opened or modified. The source's `__drizzle_migrations` must be known to
+the target; a newer source migration is refused, an older source is fine. Tables are taken
+from the target schema, `__drizzle_migrations`, `sqlite_sequence`, and `sqlite_%` are
+skipped, missing source tables are skipped, and only columns present in both schemas are
+inserted. The app has already run current migrations.
+
+If the target has any rows in user tables, import is refused unless `replace` is true; with
+`replace`, all target user tables are cleared first. Everything runs in one `BEGIN
+IMMEDIATE` transaction with `PRAGMA defer_foreign_keys = ON`. Encrypted secrets in
+`app_settings` are not imported: `groq_api_key`, `gemini_api_key`, `anthropic_api_key`,
+`openai_api_key`, and `mail_app_password` (keys from `settingKey(provider)` in
+`lib/settings.ts` and `PASSWORD_KEY` in `lib/mail/credentials.ts`); `mail_email` is
+imported. Skipped keys are returned so the user can re-enter them. Before commit,
+`PRAGMA foreign_key_check` must return no rows, `PRAGMA integrity_check` must be `ok`,
+per-table row counts must match (minus skipped rows), and for every imported
+INTEGER-affinity column `COALESCE(SUM(col), 0)` must match, naming `table.column` on
+mismatch. Any failure rolls back and leaves the target untouched.
+
+Android content-URI picking is out of scope; moving data to the phone is Phase 5.
+Android backup is disabled (`android:allowBackup="false"`); real backups come in Phase 5.
+
 ## Phases
 
 | # | Phase | Main work | Estimate |
 |---|---|---|---|
 | 0 | Quick add on desktop | Done (`lib/quick-add`) | — |
-| 1 | Foundation | Tauri + Vite + Router + Tailwind/shadcn shell; Rust SQLCipher connection, OS secure-store key, `db_query`, migrations; drizzle proxy client; sync-ready columns; import of an existing `db.sqlite` with `sqlcipher_export` | 1 week |
+| 1 | Foundation | Tauri + Vite + Router + Tailwind/shadcn shell; Rust SQLCipher connection, OS secure-store key, `db_query`, migrations; drizzle proxy client; sync-ready columns; `/dev/import` copies a plaintext Electron `db.sqlite` into the encrypted database in one verified transaction | 1 week |
 | 2 | Core money screens | Async `lib` conversion with the write lock; Transactions (register, mobile list, undo), Budget, Goals, Dashboard; ported tests | 2 weeks |
 | 3 | AI | Rust model session with the cached prompt; safe download (one at a time + SHA-256); quick add; AI Coach over `tauri-plugin-http`; keys in the keychain | 1 week |
 | 4 | Bank emails | Rust IMAP, parsers reused, review flow, sync on open | 1 week |
-| 5 | Data in and out | Backup and restore, CSV import and export, Actual import, moving data over from Electron | 3–4 days |
+| 5 | Data in and out | Backup and restore, CSV import and export, Actual import, moving data over from Electron, Android content-URI import and device backup restoration | 3–4 days |
 | 6 | Release | Android polish (safe areas, back button, keyboard, unload the model in the background); signing; Play internal testing; desktop updater; remove Electron and Next | 1 week |
 
 Total: about 6–8 weeks of focused work.

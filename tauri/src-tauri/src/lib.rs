@@ -58,6 +58,31 @@ async fn db_rollback(db: tauri::State<'_, DatabaseState>, tx_id: u64) -> Result<
 }
 
 #[tauri::command]
+async fn db_import(
+    db: tauri::State<'_, DatabaseState>,
+    source_path: String,
+    replace: bool,
+) -> Result<db::import::ImportResult, String> {
+    let db = db.inner().handle()?;
+    let source_path = std::path::PathBuf::from(source_path);
+    tauri::async_runtime::spawn_blocking(move || db.import(source_path, replace))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn db_import_plan(
+    db: tauri::State<'_, DatabaseState>,
+    source_path: String,
+) -> Result<db::import::ImportPlan, String> {
+    let db = db.inner().handle()?;
+    let source_path = std::path::PathBuf::from(source_path);
+    tauri::async_runtime::spawn_blocking(move || db.import_plan(source_path))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 fn db_status(db: tauri::State<'_, DatabaseState>) -> Result<db::DbStatus, String> {
     Ok(db.inner().handle()?.status())
 }
@@ -96,6 +121,7 @@ fn key_source(directory: std::path::PathBuf) -> Box<dyn KeySource> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let directory = match app.path().app_data_dir() {
                 Ok(directory) => directory,
@@ -132,7 +158,9 @@ pub fn run() {
             db_exec,
             db_commit,
             db_rollback,
-            db_status
+            db_status,
+            db_import,
+            db_import_plan
         ])
         .run(tauri::generate_context!())
         .expect("error while running the app");

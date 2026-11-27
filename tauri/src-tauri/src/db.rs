@@ -17,6 +17,8 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 
+pub mod import;
+
 pub trait KeySource: Send + Sync {
     fn key(&self) -> Result<Vec<u8>, String>;
 
@@ -262,6 +264,13 @@ enum RequestKind {
     Rollback {
         tx_id: u64,
     },
+    Import {
+        source_path: PathBuf,
+        replace: bool,
+    },
+    ImportPlan {
+        source_path: PathBuf,
+    },
     Shutdown,
 }
 
@@ -273,6 +282,8 @@ struct Request {
 enum Reply {
     Begin(u64),
     Exec(ExecResult),
+    Import(import::ImportResult),
+    ImportPlan(import::ImportPlan),
     Ok,
 }
 
@@ -376,6 +387,27 @@ impl DbHandle {
     pub fn rollback(&self, tx_id: u64) -> Result<(), String> {
         match self.send(RequestKind::Rollback { tx_id })? {
             Reply::Ok => Ok(()),
+            _ => Err("database worker returned an unexpected reply".to_string()),
+        }
+    }
+
+    pub fn import(
+        &self,
+        source_path: PathBuf,
+        replace: bool,
+    ) -> Result<import::ImportResult, String> {
+        match self.send(RequestKind::Import {
+            source_path,
+            replace,
+        })? {
+            Reply::Import(result) => Ok(result),
+            _ => Err("database worker returned an unexpected reply".to_string()),
+        }
+    }
+
+    pub fn import_plan(&self, source_path: PathBuf) -> Result<import::ImportPlan, String> {
+        match self.send(RequestKind::ImportPlan { source_path })? {
+            Reply::ImportPlan(result) => Ok(result),
             _ => Err("database worker returned an unexpected reply".to_string()),
         }
     }
@@ -548,6 +580,17 @@ fn worker_loop(mut connection: Connection, timeout: Duration, rx: Receiver<Reque
                         .reply
                         .send(Err(format!("unknown transaction {tx_id}")));
                 }
+                RequestKind::Import {
+                    source_path,
+                    replace,
+                } => {
+                    let result = import::run_import(&mut connection, &source_path, replace);
+                    let _ = request.reply.send(result.map(Reply::Import));
+                }
+                RequestKind::ImportPlan { source_path } => {
+                    let result = import::build_plan(&connection, &source_path);
+                    let _ = request.reply.send(result.map(Reply::ImportPlan));
+                }
                 RequestKind::Shutdown => break 'worker,
             }
         }
@@ -619,7 +662,10 @@ fn handle_active(
                 .reply
                 .send(result.map(|_| Reply::Ok).map_err(|error| error.to_string()));
         }
-        RequestKind::Begin | RequestKind::Shutdown => {
+        RequestKind::Import { .. }
+        | RequestKind::ImportPlan { .. }
+        | RequestKind::Begin
+        | RequestKind::Shutdown => {
             let _ = request.reply.send(Err(
                 "unexpected request while a transaction is active".to_string()
             ));

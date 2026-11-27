@@ -13,6 +13,13 @@ const devRoutes =
 							Component: module.default,
 						})),
 				},
+				{
+					path: "dev/import",
+					lazy: () =>
+						import("./pages/import-data-page").then((module) => ({
+							Component: module.default,
+						})),
+				},
 			]
 		: [];
 
