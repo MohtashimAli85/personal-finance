@@ -151,7 +151,7 @@ export async function exportTransactions(
 	filters: SearchParams,
 ): Promise<string | null> {
 	const { accountId, categoryId, from, to, search, sort, dir } = filters;
-	const { data: rows } = getTransactions({
+	const { data: rows } = await getTransactions({
 		accountId,
 		categoryId,
 		from,

@@ -1,11 +1,25 @@
 import { defineConfig } from "vitest/config";
 
+const repoRoot = import.meta.dirname;
+const useProxyDriver = process.env.APP_DB_DRIVER === "proxy";
+
 export default defineConfig({
 	resolve: {
-		alias: {
-			"@": import.meta.dirname,
-			"server-only": `${import.meta.dirname}/node_modules/server-only/empty.js`,
-		},
+		alias: [
+			...(useProxyDriver
+				? [
+						{
+							find: /^@\/lib\/db$/,
+							replacement: `${repoRoot}/test/proxy-db.ts`,
+						},
+					]
+				: []),
+			{ find: /^@\//, replacement: `${repoRoot}/` },
+			{
+				find: "server-only",
+				replacement: `${repoRoot}/node_modules/server-only/empty.js`,
+			},
+		],
 	},
 	test: {
 		environment: "node",

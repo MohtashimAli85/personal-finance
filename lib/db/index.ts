@@ -1,2 +1,2 @@
-export { db, sqlite } from "./client";
+export { db, type Executor, sqlite, withTransaction } from "./client";
 export * as schema from "./schema";

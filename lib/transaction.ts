@@ -12,7 +12,7 @@ import {
 	sql,
 } from "drizzle-orm";
 import { cache } from "react";
-import { db } from "@/lib/db";
+import { db, type Executor } from "@/lib/db";
 import { accounts, categories, transactions } from "@/lib/db/schema";
 
 const transactionSelect = {
@@ -32,8 +32,8 @@ const transactionSelect = {
 	category_name: categories.name,
 };
 
-const transactionQuery = () =>
-	db
+const transactionQuery = (executor: Executor) =>
+	executor
 		.select(transactionSelect)
 		.from(transactions)
 		.leftJoin(accounts, eq(transactions.account_id, accounts.id))
@@ -104,8 +104,11 @@ export interface TransactionTotals {
 /** Totals for everything the filters match, not just the loaded page.
  * payment/deposit are integer cents. */
 export const getTransactionTotals = cache(
-	(searchParams: SearchParams): TransactionTotals => {
-		const row = db
+	async (
+		searchParams: SearchParams,
+		executor: Executor = db,
+	): Promise<TransactionTotals> => {
+		const row = await executor
 			.select({
 				count: count(),
 				pending: sql<number>`coalesce(sum(${transactions.status} = 'pending'), 0)`,
@@ -127,7 +130,10 @@ export const getTransactionTotals = cache(
 );
 
 export const getTransactions = cache(
-	(searchParams: SearchParams): Paginated<TransactionRow> => {
+	async (
+		searchParams: SearchParams,
+		executor: Executor = db,
+	): Promise<Paginated<TransactionRow>> => {
 		try {
 			const limit = Number(searchParams.limit || "50");
 			const offset = Number(searchParams.offset || "0");
@@ -136,14 +142,14 @@ export const getTransactions = cache(
 
 			// limit=0 means fetch all (used by export)
 			if (limit === 0) {
-				const rows = transactionQuery()
+				const rows = await transactionQuery(executor)
 					.where(whereClause)
 					.orderBy(...order)
 					.all();
 				return { data: rows, hasMore: false };
 			}
 
-			const rows = transactionQuery()
+			const rows = await transactionQuery(executor)
 				.where(whereClause)
 				.orderBy(...order)
 				.limit(limit + 1)

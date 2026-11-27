@@ -12,7 +12,7 @@ export default async function Page(props: SearchPageProps) {
 	const searchParams = await props.searchParams;
 	const today = toDateKey(new Date());
 	const { from, to } = searchParams;
-	const balance = getAccounts().reduce((sum, a) => sum + a.balance, 0);
+	const balance = (await getAccounts()).reduce((sum, a) => sum + a.balance, 0);
 
 	return (
 		<TransactionRegister
@@ -23,7 +23,7 @@ export default async function Page(props: SearchPageProps) {
 			draft={{
 				initialCategoryId: searchParams.draftCategoryId || "",
 				initialAccountId:
-					searchParams.draftAccountId || getDefaultAccountId() || "",
+					searchParams.draftAccountId || (await getDefaultAccountId()) || "",
 				initialDate:
 					from && (from > today || (to && to <= today)) ? from : undefined,
 				autoInitialize: Boolean(searchParams.new),

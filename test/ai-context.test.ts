@@ -88,8 +88,8 @@ beforeAll(async () => {
 afterAll(() => ctx.cleanup());
 
 describe("finance snapshot", () => {
-	it("summarises accounts, budget, history and goals in whole rupees", () => {
-		const snapshot = context.buildFinanceSnapshot();
+	it("summarises accounts, budget, history and goals in whole rupees", async () => {
+		const snapshot = await context.buildFinanceSnapshot();
 		expect(snapshot).toContain(`Current month: ${month}`);
 		expect(snapshot).toContain("- Main Bank (on-budget): 405,000");
 		expect(snapshot).toContain("- Groceries Test | 45,000 | 15,000 | 30,000");
@@ -222,7 +222,7 @@ describe("write tools", () => {
 		expect(goals).toMatchObject({
 			goals: [{ name: "Test Laptop", saved: 30_000, status: "on_track" }],
 		});
-		expect(context.buildFinanceSnapshot()).toContain(
+		expect(await context.buildFinanceSnapshot()).toContain(
 			"Test Laptop: saved 30,000 of 150,000 (20%)",
 		);
 	});

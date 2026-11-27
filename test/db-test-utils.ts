@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/better-sqlite3";
 
 /**
  * Creates an isolated temp SQLite database with migrations applied and
@@ -23,11 +24,12 @@ export async function createTestDb() {
 	ensureDatabaseReady();
 	const schema = await import("@/lib/db/schema");
 	const { accountBalance } = await import("@/lib/balance");
-	const { db } = dbModule;
+	const { db, sqlite } = dbModule;
+	const seedDb = drizzle({ client: sqlite, schema });
 
 	return {
 		db,
-		sqlite: dbModule.sqlite,
+		sqlite,
 		schema,
 		/** Inserts an account; a non-zero opening balance is booked as an
 		 * uncategorized cleared transaction dated well before any test month. */
@@ -36,11 +38,13 @@ export async function createTestDb() {
 			openingBalance = 0,
 		) {
 			const id = values.id ?? randomUUID();
-			db.insert(schema.accounts)
+			seedDb
+				.insert(schema.accounts)
 				.values({ name: `Account ${id}`, ...values, id })
 				.run();
 			if (openingBalance !== 0) {
-				db.insert(schema.transactions)
+				seedDb
+					.insert(schema.transactions)
 					.values({
 						id: randomUUID(),
 						account_id: id,
@@ -53,14 +57,14 @@ export async function createTestDb() {
 			return id;
 		},
 		balanceOf(accountId: string) {
-			return db
+			return seedDb
 				.select({ balance: accountBalance })
 				.from(schema.accounts)
 				.where(eq(schema.accounts.id, accountId))
 				.get()?.balance;
 		},
 		cleanup() {
-			dbModule.sqlite.close();
+			sqlite.close();
 			fs.rmSync(dir, { recursive: true, force: true });
 		},
 	};

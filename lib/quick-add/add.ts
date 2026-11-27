@@ -43,13 +43,13 @@ async function categoryFromAi(text: string, categories: QuickAddCategory[]) {
  * when the sentence names none. */
 export async function addTransactionFromText(text: string, today?: Date) {
 	const categories = visibleCategories();
-	const accounts = getAccounts().map(({ id, name }) => ({ id, name }));
+	const accounts = (await getAccounts()).map(({ id, name }) => ({ id, name }));
 	const parsed = parseQuickAdd(text, { categories, accounts, today });
 
 	if (parsed.amount === null) {
 		throw new UserError(`Start with an amount, ${EXAMPLE}.`);
 	}
-	const accountId = parsed.account?.id ?? getDefaultAccountId();
+	const accountId = parsed.account?.id ?? (await getDefaultAccountId());
 	if (!accountId) throw new UserError("Add an account first.");
 
 	const category = parsed.category ?? (await categoryFromAi(text, categories));

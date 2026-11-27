@@ -82,7 +82,7 @@ export async function POST(request: Request) {
 
 	const result = streamText({
 		model,
-		instructions: buildSystemPrompt(),
+		instructions: await buildSystemPrompt(),
 		messages: await convertToModelMessages(recentHistory(messages), {
 			tools: financeTools,
 			ignoreIncompleteToolCalls: true,

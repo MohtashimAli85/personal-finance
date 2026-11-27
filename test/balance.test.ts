@@ -86,6 +86,6 @@ describe("account balance", () => {
 		for (const id of [a, b, c]) {
 			expect(ctx.balanceOf(id)).toBe(sumOfTransactions(id));
 		}
-		expect(getAccounts().map((account) => account.id)).not.toContain(c);
+		expect((await getAccounts()).map((account) => account.id)).not.toContain(c);
 	});
 });

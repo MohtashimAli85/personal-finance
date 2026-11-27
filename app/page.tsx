@@ -62,10 +62,10 @@ export default async function DashboardPage() {
 	const month = getMonthKey();
 	const monthName = format(new Date(), "MMMM");
 	const { start, end } = getMonthRange(month);
-	const accounts = getAccounts();
+	const accounts = await getAccounts();
 	const summary = getSummary(start, end);
 	const budget = getBudgetView(month);
-	const { data: recentTransactions } = getTransactions({ limit: "10" });
+	const { data: recentTransactions } = await getTransactions({ limit: "10" });
 	const goals = getGoals()
 		.filter((goal) => !goal.achievedAt)
 		.slice(0, 4);

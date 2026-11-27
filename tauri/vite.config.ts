@@ -19,14 +19,24 @@ export default defineConfig({
 	],
 	resolve: {
 		dedupe: ["react", "react-dom"],
-		alias: {
-			"next/link": path.resolve(import.meta.dirname, "src/shims/link.tsx"),
-			"next/navigation": path.resolve(
-				import.meta.dirname,
-				"src/shims/navigation.ts",
-			),
-			"@": repoRoot,
-		},
+		alias: [
+			{
+				find: /^@\/lib\/db$/,
+				replacement: path.resolve(import.meta.dirname, "src/db/index.ts"),
+			},
+			{
+				find: "next/link",
+				replacement: path.resolve(import.meta.dirname, "src/shims/link.tsx"),
+			},
+			{
+				find: "next/navigation",
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/navigation.ts",
+				),
+			},
+			{ find: "@", replacement: repoRoot },
+		],
 	},
 	css: { postcss: { plugins: [] } },
 	clearScreen: false,

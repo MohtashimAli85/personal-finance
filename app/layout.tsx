@@ -43,7 +43,7 @@ export default async function RootLayout({
 	children: React.ReactNode;
 }>) {
 	const sidebarOpen = (await cookies()).get("sidebar_state")?.value !== "false";
-	const accounts = getAccounts();
+	const accounts = await getAccounts();
 	const groupedCategories = getGroupedCategories();
 	return (
 		<html

@@ -16,7 +16,7 @@ import TransactionToolbar from "./transaction-toolbar";
 import TransactionsEmpty from "./transactions-empty";
 import type { TransactionDraftOptions } from "./use-transaction-draft";
 
-export default function TransactionRegister({
+export default async function TransactionRegister({
 	title,
 	description,
 	balance,
@@ -32,8 +32,8 @@ export default function TransactionRegister({
 	draft: TransactionDraftOptions;
 }) {
 	const filters = { ...searchParams, accountId };
-	const { data, hasMore } = getTransactions(filters);
-	const totals = getTransactionTotals(filters);
+	const { data, hasMore } = await getTransactions(filters);
+	const totals = await getTransactionTotals(filters);
 	const showAccountCell = !accountId;
 
 	return (

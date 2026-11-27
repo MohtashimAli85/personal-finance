@@ -40,7 +40,7 @@ describe("getTransactionTotals", () => {
 			status: "pending",
 		});
 
-		const all = getTransactionTotals({ accountId });
+		const all = await getTransactionTotals({ accountId });
 		expect(all).toEqual({
 			count: 4,
 			pending: 1,
@@ -49,8 +49,8 @@ describe("getTransactionTotals", () => {
 		});
 
 		const coffee = { accountId, search: "coffee", limit: "1" };
-		expect(getTransactions(coffee).data).toHaveLength(1);
-		expect(getTransactionTotals(coffee)).toMatchObject({
+		expect((await getTransactions(coffee)).data).toHaveLength(1);
+		expect(await getTransactionTotals(coffee)).toMatchObject({
 			count: 3,
 			payment: 4700,
 			deposit: 0,
@@ -65,7 +65,11 @@ describe("getTransactionTotals", () => {
 		addTransaction(accountId, { payment: 400, date: "2026-04-01" });
 
 		expect(
-			getTransactionTotals({ accountId, from: "2026-03-01", to: "2026-04-01" }),
+			await getTransactionTotals({
+				accountId,
+				from: "2026-03-01",
+				to: "2026-04-01",
+			}),
 		).toMatchObject({ count: 2, payment: 300 });
 	});
 });

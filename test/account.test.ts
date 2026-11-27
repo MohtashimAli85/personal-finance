@@ -23,6 +23,6 @@ afterAll(() => testDb.cleanup());
 describe("getDefaultAccountId", () => {
 	it("picks the open account used most recently", async () => {
 		const { getDefaultAccountId } = await import("@/lib/account");
-		expect(getDefaultAccountId()).toBe("recent");
+		expect(await getDefaultAccountId()).toBe("recent");
 	});
 });

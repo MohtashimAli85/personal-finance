@@ -15,7 +15,9 @@ export const CURRENCY = "PKR";
 const money = (cents: number) =>
 	Math.round(fromCents(cents)).toLocaleString("en-US");
 
-export function buildFinanceSnapshot(now: Date = new Date()): string {
+export async function buildFinanceSnapshot(
+	now: Date = new Date(),
+): Promise<string> {
 	const month = getMonthKey(now);
 	const lines: string[] = [];
 
@@ -23,7 +25,7 @@ export function buildFinanceSnapshot(now: Date = new Date()): string {
 		`Today: ${format(now, "yyyy-MM-dd (EEEE)")}. Current month: ${month}. Currency: ${CURRENCY}.`,
 	);
 
-	const accounts = getAccounts();
+	const accounts = await getAccounts();
 	const netWorth = accounts.reduce((sum, a) => sum + a.balance, 0);
 	lines.push("", "ACCOUNTS (open):");
 	for (const account of accounts) {

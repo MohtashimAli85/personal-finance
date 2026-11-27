@@ -5,13 +5,13 @@ import { getAccountById } from "@/lib/account";
 
 export async function generateMetadata(props: PageIdProps): Promise<Metadata> {
 	const { accountId } = await props.params;
-	return { title: getAccountById(accountId)?.name ?? "Account" };
+	return { title: (await getAccountById(accountId))?.name ?? "Account" };
 }
 
 export default async function Page(props: PageIdProps) {
 	const { accountId } = await props.params;
 	const searchParams = await props.searchParams;
-	const account = getAccountById(accountId);
+	const account = await getAccountById(accountId);
 	if (!account || account.closed_at) notFound();
 
 	return (

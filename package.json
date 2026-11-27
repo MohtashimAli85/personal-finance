@@ -22,6 +22,7 @@
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
 		"test:watch": "vitest",
+		"test:proxy": "cross-env APP_DB_DRIVER=proxy vitest run test/account.test.ts test/transaction-sort.test.ts test/transaction-totals.test.ts",
 		"tauri": "tauri",
 		"tauri:dev": "tauri dev",
 		"format": "biome check --write .",

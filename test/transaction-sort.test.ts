@@ -26,9 +26,8 @@ beforeAll(async () => {
 
 async function order(params: SearchParams) {
 	const { getTransactions } = await import("@/lib/transaction");
-	return getTransactions({ accountId, ...params })
-		.data.map((row) => row.notes)
-		.join("");
+	const { data } = await getTransactions({ accountId, ...params });
+	return data.map((row) => row.notes).join("");
 }
 
 describe("transaction sorting", () => {
@@ -50,7 +49,11 @@ describe("transaction sorting", () => {
 
 	it("keeps paging under a sort", async () => {
 		const { getTransactions } = await import("@/lib/transaction");
-		const page = getTransactions({ accountId, sort: "payment", limit: "2" });
+		const page = await getTransactions({
+			accountId,
+			sort: "payment",
+			limit: "2",
+		});
 		expect(page.data.map((row) => row.notes)).toEqual(["d", "a"]);
 		expect(page.hasMore).toBe(true);
 	});

@@ -160,7 +160,7 @@ export const readTools = {
 				if (!ref) return { error: `No category named "${category}"` };
 				categoryId = ref.id;
 			}
-			const { data, hasMore } = getTransactions({
+			const { data, hasMore } = await getTransactions({
 				search: query,
 				categoryId,
 				from,

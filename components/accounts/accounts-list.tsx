@@ -26,8 +26,8 @@ const AccountGroup = ({
 	</SidebarGroup>
 );
 
-export default function AccountsList() {
-	const accounts = getAccounts();
+export default async function AccountsList() {
+	const accounts = await getAccounts();
 	const onBudget = accounts.filter((a) => a.account_type === "on_budget");
 	const offBudget = accounts.filter((a) => a.account_type === "off_budget");
 
