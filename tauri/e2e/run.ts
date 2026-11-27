@@ -576,12 +576,8 @@ async function main() {
 			});
 			await search.fill("Expense 1");
 			await page.waitForFunction(
-				() =>
-					/\\d+ (match|matches)/.test(document.body.textContent ?? "") &&
-					!/\\d+ transactions/.test(
-						document.querySelector('[data-slot="sidebar-inset"]')
-							?.textContent ?? "",
-					),
+				() => /\d+ (match|matches)/.test(document.body.textContent ?? ""),
+				null,
 				{ timeout: 60000 },
 			);
 			await delay(300);
@@ -591,14 +587,17 @@ async function main() {
 				.textContent()
 				.catch(() => "");
 			const texts = await page.$$eval("table tbody tr", (trs) =>
-				trs.slice(0, 10).map((tr) => {
-					const values = Array.from(tr.querySelectorAll("input")).map(
-						(i) => (i as HTMLInputElement).value,
-					);
-					return `${tr.textContent ?? ""} ${values.join(" ")}`;
-				}),
+				trs
+					.filter((tr) => tr.querySelector('input[placeholder="Notes"]'))
+					.slice(0, 10)
+					.map((tr) => {
+						const values = Array.from(tr.querySelectorAll("input")).map(
+							(i) => (i as HTMLInputElement).value,
+						);
+						return `${tr.textContent ?? ""} ${values.join(" ")}`;
+					}),
 			);
-			const narrowed = /\\d+ (match|matches)/.test(afterTotal ?? "");
+			const narrowed = /\d+ (match|matches)/.test(afterTotal ?? "");
 			const matches =
 				texts.length > 0 && texts.every((t) => /Expense 1/.test(t));
 			await screenshot("transactions-filter.png");
