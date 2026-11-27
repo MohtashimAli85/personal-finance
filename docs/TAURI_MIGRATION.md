@@ -44,9 +44,9 @@ Code and full results are in `poc/tauri` on the `tauri-poc` branch.
    - `withTransaction` in `tauri/src/db/client.ts` owns begin, commit and rollback.
      An idle transaction is rolled back after 30 seconds, and any transaction left
      open at startup is rolled back.
-   - The key is loaded through a `KeySource` abstraction. For now `FileKeySource`
-     stores 32 random bytes in `<app_data>/db.key` with mode 0600; Phase 1c replaces
-     it with macOS Keychain / Android Keystore.
+   - The key is loaded through a `KeySource` abstraction. `KeychainKeySource` keeps
+     32 random bytes in the OS secure store; on non-Apple/Android targets
+     `FileKeySource` stores `<app_data>/db.key` with mode 0600.
    - Migrations reuse the existing `drizzle/` journal and SQL files through
      `tauri/src/db/migrate.ts`, so a database migrated by the Electron app is
      recognised as up to date.
@@ -56,9 +56,20 @@ Code and full results are in `poc/tauri` on the `tauri-poc` branch.
      Node, so the existing suite carries over.
 3. **Writes:** the server actions in `app/actions/**/mutations.ts` become plain async
    functions. Instead of `refresh()`, they revalidate the router.
-4. **Secrets:** a random database key and the API keys live in the OS keychain
+4. **Secrets:** a random database key and the API keys live in the OS secure store
    (Android Keystore, macOS Keychain). They replace `APP_SECRET_KEY` and the AES layer
-   in `lib/secrets.ts`.
+   in `lib/secrets.ts`. The database key uses `keyring-core` with
+   `apple-native-keyring-store` on macOS and `android-native-keyring-store` on Android
+   (service `com.personal-finance.app`, user `sqlcipher-db-key`; 32 random bytes); on
+   other targets `FileKeySource` uses `<app_data>/db.key` mode 0600. If the secure store
+   has no key and `<app_data>/db.key` exists, it is moved into the secure store, read
+   back, and removed only after `finance.sqlite` opens. A leftover `db.key` next to a
+   working secure-store key is removed after a successful open; removal failure is logged
+   and retried next launch. No key anywhere plus an existing `finance.sqlite` is a hard
+   error, never a new key over an existing database; secure-store errors are hard errors,
+   never a plaintext fallback. The secret is encrypted at rest by a Keystore/Keychain
+   key; hardware backing depends on the device, and no biometric prompt is required so
+   startup stays silent.
 5. **AI:**
    - **Local:** llama.cpp in Rust (from the proof of concept) replaces node-llama-cpp,
      with the same JSON-schema-as-grammar approach.
@@ -91,7 +102,7 @@ Code and full results are in `poc/tauri` on the `tauri-poc` branch.
 | # | Phase | Main work | Estimate |
 |---|---|---|---|
 | 0 | Quick add on desktop | Done (`lib/quick-add`) | — |
-| 1 | Foundation | Tauri + Vite + Router + Tailwind/shadcn shell; Rust SQLCipher connection, keychain key, `db_query`, migrations; drizzle proxy client; sync-ready columns; import of an existing `db.sqlite` with `sqlcipher_export` | 1 week |
+| 1 | Foundation | Tauri + Vite + Router + Tailwind/shadcn shell; Rust SQLCipher connection, OS secure-store key, `db_query`, migrations; drizzle proxy client; sync-ready columns; import of an existing `db.sqlite` with `sqlcipher_export` | 1 week |
 | 2 | Core money screens | Async `lib` conversion with the write lock; Transactions (register, mobile list, undo), Budget, Goals, Dashboard; ported tests | 2 weeks |
 | 3 | AI | Rust model session with the cached prompt; safe download (one at a time + SHA-256); quick add; AI Coach over `tauri-plugin-http`; keys in the keychain | 1 week |
 | 4 | Bank emails | Rust IMAP, parsers reused, review flow, sync on open | 1 week |

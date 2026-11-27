@@ -1,12 +1,27 @@
 mod db;
 
-use db::{DbHandle, FileKeySource, Method};
+use db::{DbHandle, KeySource, Method};
 use std::time::Duration;
 use tauri::Manager;
 
+#[derive(Clone)]
+enum DatabaseState {
+    Ready(DbHandle),
+    Unavailable(String),
+}
+
+impl DatabaseState {
+    fn handle(&self) -> Result<DbHandle, String> {
+        match self {
+            DatabaseState::Ready(db) => Ok(db.clone()),
+            DatabaseState::Unavailable(message) => Err(message.clone()),
+        }
+    }
+}
+
 #[tauri::command]
-async fn db_begin(db: tauri::State<'_, DbHandle>) -> Result<u64, String> {
-    let db = db.inner().clone();
+async fn db_begin(db: tauri::State<'_, DatabaseState>) -> Result<u64, String> {
+    let db = db.inner().handle()?;
     tauri::async_runtime::spawn_blocking(move || db.begin())
         .await
         .map_err(|error| error.to_string())?
@@ -14,56 +29,102 @@ async fn db_begin(db: tauri::State<'_, DbHandle>) -> Result<u64, String> {
 
 #[tauri::command]
 async fn db_exec(
-    db: tauri::State<'_, DbHandle>,
+    db: tauri::State<'_, DatabaseState>,
     sql: String,
     params: Vec<serde_json::Value>,
     method: Method,
     tx_id: Option<u64>,
 ) -> Result<db::ExecResult, String> {
-    let db = db.inner().clone();
+    let db = db.inner().handle()?;
     tauri::async_runtime::spawn_blocking(move || db.exec(sql, params, method, tx_id))
         .await
         .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-async fn db_commit(db: tauri::State<'_, DbHandle>, tx_id: u64) -> Result<(), String> {
-    let db = db.inner().clone();
+async fn db_commit(db: tauri::State<'_, DatabaseState>, tx_id: u64) -> Result<(), String> {
+    let db = db.inner().handle()?;
     tauri::async_runtime::spawn_blocking(move || db.commit(tx_id))
         .await
         .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-async fn db_rollback(db: tauri::State<'_, DbHandle>, tx_id: u64) -> Result<(), String> {
-    let db = db.inner().clone();
+async fn db_rollback(db: tauri::State<'_, DatabaseState>, tx_id: u64) -> Result<(), String> {
+    let db = db.inner().handle()?;
     tauri::async_runtime::spawn_blocking(move || db.rollback(tx_id))
         .await
         .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn db_status(db: tauri::State<'_, DbHandle>) -> db::DbStatus {
-    db.status()
+fn db_status(db: tauri::State<'_, DatabaseState>) -> Result<db::DbStatus, String> {
+    Ok(db.inner().handle()?.status())
+}
+
+#[cfg(target_os = "macos")]
+fn init_secure_store() -> Result<(), String> {
+    let store = apple_native_keyring_store::keychain::Store::new()
+        .map_err(|error| format!("failed to initialize macOS Keychain: {error}"))?;
+    keyring_core::set_default_store(store);
+    Ok(())
+}
+
+#[cfg(target_os = "android")]
+fn init_secure_store() -> Result<(), String> {
+    let store = android_native_keyring_store::Store::new()
+        .map_err(|error| format!("failed to initialize Android Keystore: {error}"))?;
+    keyring_core::set_default_store(store);
+    Ok(())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "android")))]
+fn init_secure_store() -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(any(target_os = "macos", target_os = "android"))]
+fn key_source(directory: std::path::PathBuf) -> Box<dyn KeySource> {
+    Box::new(db::KeychainKeySource::new(directory))
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "android")))]
+fn key_source(directory: std::path::PathBuf) -> Box<dyn KeySource> {
+    Box::new(db::FileKeySource::new(directory.join("db.key")))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
-            let directory = app
-                .path()
-                .app_data_dir()
-                .map_err(|error| std::io::Error::other(error.to_string()))?;
-            std::fs::create_dir_all(&directory)
-                .map_err(|error| std::io::Error::other(error.to_string()))?;
-            let database = DbHandle::open(
-                directory.join("finance.sqlite"),
-                &FileKeySource::new(directory.join("db.key")),
-                Duration::from_secs(30),
-            )
-            .map_err(std::io::Error::other)?;
-            app.manage(database);
+            let directory = match app.path().app_data_dir() {
+                Ok(directory) => directory,
+                Err(error) => {
+                    app.manage(DatabaseState::Unavailable(format!(
+                        "failed to resolve app data directory: {error}"
+                    )));
+                    return Ok(());
+                }
+            };
+            if let Err(error) = std::fs::create_dir_all(&directory) {
+                app.manage(DatabaseState::Unavailable(format!(
+                    "failed to create app data directory {}: {error}",
+                    directory.display()
+                )));
+                return Ok(());
+            }
+            let state = match init_secure_store() {
+                Ok(()) => match DbHandle::open(
+                    directory.join("finance.sqlite"),
+                    key_source(directory).as_ref(),
+                    Duration::from_secs(30),
+                ) {
+                    Ok(database) => DatabaseState::Ready(database),
+                    Err(message) => DatabaseState::Unavailable(message),
+                },
+                Err(message) => DatabaseState::Unavailable(message),
+            };
+            app.manage(state);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

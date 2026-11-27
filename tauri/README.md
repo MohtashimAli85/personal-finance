@@ -50,12 +50,25 @@ The APK lands in
   header, theme and navigation reuse the existing components unchanged.
 - `router.refresh()` is intentionally not shimmed; Phase 2 adds real route
   revalidation.
-- The database key is generated once into `<app_data>/db.key` by `FileKeySource`
-  (mode 0600) and applied as `PRAGMA key = "x'<hex>'"`. This is interim: Phase 1c
-  replaces it with macOS Keychain / Android Keystore. The database file is
-  `<app_data>/finance.sqlite`. `db_begin`, `db_exec`, `db_commit`, `db_rollback`
-  and `db_status` are the Rust commands behind `tauri/src/db/client.ts` and
-  `withTransaction`.
+- The 32-byte SQLCipher key is generated once with `getrandom` and kept in the OS
+  secure store (service `com.personal-finance.app`, user `sqlcipher-db-key`;
+  `KeychainKeySource` behind `KeySource`), applied as
+  `PRAGMA key = "x'<hex>'"`. On macOS it is in the login Keychain; on Android it
+  is in Android Keystore via `SharedPreferences` encrypted by a Keystore key.
+  Encrypted at rest does not guarantee hardware-backed protection; that depends
+  on the device, and no biometric prompt is used so startup stays silent. If the
+  secure store has no key and `<app_data>/db.key` exists, its 32-byte contents
+  are moved into the secure store, read back, the database is opened, and
+  `db.key` is then removed; if the database cannot open, `db.key` is left. A
+  leftover `db.key` beside a working secure-store key is also removed after a
+  successful open; removal failure is logged and retried next launch. If
+  the secure store has no key, no `db.key` exists, and `finance.sqlite` already
+  exists, startup fails rather than generating a new key. Secure-store errors
+  are hard errors; there is no plaintext fallback. On targets other than macOS
+  and Android, `FileKeySource` stores `<app_data>/db.key` (mode 0600). The
+  database file is `<app_data>/finance.sqlite`. `db_begin`, `db_exec`,
+  `db_commit`, `db_rollback` and `db_status` are the Rust commands behind
+  `tauri/src/db/client.ts` and `withTransaction`.
 - Transaction callbacks must only await database calls, because anything outside
   the transaction waits for it; a transaction that calls `withTransaction` again
   will wait until the 30 s auto-rollback.

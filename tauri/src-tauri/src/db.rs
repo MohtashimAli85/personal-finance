@@ -1,6 +1,11 @@
 use std::collections::VecDeque;
-use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Write};
+use std::fs::{self, File};
+use std::io::Read;
+
+#[cfg(not(any(target_os = "macos", target_os = "android")))]
+use std::fs::OpenOptions;
+#[cfg(not(any(target_os = "macos", target_os = "android")))]
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
@@ -14,18 +19,155 @@ use serde_json::Value as JsonValue;
 
 pub trait KeySource: Send + Sync {
     fn key(&self) -> Result<Vec<u8>, String>;
+
+    fn on_database_opened(&self, _key: &[u8]) -> Result<(), String> {
+        Ok(())
+    }
 }
 
+pub trait SecureStore: Send + Sync {
+    fn get_secret(&self, service: &str, user: &str) -> Result<Option<Vec<u8>>, String>;
+    fn set_secret(&self, service: &str, user: &str, secret: &[u8]) -> Result<(), String>;
+    #[allow(dead_code)]
+    fn delete(&self, service: &str, user: &str) -> Result<(), String>;
+}
+
+pub struct KeyringStore;
+
+impl SecureStore for KeyringStore {
+    fn get_secret(&self, service: &str, user: &str) -> Result<Option<Vec<u8>>, String> {
+        let entry = keyring_core::Entry::new(service, user)
+            .map_err(|error| format!("secure store unavailable: {error}"))?;
+        match entry.get_secret() {
+            Ok(secret) => Ok(Some(secret)),
+            Err(keyring_core::Error::NoEntry) => Ok(None),
+            Err(error) => Err(format!("secure store read failed: {error}")),
+        }
+    }
+
+    fn set_secret(&self, service: &str, user: &str, secret: &[u8]) -> Result<(), String> {
+        let entry = keyring_core::Entry::new(service, user)
+            .map_err(|error| format!("secure store unavailable: {error}"))?;
+        entry
+            .set_secret(secret)
+            .map_err(|error| format!("secure store write failed: {error}"))
+    }
+
+    fn delete(&self, service: &str, user: &str) -> Result<(), String> {
+        let entry = keyring_core::Entry::new(service, user)
+            .map_err(|error| format!("secure store unavailable: {error}"))?;
+        match entry.delete_credential() {
+            Ok(()) => Ok(()),
+            Err(keyring_core::Error::NoEntry) => Ok(()),
+            Err(error) => Err(format!("secure store delete failed: {error}")),
+        }
+    }
+}
+
+pub struct KeychainKeySource {
+    store: Box<dyn SecureStore>,
+    service: String,
+    user: String,
+    interim_key_path: PathBuf,
+    database_path: PathBuf,
+}
+
+impl KeychainKeySource {
+    pub fn new(app_data: impl Into<PathBuf>) -> Self {
+        Self::with_store(Box::new(KeyringStore), app_data)
+    }
+
+    pub fn with_store(store: Box<dyn SecureStore>, app_data: impl Into<PathBuf>) -> Self {
+        let app_data = app_data.into();
+        Self {
+            store,
+            service: "com.personal-finance.app".to_string(),
+            user: "sqlcipher-db-key".to_string(),
+            interim_key_path: app_data.join("db.key"),
+            database_path: app_data.join("finance.sqlite"),
+        }
+    }
+
+    fn read_interim_key(&self) -> Result<Vec<u8>, String> {
+        let key = fs::read(&self.interim_key_path)
+            .map_err(|error| format!("failed to read interim key file: {error}"))?;
+        validate_key_len(&key, &self.interim_key_path.display().to_string())?;
+        Ok(key)
+    }
+
+    fn write_and_verify_key(&self, key: &[u8]) -> Result<(), String> {
+        self.store.set_secret(&self.service, &self.user, key)?;
+        let read_back = self
+            .store
+            .get_secret(&self.service, &self.user)?
+            .ok_or_else(|| "secure store returned no key after writing".to_string())?;
+        validate_key_len(&read_back, "secure store")?;
+        if read_back != key {
+            return Err("secure store read-back did not match the stored key".to_string());
+        }
+        Ok(())
+    }
+}
+
+impl KeySource for KeychainKeySource {
+    fn key(&self) -> Result<Vec<u8>, String> {
+        if let Some(key) = self.store.get_secret(&self.service, &self.user)? {
+            validate_key_len(&key, "secure store")?;
+            return Ok(key);
+        }
+        if self.interim_key_path.exists() {
+            let key = self.read_interim_key()?;
+            self.write_and_verify_key(&key)?;
+            return Ok(key);
+        }
+        if self.database_path.exists() {
+            return Err(format!(
+                "database exists at {} but its key is missing from the secure store and no db.key exists; refusing to generate a new key",
+                self.database_path.display()
+            ));
+        }
+        let mut key = vec![0u8; 32];
+        getrandom::fill(&mut key)
+            .map_err(|error| format!("failed to generate database key: {error}"))?;
+        self.write_and_verify_key(&key)?;
+        Ok(key)
+    }
+
+    fn on_database_opened(&self, _key: &[u8]) -> Result<(), String> {
+        if self.interim_key_path.exists() {
+            if let Err(error) = fs::remove_file(&self.interim_key_path) {
+                eprintln!(
+                    "failed to delete interim key file {}: {error}",
+                    self.interim_key_path.display()
+                );
+            }
+        }
+        Ok(())
+    }
+}
+
+fn validate_key_len(key: &[u8], source: &str) -> Result<(), String> {
+    if key.len() != 32 {
+        return Err(format!(
+            "database key from {source} must be exactly 32 bytes"
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "android")))]
 pub struct FileKeySource {
     path: PathBuf,
 }
 
+#[cfg(not(any(target_os = "macos", target_os = "android")))]
 impl FileKeySource {
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self { path: path.into() }
     }
 }
 
+#[cfg(not(any(target_os = "macos", target_os = "android")))]
 impl KeySource for FileKeySource {
     fn key(&self) -> Result<Vec<u8>, String> {
         if self.path.exists() {
@@ -50,7 +192,7 @@ impl KeySource for FileKeySource {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(not(any(target_os = "macos", target_os = "android")), unix))]
 fn create_key_file(path: &Path) -> Result<File, String> {
     use std::os::unix::fs::OpenOptionsExt;
     OpenOptions::new()
@@ -61,7 +203,7 @@ fn create_key_file(path: &Path) -> Result<File, String> {
         .map_err(|error| format!("failed to write database key: {error}"))
 }
 
-#[cfg(not(unix))]
+#[cfg(all(not(any(target_os = "macos", target_os = "android")), not(unix)))]
 fn create_key_file(path: &Path) -> Result<File, String> {
     OpenOptions::new()
         .write(true)
@@ -70,7 +212,7 @@ fn create_key_file(path: &Path) -> Result<File, String> {
         .map_err(|error| format!("failed to write database key: {error}"))
 }
 
-#[cfg(unix)]
+#[cfg(all(not(any(target_os = "macos", target_os = "android")), unix))]
 fn set_private_permissions(path: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
     let permissions = fs::Permissions::from_mode(0o600);
@@ -78,7 +220,7 @@ fn set_private_permissions(path: &Path) -> Result<(), String> {
         .map_err(|error| format!("failed to set database key permissions: {error}"))
 }
 
-#[cfg(not(unix))]
+#[cfg(all(not(any(target_os = "macos", target_os = "android")), not(unix)))]
 fn set_private_permissions(_path: &Path) -> Result<(), String> {
     Ok(())
 }
@@ -163,6 +305,7 @@ impl DbHandle {
         }
         let key = key_source.key()?;
         let (connection, cipher_version) = open_connection(&path, &key)?;
+        key_source.on_database_opened(&key)?;
         let (tx, rx) = mpsc::channel();
         let worker = thread::Builder::new()
             .name("personal-finance-db".to_string())
@@ -589,6 +732,7 @@ fn is_encrypted(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeMap;
     use std::sync::mpsc::channel;
     use tempfile::tempdir;
 
@@ -625,6 +769,194 @@ mod tests {
             )
             .unwrap();
         result.rows[0][0].as_i64().unwrap()
+    }
+
+    type Secrets = BTreeMap<(String, String), Vec<u8>>;
+
+    #[derive(Clone, Default)]
+    struct MemoryStore {
+        secrets: Arc<Mutex<Secrets>>,
+        fail: Arc<Mutex<Option<String>>>,
+    }
+
+    impl MemoryStore {
+        fn stored_key(&self) -> Option<Vec<u8>> {
+            self.secrets
+                .lock()
+                .unwrap()
+                .get(&(
+                    "com.personal-finance.app".to_string(),
+                    "sqlcipher-db-key".to_string(),
+                ))
+                .cloned()
+        }
+    }
+
+    impl SecureStore for MemoryStore {
+        fn get_secret(&self, service: &str, user: &str) -> Result<Option<Vec<u8>>, String> {
+            if let Some(error) = self.fail.lock().unwrap().clone() {
+                return Err(error);
+            }
+            Ok(self
+                .secrets
+                .lock()
+                .unwrap()
+                .get(&(service.to_string(), user.to_string()))
+                .cloned())
+        }
+
+        fn set_secret(&self, service: &str, user: &str, secret: &[u8]) -> Result<(), String> {
+            if let Some(error) = self.fail.lock().unwrap().clone() {
+                return Err(error);
+            }
+            self.secrets
+                .lock()
+                .unwrap()
+                .insert((service.to_string(), user.to_string()), secret.to_vec());
+            Ok(())
+        }
+
+        fn delete(&self, service: &str, user: &str) -> Result<(), String> {
+            if let Some(error) = self.fail.lock().unwrap().clone() {
+                return Err(error);
+            }
+            self.secrets
+                .lock()
+                .unwrap()
+                .remove(&(service.to_string(), user.to_string()));
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn keychain_first_run_stores_random_key() {
+        let directory = tempdir().unwrap();
+        let store = MemoryStore::default();
+        let source = KeychainKeySource::with_store(Box::new(store.clone()), directory.path());
+        let key = source.key().unwrap();
+        assert_eq!(key.len(), 32);
+        assert_eq!(store.stored_key(), Some(key));
+    }
+
+    #[test]
+    fn keychain_second_run_returns_same_key() {
+        let directory = tempdir().unwrap();
+        let store = MemoryStore::default();
+        let first = KeychainKeySource::with_store(Box::new(store.clone()), directory.path())
+            .key()
+            .unwrap();
+        let second = KeychainKeySource::with_store(Box::new(store.clone()), directory.path())
+            .key()
+            .unwrap();
+        assert_eq!(first, second);
+    }
+
+    #[test]
+    fn keychain_interim_migration_deletes_db_key_after_open() {
+        let directory = tempdir().unwrap();
+        let db_key = directory.path().join("db.key");
+        let key = vec![4; 32];
+        std::fs::write(&db_key, &key).unwrap();
+        let store = MemoryStore::default();
+        let source = KeychainKeySource::with_store(Box::new(store.clone()), directory.path());
+        let database = DbHandle::open(
+            directory.path().join("finance.sqlite"),
+            &source,
+            Duration::from_secs(30),
+        )
+        .unwrap();
+        drop(database);
+        assert!(!db_key.exists());
+        assert_eq!(store.stored_key(), Some(key));
+    }
+
+    #[test]
+    fn keychain_interim_migration_does_not_delete_db_key_when_open_fails() {
+        let directory = tempdir().unwrap();
+        let db_key = directory.path().join("db.key");
+        let database_path = directory.path().join("finance.sqlite");
+        let key = vec![5; 32];
+        std::fs::write(&db_key, &key).unwrap();
+        std::fs::write(&database_path, b"not a sqlcipher database").unwrap();
+        let store = MemoryStore::default();
+        let source = KeychainKeySource::with_store(Box::new(store.clone()), directory.path());
+        assert!(DbHandle::open(database_path, &source, Duration::from_secs(30)).is_err());
+        assert!(db_key.exists());
+    }
+
+    #[test]
+    fn keychain_existing_database_without_key_anywhere_fails_without_generating() {
+        let directory = tempdir().unwrap();
+        std::fs::write(
+            directory.path().join("finance.sqlite"),
+            b"SQLite format 3\0",
+        )
+        .unwrap();
+        let store = MemoryStore::default();
+        let source = KeychainKeySource::with_store(Box::new(store.clone()), directory.path());
+        assert!(source.key().is_err());
+        assert!(store.stored_key().is_none());
+    }
+
+    #[test]
+    fn keychain_store_unavailable_fails_without_file_fallback() {
+        let directory = tempdir().unwrap();
+        let db_key = directory.path().join("db.key");
+        let store = MemoryStore::default();
+        *store.fail.lock().unwrap() = Some("secure store unavailable".to_string());
+        let source = KeychainKeySource::with_store(Box::new(store.clone()), directory.path());
+        let error = source.key().unwrap_err();
+        assert!(error.contains("secure store unavailable"));
+        assert!(!db_key.exists());
+    }
+
+    #[test]
+    fn keychain_wrong_length_secure_store_key_fails() {
+        let directory = tempdir().unwrap();
+        let store = MemoryStore::default();
+        store.secrets.lock().unwrap().insert(
+            (
+                "com.personal-finance.app".to_string(),
+                "sqlcipher-db-key".to_string(),
+            ),
+            vec![1; 31],
+        );
+        let source = KeychainKeySource::with_store(Box::new(store.clone()), directory.path());
+        assert!(source.key().is_err());
+    }
+
+    #[test]
+    fn keychain_wrong_length_interim_key_fails() {
+        let directory = tempdir().unwrap();
+        std::fs::write(directory.path().join("db.key"), vec![1; 31]).unwrap();
+        let store = MemoryStore::default();
+        let source = KeychainKeySource::with_store(Box::new(store.clone()), directory.path());
+        assert!(source.key().is_err());
+        assert!(store.stored_key().is_none());
+    }
+
+    #[test]
+    fn keychain_db_key_delete_failure_does_not_stop_startup() {
+        let directory = tempdir().unwrap();
+        let db_key = directory.path().join("db.key");
+        std::fs::create_dir(&db_key).unwrap();
+        let store = MemoryStore::default();
+        store.secrets.lock().unwrap().insert(
+            (
+                "com.personal-finance.app".to_string(),
+                "sqlcipher-db-key".to_string(),
+            ),
+            vec![8; 32],
+        );
+        let source = KeychainKeySource::with_store(Box::new(store.clone()), directory.path());
+        let database = DbHandle::open(
+            directory.path().join("finance.sqlite"),
+            &source,
+            Duration::from_secs(30),
+        )
+        .unwrap();
+        drop(database);
+        assert!(db_key.exists());
     }
 
     #[test]
