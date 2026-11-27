@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
 	<head>
 		<meta charset="UTF-8" />
 		<meta
@@ -8,6 +8,22 @@
 		/>
 		<meta name="color-scheme" content="light dark" />
 		<title>Personal Finance</title>
+		<script>
+			let theme = "dark";
+			try {
+				const saved = localStorage.getItem("theme");
+				theme =
+					saved === "system"
+						? matchMedia("(prefers-color-scheme: dark)").matches
+							? "dark"
+							: "light"
+						: saved === "light"
+							? "light"
+							: "dark";
+			} catch {}
+			document.documentElement.className = theme;
+			document.documentElement.style.colorScheme = theme;
+		</script>
 		<script>
 			document.documentElement.dataset.privacy =
 				localStorage.getItem("privacy-mode") === "on" ? "on" : "off";

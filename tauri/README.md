@@ -48,3 +48,5 @@ The APK lands in
 - `components/accounts/accounts-list.tsx` and `add-account.tsx` read the database
   or call a server action, so the shell leaves them out for now. The command menu,
   header, theme and navigation reuse the existing components unchanged.
+- `router.refresh()` is intentionally not shimmed; Phase 2 adds real route
+  revalidation.

@@ -24,7 +24,6 @@ export function useRouter() {
 				}),
 			back: () => navigate(-1),
 			forward: () => navigate(1),
-			refresh: () => navigate(0),
 		}),
 		[navigate],
 	);
