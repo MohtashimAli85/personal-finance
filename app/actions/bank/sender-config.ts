@@ -91,6 +91,9 @@ export const setBankSenderConfigEnabledAction = serverAction(
 	},
 );
 
-export const removeBankSenderConfigAction = serverAction(id, async (configId) => {
-	await removeBankSenderConfig(configId);
-});
+export const removeBankSenderConfigAction = serverAction(
+	id,
+	async (configId) => {
+		await removeBankSenderConfig(configId);
+	},
+);

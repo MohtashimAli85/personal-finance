@@ -223,7 +223,10 @@ describe("goal records", () => {
 			name: "Phone",
 			targetAmount: 100,
 		});
-		await goalLib.updateGoalRecord(id, { name: "New phone", targetAmount: 200 });
+		await goalLib.updateGoalRecord(id, {
+			name: "New phone",
+			targetAmount: 200,
+		});
 		const goal = (await goalLib.getGoals({ month: "2026-10" })).find(
 			(item) => item.id === id,
 		);

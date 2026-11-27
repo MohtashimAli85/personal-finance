@@ -209,7 +209,9 @@ export interface GoalRecordInput {
 	notes?: string | null;
 }
 
-export async function createGoalRecord(input: GoalRecordInput): Promise<string> {
+export async function createGoalRecord(
+	input: GoalRecordInput,
+): Promise<string> {
 	const name = input.name.trim();
 	if (!name) throw new GoalError("Goal name is required.");
 	if (!(input.targetAmount > 0)) {

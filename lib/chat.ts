@@ -37,11 +37,7 @@ export async function getChat(
 
 export async function ensureChat(id: string, executor: Executor = db) {
 	if (!CHAT_ID_RE.test(id)) throw new Error("Invalid chat id");
-	await executor
-		.insert(chats)
-		.values({ id })
-		.onConflictDoNothing()
-		.run();
+	await executor.insert(chats).values({ id }).onConflictDoNothing().run();
 }
 
 export async function loadChatMessages(

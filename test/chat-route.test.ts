@@ -143,7 +143,7 @@ describe("POST /api/chat", () => {
 		expect(body).toContain("You saved 140,000 last month.");
 		expect(groq.doStreamCalls).toHaveLength(1);
 
-		const saved = (await chatStore.loadChatMessages("chat-fallback"));
+		const saved = await chatStore.loadChatMessages("chat-fallback");
 		expect(saved.map((m) => m.role)).toEqual(["user", "assistant"]);
 		expect(saved[1].metadata?.model).toBe("gemini-3.5-flash");
 
@@ -200,7 +200,7 @@ describe("POST /api/chat", () => {
 		const goalsBefore = await ctx.db.select().from(ctx.schema.goals).all();
 		expect(goalsBefore.some((g) => g.name === "Route Laptop")).toBe(false);
 
-		const messages = (await chatStore.loadChatMessages("chat-approval"));
+		const messages = await chatStore.loadChatMessages("chat-approval");
 		const assistant = messages[messages.length - 1];
 		const part = assistant.parts.find(
 			(p) => p.type === "tool-createSavingsGoal",
@@ -215,9 +215,9 @@ describe("POST /api/chat", () => {
 
 		const second = await post("chat-approval", messages);
 		expect(second.body).toContain("Done - your laptop goal is set up.");
-		const goal = (
-			await ctx.db.select().from(ctx.schema.goals).all()
-		).find((g) => g.name === "Route Laptop");
+		const goal = (await ctx.db.select().from(ctx.schema.goals).all()).find(
+			(g) => g.name === "Route Laptop",
+		);
 		expect(goal?.target_amount).toBe(120_000_00);
 	});
 
@@ -314,7 +314,7 @@ describe("chat store", () => {
 				onlyIfCurrent: true,
 			}),
 		).toBe(false);
-		expect((await chatStore.loadChatMessages("chat-stale"))).toHaveLength(2);
+		expect(await chatStore.loadChatMessages("chat-stale")).toHaveLength(2);
 	});
 
 	it("doesn't bring back a deleted chat", async () => {
@@ -325,6 +325,6 @@ describe("chat store", () => {
 				onlyIfCurrent: true,
 			}),
 		).toBe(false);
-		expect((await chatStore.getChat("chat-deleted"))).toBeNull();
+		expect(await chatStore.getChat("chat-deleted")).toBeNull();
 	});
 });

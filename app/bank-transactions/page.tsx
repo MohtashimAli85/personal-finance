@@ -14,12 +14,14 @@ export const metadata: Metadata = {
 };
 
 export default async function BankTransactionsPage() {
-	const [mailStatus, transactions, senderConfigs, unparsed] = await Promise.all([
-		getMailStatus(),
-		getBankTransactions(),
-		getBankSenderConfigs(),
-		listUnparsedBankEmailsAction(),
-	]);
+	const [mailStatus, transactions, senderConfigs, unparsed] = await Promise.all(
+		[
+			getMailStatus(),
+			getBankTransactions(),
+			getBankSenderConfigs(),
+			listUnparsedBankEmailsAction(),
+		],
+	);
 
 	return (
 		<BankTransactionsClient

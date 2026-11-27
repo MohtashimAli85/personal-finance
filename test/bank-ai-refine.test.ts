@@ -146,7 +146,10 @@ describe("AI refine pass", () => {
 
 	it("only renames an accepted row", async () => {
 		await regexImport();
-		await ctx.db.update(ctx.schema.transactions).set({ status: "cleared" }).run();
+		await ctx.db
+			.update(ctx.schema.transactions)
+			.set({ status: "cleared" })
+			.run();
 
 		useModel(
 			aiReply({

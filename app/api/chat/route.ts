@@ -60,7 +60,8 @@ export async function POST(request: Request) {
 	const keySources = new Map(
 		await Promise.all(
 			[...new Set(models.map((model) => model.provider))].map(
-				async (provider) => [provider, await getApiKeySource(provider)] as const,
+				async (provider) =>
+					[provider, await getApiKeySource(provider)] as const,
 			),
 		),
 	);
@@ -117,7 +118,10 @@ export async function POST(request: Request) {
 				return undefined;
 			},
 			onError: (error) =>
-				describeChatError(error, (provider) => keySources.get(provider) ?? "none"),
+				describeChatError(
+					error,
+					(provider) => keySources.get(provider) ?? "none",
+				),
 			onEnd: ({ messages: finalMessages }) => {
 				void saveChatMessages(chatId, finalMessages, { onlyIfCurrent: true });
 			},

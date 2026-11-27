@@ -53,11 +53,16 @@ export async function getBankSenderConfigs(
 export async function getEnabledBankSenderConfigs(
 	executor: Executor = db,
 ): Promise<BankSenderConfig[]> {
-	return (await getBankSenderConfigs(executor)).filter((config) => config.enabled);
+	return (await getBankSenderConfigs(executor)).filter(
+		(config) => config.enabled,
+	);
 }
 
 /** Finds an account by name or creates it (on-budget, zero balance). */
-async function ensureAccountId(name: string, executor: Executor): Promise<string> {
+async function ensureAccountId(
+	name: string,
+	executor: Executor,
+): Promise<string> {
 	const trimmed = name.trim();
 	const existing = await executor
 		.select({ id: accounts.id })

@@ -43,11 +43,9 @@ export const syncBankTransactions = serverAction(z.void(), async () => {
 	}
 	// Re-derives over every stored email, not just the unprocessed ones, so a
 	// mis-parsed description from an earlier run is repaired too.
-	const payload = await importEmailTransactions(
-		await getAllEmails(),
-		configs,
-		{ repairDescriptions: true },
-	);
+	const payload = await importEmailTransactions(await getAllEmails(), configs, {
+		repairDescriptions: true,
+	});
 	return { success: true, payload };
 });
 
