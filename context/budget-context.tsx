@@ -23,7 +23,10 @@ interface BudgetViewPrefs {
 type BudgetContextType = Omit<BudgetProviderProps, "groups"> &
 	ReturnType<typeof useShowHidden> &
 	ReturnType<typeof useCollapsedGroups> &
-	ReturnType<typeof useGroupDrag> & { orderedGroups: BudgetGroup[] };
+	ReturnType<typeof useGroupDrag> & {
+		orderedGroups: BudgetGroup[];
+		reorderGroups: (ids: string[]) => void;
+	};
 
 const BudgetContext = createContext<BudgetContextType>({} as BudgetContextType);
 
@@ -49,6 +52,7 @@ const BudgetProvider = ({
 				...collapsed,
 				...drag,
 				orderedGroups: order.orderedGroups,
+				reorderGroups: order.reorder,
 			}}
 		>
 			{children}

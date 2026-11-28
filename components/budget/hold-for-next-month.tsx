@@ -30,8 +30,14 @@ export default function HoldForNextMonth({
 						value={amount}
 						onChange={setAmount}
 						aria-label="Amount to hold"
+						className="h-11 min-h-11 md:h-8 md:min-h-0"
 					/>
-					<Button type="submit" size="sm" disabled={isPending}>
+					<Button
+						type="submit"
+						size="sm"
+						className="h-11 min-h-11 md:h-8 md:min-h-0"
+						disabled={isPending}
+					>
 						Hold for next month
 					</Button>
 				</form>
@@ -40,7 +46,7 @@ export default function HoldForNextMonth({
 				<Button
 					variant="outline"
 					size="sm"
-					className="w-full"
+					className="h-11 min-h-11 w-full md:h-8 md:min-h-0"
 					disabled={isPending}
 					onClick={reset}
 				>

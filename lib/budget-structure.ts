@@ -254,3 +254,24 @@ export async function deleteBudgetCategory(
 		await tx.delete(categories).where(eq(categories.id, category.id)).run();
 	});
 }
+
+export async function setCategoryHidden(categoryId: string, hidden: boolean) {
+	const updated = await db
+		.update(categories)
+		.set({ hidden })
+		.where(eq(categories.id, categoryId))
+		.returning({ id: categories.id })
+		.get();
+	if (!updated) throw new UserError("Category not found.");
+}
+
+export async function setGroupHidden(groupId: string, hidden: boolean) {
+	await withTransaction(async (tx) => {
+		await requireExpenseGroup(groupId, tx);
+		await tx
+			.update(category_group)
+			.set({ hidden })
+			.where(eq(category_group.id, groupId))
+			.run();
+	});
+}

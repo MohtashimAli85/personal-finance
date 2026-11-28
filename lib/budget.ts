@@ -1,7 +1,12 @@
 import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { getGroupedCategories } from "@/lib/category";
-import { getMonthRange, isMonthKey, monthsBetween } from "@/lib/date";
+import {
+	getMonthRange,
+	isMonthKey,
+	monthsBetween,
+	prevMonthKey,
+} from "@/lib/date";
 import { db, type Executor, withTransaction } from "@/lib/db";
 import {
 	accounts,
@@ -314,4 +319,35 @@ export async function copyBudgetFromMonth(
 		}
 	});
 	return copied;
+}
+
+export async function getCategoryBudgetSuggestions(
+	categoryId: string,
+	month: string,
+): Promise<{ lastMonth: number; avg3Months: number }> {
+	if (!isMonthKey(month)) throw new Error(`Invalid month key: ${month}`);
+	const months = [1, 2, 3].map((n) => {
+		let m = month;
+		for (let i = 0; i < n; i++) m = prevMonthKey(m);
+		return m;
+	});
+	const rows = await db
+		.select({
+			month: monthly_budgets.month,
+			amount: monthly_budgets.amount,
+		})
+		.from(monthly_budgets)
+		.where(
+			and(
+				eq(monthly_budgets.category_id, categoryId),
+				sql`${monthly_budgets.month} in ${months}`,
+			),
+		)
+		.all();
+	const byMonth = new Map(rows.map((r) => [r.month, r.amount]));
+	const lastMonth = byMonth.get(months[0]) ?? 0;
+	const avg3Months = Math.round(
+		months.reduce((sum, m) => sum + (byMonth.get(m) ?? 0), 0) / 3,
+	);
+	return { lastMonth, avg3Months };
 }

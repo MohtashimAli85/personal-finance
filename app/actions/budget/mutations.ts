@@ -1,7 +1,11 @@
 "use server";
 
 import { z } from "zod";
-import { copyBudgetFromMonth, getCategoryGoalName } from "@/lib/budget";
+import {
+	copyBudgetFromMonth,
+	getCategoryBudgetSuggestions as getCategoryBudgetSuggestionsFromDb,
+	getCategoryGoalName,
+} from "@/lib/budget";
 import * as amounts from "@/lib/budget-mutations";
 import * as structure from "@/lib/budget-structure";
 import { prevMonthKey } from "@/lib/date";
@@ -115,3 +119,27 @@ export const deleteBudgetCategory = serverAction(
 export async function getCategoryGoal(categoryId: string) {
 	return await getCategoryGoalName(id.parse(categoryId));
 }
+
+export async function getCategoryBudgetSuggestions(
+	categoryId: string,
+	month: string,
+) {
+	return await getCategoryBudgetSuggestionsFromDb(
+		id.parse(categoryId),
+		monthKey.parse(month),
+	);
+}
+
+export const setCategoryHidden = serverAction(
+	z.object({ categoryId: id, hidden: z.boolean() }),
+	async ({ categoryId, hidden }) => {
+		await structure.setCategoryHidden(categoryId, hidden);
+	},
+);
+
+export const setGroupHidden = serverAction(
+	z.object({ groupId: id, hidden: z.boolean() }),
+	async ({ groupId, hidden }) => {
+		await structure.setGroupHidden(groupId, hidden);
+	},
+);

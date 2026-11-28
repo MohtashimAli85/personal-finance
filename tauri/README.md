@@ -127,14 +127,14 @@ Mechanical mobile audit (390x844, light/dark, seeded routes/sheets). Findings: `
 
 A phase is finished only when its screens are in GATED.
 
-Gated screens: mobile-shell, transactions, transactions-account, quick-add-drawer, add-account-sheet, transaction-add-sheet, transaction-edit-sheet, transaction-category-sheet, filter-sheet, sort-sheet, account-switcher-sheet, settings-go-to.
+Gated screens: mobile-shell, transactions, transactions-account, quick-add-drawer, add-account-sheet, transaction-add-sheet, transaction-edit-sheet, transaction-category-sheet, filter-sheet, sort-sheet, account-switcher-sheet, settings-go-to, budget, budget-to-budget-drawer, budget-category-drawer, budget-group-drawer, budget-month-drawer, budget-menu-drawer, budget-add-group-drawer, budget-add-category-drawer.
 
 ### Gated
 
 | Severity | Count |
 | --- | ---: |
 | Fail | 0 |
-| Warn | 36 |
+| Warn | 78 |
 
 ### Known gaps (temporary)
 
@@ -145,7 +145,6 @@ Gated screens: mobile-shell, transactions, transactions-account, quick-add-drawe
 | route | fail | warn |
 |---|---:|---:|
 | bank-transactions | 2 | 0 |
-| budget | 62 | 22 |
 | dashboard | 6 | 16 |
 | goals | 4 | 8 |
 | settings | 2 | 0 |

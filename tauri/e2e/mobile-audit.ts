@@ -13,6 +13,14 @@ export const GATED = [
 	"sort-sheet",
 	"account-switcher-sheet",
 	"settings-go-to",
+	"budget",
+	"budget-to-budget-drawer",
+	"budget-category-drawer",
+	"budget-group-drawer",
+	"budget-month-drawer",
+	"budget-menu-drawer",
+	"budget-add-group-drawer",
+	"budget-add-category-drawer",
 ] as const;
 
 export type SmallTarget = {
