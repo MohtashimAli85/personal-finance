@@ -4,12 +4,12 @@ import { createFallbackModel } from "@/lib/ai/fallback";
 import { availableModels } from "@/lib/ai/models";
 import { installedLocalModel, localModelPath } from "@/lib/local-ai/model-file";
 import { promptLocalModel } from "@/lib/local-ai/session";
-
-const SYSTEM =
-	"You file a personal finance transaction. Pick the one budget category that fits what the user describes best. Use only the categories listed.";
-
-const promptFor = (text: string, names: string[]) =>
-	`Categories: ${names.join(", ")}\nTransaction: ${text}`;
+import {
+	parseQuickAddCategoryResult,
+	QUICK_ADD_CATEGORY_SYSTEM,
+	quickAddCategoryPrompt,
+	quickAddCategorySchema,
+} from "./category-prompt";
 
 /** Returns the category name an AI picked for `text`, or null when no AI is
  * set up. A cloud key is preferred; otherwise the on-device model answers. */
@@ -22,8 +22,8 @@ export async function pickCategory(
 		const inputSchema = z.object({ category: z.enum(names) });
 		const { toolCalls } = await generateText({
 			model: createFallbackModel(models),
-			system: SYSTEM,
-			prompt: promptFor(text, names),
+			system: QUICK_ADD_CATEGORY_SYSTEM,
+			prompt: quickAddCategoryPrompt(text, names),
 			tools: {
 				addTransaction: tool({
 					description: "Add the transaction under one budget category",
@@ -38,9 +38,9 @@ export async function pickCategory(
 	const local = installedLocalModel();
 	if (!local) return null;
 	const answer = await promptLocalModel(localModelPath(local), {
-		system: SYSTEM,
-		prompt: promptFor(text, names),
-		schema: { type: "object", properties: { category: { enum: names } } },
+		system: QUICK_ADD_CATEGORY_SYSTEM,
+		prompt: quickAddCategoryPrompt(text, names),
+		schema: quickAddCategorySchema(names),
 	});
-	return answer.category;
+	return parseQuickAddCategoryResult(answer, names);
 }

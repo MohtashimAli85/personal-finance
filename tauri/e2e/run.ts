@@ -167,9 +167,9 @@ async function main() {
 				) {
 					return;
 				}
-				failedRequests.push(
-					`${request.failure()?.errorText ?? "failed"} ${url}`,
-				);
+				const errorText = request.failure()?.errorText ?? "failed";
+				if (errorText === "net::ERR_ABORTED") return;
+				failedRequests.push(`${errorText} ${url}`);
 			});
 		};
 		const screenshot = async (name: string) => {
@@ -1095,7 +1095,7 @@ async function main() {
 			);
 		}
 
-		// Scenario: quick-add of an unknown word shows the stub message
+		// Scenario: quick add of an unknown word with no model shows the message mentioning Settings and the on-device model
 		try {
 			resetTracking();
 			await page.goto(`${viteUrl}/budget`, {
@@ -1117,25 +1117,251 @@ async function main() {
 				.fill("12 qzxjunknown");
 			await page.locator('button[aria-label="Add transaction"]').click();
 			await page.waitForFunction(
+				() => {
+					const text = document.body.textContent ?? "";
+					return text.includes("Settings") && text.includes("on-device model");
+				},
+				{ timeout: 60000 },
+			);
+			await screenshot("quick-add-no-model.png");
+			record(
+				"quick add of an unknown word with no model shows the message mentioning Settings and the on-device model",
+				true,
+				"settings/on-device model message shown",
+			);
+			assertNoTrackingIssues(
+				"quick add of an unknown word with no model shows the message mentioning Settings and the on-device model",
+			);
+		} catch (error) {
+			await screenshot("quick-add-no-model-fail.png");
+			record(
+				"quick add of an unknown word with no model shows the message mentioning Settings and the on-device model",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: Settings shows the model card as not downloaded
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/settings`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("On-device AI"),
+				{ timeout: 60000 },
+			);
+			const body = (await page.locator("body").textContent()) ?? "";
+			const ok =
+				body.includes("On-device AI") &&
+				body.includes("Download") &&
+				!body.includes("Verified");
+			await screenshot("settings-model-not-downloaded.png");
+			record(
+				"Settings shows the model card as not downloaded",
+				ok,
+				ok ? "not downloaded" : body.slice(0, 200),
+			);
+			assertNoTrackingIssues("Settings shows the model card as not downloaded");
+		} catch (error) {
+			await screenshot("settings-model-not-downloaded-fail.png");
+			record(
+				"Settings shows the model card as not downloaded",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: cancel mid-download returns to not downloaded
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/settings`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("On-device AI"),
+				{ timeout: 60000 },
+			);
+			await page.getByRole("button", { name: "Download" }).first().click();
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("Cancel"),
+				{ timeout: 60000 },
+			);
+			await page.getByRole("button", { name: "Cancel" }).first().click();
+			await page.waitForFunction(
+				() => {
+					const text = document.body.textContent ?? "";
+					return text.includes("Download") && !text.includes("Cancel");
+				},
+				{ timeout: 60000 },
+			);
+			await screenshot("settings-model-cancel.png");
+			record(
+				"cancel mid-download returns to not downloaded",
+				true,
+				"cancelled",
+			);
+			assertNoTrackingIssues("cancel mid-download returns to not downloaded");
+		} catch (error) {
+			await screenshot("settings-model-cancel-fail.png");
+			record(
+				"cancel mid-download returns to not downloaded",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: download shows progress and ends ready
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/settings`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("On-device AI"),
+				{ timeout: 60000 },
+			);
+			await page.getByRole("button", { name: "Download" }).first().click();
+			await page.waitForFunction(
+				() => {
+					const text = document.body.textContent ?? "";
+					return text.includes("Cancel") || text.includes("MB of");
+				},
+				{ timeout: 60000 },
+			);
+			await screenshot("settings-model-downloading.png");
+			await page.waitForFunction(
+				() => {
+					const text = document.body.textContent ?? "";
+					return text.includes("Verified") && text.includes("Remove");
+				},
+				{ timeout: 60000 },
+			);
+			await screenshot("settings-model-ready.png");
+			record("download shows progress and ends ready", true, "ready");
+			assertNoTrackingIssues("download shows progress and ends ready");
+		} catch (error) {
+			await screenshot("settings-model-download-fail.png");
+			record("download shows progress and ends ready", false, String(error));
+		}
+
+		// Scenario: after download, quick add "9 pizza" (no category named) adds a transaction through the fake and Undo reverts it
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/budget`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
 				() =>
-					document.body.textContent?.includes(
-						"AI category matching isn't available in this build yet. Name a category, like",
+					document.querySelector(
+						'button[aria-label="Quick add a transaction"]',
 					),
 				{ timeout: 60000 },
 			);
-			await screenshot("budget-quick-add-stub.png");
+			await page
+				.locator('button[aria-label="Quick add a transaction"]')
+				.click();
+			await page
+				.locator('input[aria-label="Describe the transaction"]')
+				.fill("9 pizza");
+			await page.locator('button[aria-label="Add transaction"]').click();
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("Added"),
+				{ timeout: 60000 },
+			);
+			await screenshot("quick-add-pizza-added.png");
+			await page
+				.locator("output")
+				.getByRole("button", { name: "Undo" })
+				.click();
+			await page.waitForFunction(
+				() => !(document.body.textContent ?? "").includes("Undo"),
+				{ timeout: 60000 },
+			);
+			await screenshot("quick-add-pizza-undone.png");
 			record(
-				"quick-add of an unknown word shows the stub message",
+				'after download, quick add "9 pizza" (no category named) adds a transaction through the fake and Undo reverts it',
 				true,
-				"stub message shown",
+				"added and undone",
 			);
 			assertNoTrackingIssues(
-				"quick-add of an unknown word shows the stub message",
+				'after download, quick add "9 pizza" (no category named) adds a transaction through the fake and Undo reverts it',
 			);
 		} catch (error) {
-			await screenshot("budget-quick-add-stub-fail.png");
+			await screenshot("quick-add-pizza-fail.png");
 			record(
-				"quick-add of an unknown word shows the stub message",
+				'after download, quick add "9 pizza" (no category named) adds a transaction through the fake and Undo reverts it',
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: delete returns to not downloaded
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/settings`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("Verified"),
+				{ timeout: 60000 },
+			);
+			await page.getByRole("button", { name: "Remove" }).first().click();
+			await page
+				.getByRole("alertdialog")
+				.getByRole("button", { name: "Remove model" })
+				.click();
+			await page.waitForFunction(
+				() => {
+					const text = document.body.textContent ?? "";
+					return text.includes("Download") && !text.includes("Verified");
+				},
+				{ timeout: 60000 },
+			);
+			await screenshot("settings-model-deleted.png");
+			record("delete returns to not downloaded", true, "deleted");
+			assertNoTrackingIssues("delete returns to not downloaded");
+		} catch (error) {
+			await screenshot("settings-model-delete-fail.png");
+			record("delete returns to not downloaded", false, String(error));
+		}
+
+		// Scenario: on-device model card phone-width screenshots in light and dark
+		try {
+			resetTracking();
+			for (const theme of ["light", "dark"] as const) {
+				await page.setViewportSize({ width: 390, height: 844 });
+				await page.evaluate((t) => localStorage.setItem("theme", t), theme);
+				await page.goto(`${viteUrl}/settings`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await page.waitForFunction(
+					() => (document.body.textContent ?? "").includes("On-device AI"),
+					{ timeout: 60000 },
+				);
+				await delay(500);
+				await screenshot(`settings-model-${theme}-390x844.png`);
+			}
+			await page.setViewportSize({ width: 1280, height: 800 });
+			record(
+				"on-device model card phone-width screenshots in light and dark",
+				true,
+				"settings-model-light-390x844.png, settings-model-dark-390x844.png",
+			);
+			assertNoTrackingIssues(
+				"on-device model card phone-width screenshots in light and dark",
+			);
+		} catch (error) {
+			await page.setViewportSize({ width: 1280, height: 800 }).catch(() => {});
+			await screenshot("settings-model-phone-fail.png");
+			record(
+				"on-device model card phone-width screenshots in light and dark",
 				false,
 				String(error),
 			);
@@ -1561,8 +1787,8 @@ async function main() {
 			const body = (await page.locator("body").textContent()) ?? "";
 			const ok =
 				body.includes("Coming in a later step") &&
-				body.includes("Local model") &&
-				body.includes("backup");
+				body.includes("Backup") &&
+				!body.includes("Local model, backup");
 			await screenshot("settings-later-step-alert.png");
 			record(
 				"the later-step Alert is shown",

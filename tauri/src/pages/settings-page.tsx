@@ -11,6 +11,7 @@ import ProviderCard from "@/components/settings/provider-card";
 import { PROVIDERS } from "@/components/settings/providers";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { loadSettingsPage, type SettingsPageData } from "@/lib/views/settings";
+import LocalModelCard from "../components/local-model-card";
 
 export async function loader() {
 	return loadSettingsPage();
@@ -72,6 +73,7 @@ export default function SettingsPage() {
 						canTest={false}
 					/>
 				))}
+				<LocalModelCard />
 			</PageSection>
 
 			<Alert>
@@ -79,8 +81,8 @@ export default function SettingsPage() {
 				<AlertTitle>Coming in a later step</AlertTitle>
 				<AlertDescription>
 					<p>
-						Local model, backup, restore, Actual Budget import, and erase data
-						are not available in this app yet.
+						Backup, restore, Actual Budget import, and erase data are not
+						available in this app yet.
 					</p>
 				</AlertDescription>
 			</Alert>

@@ -417,23 +417,25 @@ mod tests {
         LlmState::with_idle_timeout(dir.to_path_buf(), Duration::from_millis(50))
     }
 
-    fn serve_bytes(body: Vec<u8>, delay: Duration) -> String {
+    fn serve_bytes(body: Vec<u8>, initial_delay: Duration, chunk_delay: Duration) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
         thread::spawn(move || {
             if let Ok((mut stream, _)) = listener.accept() {
                 let mut buf = [0u8; 1024];
                 let _ = stream.read(&mut buf);
-                if delay > Duration::ZERO {
-                    thread::sleep(delay);
+                if !initial_delay.is_zero() {
+                    thread::sleep(initial_delay);
                 }
                 let response = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len());
                 let _ = stream.write_all(response.as_bytes());
-                for chunk in body.chunks(2) {
-                    let _ = stream.write_all(chunk);
+                for chunk in body.chunks(16 * 1024) {
+                    if stream.write_all(chunk).is_err() {
+                        return;
+                    }
                     let _ = stream.flush();
-                    if delay > Duration::ZERO {
-                        thread::sleep(Duration::from_millis(5));
+                    if !chunk_delay.is_zero() {
+                        thread::sleep(chunk_delay);
                     }
                 }
             }
@@ -525,7 +527,7 @@ mod tests {
     async fn download_hash_mismatch_cleans_up() {
         let dir = tempdir().unwrap();
         let body = b"abcd".to_vec();
-        let url = serve_bytes(body.clone(), Duration::ZERO);
+        let url = serve_bytes(body.clone(), Duration::ZERO, Duration::ZERO);
         let model = ModelEntry {
             id: "test-model",
             name: "Test",
@@ -548,7 +550,7 @@ mod tests {
     async fn download_size_mismatch_cleans_up() {
         let dir = tempdir().unwrap();
         let body = b"abcd".to_vec();
-        let url = serve_bytes(body.clone(), Duration::ZERO);
+        let url = serve_bytes(body.clone(), Duration::ZERO, Duration::ZERO);
         let model = ModelEntry {
             id: "test-model-size",
             name: "Test",
@@ -570,8 +572,8 @@ mod tests {
     #[tokio::test]
     async fn second_download_returns_running_status() {
         let dir = tempdir().unwrap();
-        let body = vec![7u8; 256 * 1024];
-        let url = serve_bytes(body.clone(), Duration::from_millis(200));
+        let body = vec![7u8; 128 * 1024];
+        let url = serve_bytes(body.clone(), Duration::ZERO, Duration::from_millis(30));
         let sha = super::download::sha256_file(&{
             let p = dir.path().join("src.bin");
             fs::write(&p, &body).unwrap();
@@ -607,8 +609,8 @@ mod tests {
     #[tokio::test]
     async fn cancel_download_removes_part() {
         let dir = tempdir().unwrap();
-        let body = vec![1u8; 1024 * 1024];
-        let url = serve_bytes(body.clone(), Duration::from_millis(300));
+        let body = vec![1u8; 128 * 1024];
+        let url = serve_bytes(body.clone(), Duration::ZERO, Duration::from_millis(30));
         let sha = super::download::sha256_file(&{
             let p = dir.path().join("src.bin");
             fs::write(&p, &body).unwrap();

@@ -95,6 +95,47 @@ async function main() {
 	}
 
 	const secrets = new Map<string, string>();
+	const llmModel = {
+		id: "qwen2.5-0.5b-instruct-q4_k_m",
+		name: "Qwen2.5 0.5B Instruct Q4_K_M",
+		fileName: "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+		sizeBytes: 491_400_032,
+	};
+	type LlmModelState =
+		| { status: "not_downloaded" }
+		| {
+				status: "downloading";
+				bytesDownloaded: number;
+				totalBytes: number;
+		  }
+		| { status: "ready" }
+		| { status: "loaded" };
+	let llmState: LlmModelState = { status: "not_downloaded" };
+	let llmCancel = false;
+	let llmDownloadPromise: Promise<void> | null = null;
+
+	const llmStatus = () => ({
+		models: [{ ...llmModel, state: llmState }],
+	});
+
+	const runLlmDownload = async () => {
+		llmCancel = false;
+		const total = llmModel.sizeBytes;
+		const steps = 20;
+		for (let i = 1; i <= steps; i++) {
+			if (llmCancel) {
+				llmState = { status: "not_downloaded" };
+				return;
+			}
+			llmState = {
+				status: "downloading",
+				bytesDownloaded: Math.round((total * i) / steps),
+				totalBytes: total,
+			};
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		}
+		llmState = { status: "ready" };
+	};
 
 	const server = createServer(async (req, res) => {
 		res.setHeader("Access-Control-Allow-Origin", "*");
@@ -187,6 +228,74 @@ async function main() {
 					}
 					secrets.delete(name);
 					result = null;
+					break;
+				}
+				case "llm_status":
+					result = llmStatus();
+					break;
+				case "llm_download": {
+					const modelId = cmdArgs?.modelId;
+					if (modelId !== llmModel.id) throw new Error("unknown model");
+					if (llmState.status === "ready" || llmState.status === "loaded") {
+						result = { ...llmModel, state: llmState };
+						break;
+					}
+					if (!llmDownloadPromise) {
+						llmDownloadPromise = runLlmDownload().finally(() => {
+							llmDownloadPromise = null;
+						});
+					}
+					await llmDownloadPromise;
+					result = { ...llmModel, state: llmState };
+					break;
+				}
+				case "llm_cancel_download": {
+					const modelId = cmdArgs?.modelId;
+					if (modelId !== llmModel.id) throw new Error("unknown model");
+					llmCancel = true;
+					if (llmDownloadPromise) await llmDownloadPromise;
+					result = { ...llmModel, state: llmState };
+					break;
+				}
+				case "llm_delete": {
+					const modelId = cmdArgs?.modelId;
+					if (modelId !== llmModel.id) throw new Error("unknown model");
+					if (llmState.status === "downloading") {
+						throw new Error("model download is in progress");
+					}
+					llmState = { status: "not_downloaded" };
+					result = { ...llmModel, state: llmState };
+					break;
+				}
+				case "llm_unload": {
+					const modelId = cmdArgs?.modelId;
+					if (modelId !== llmModel.id) throw new Error("unknown model");
+					if (llmState.status === "loaded") {
+						llmState = { status: "ready" };
+					}
+					result = { ...llmModel, state: llmState };
+					break;
+				}
+				case "llm_complete_json": {
+					const modelId = cmdArgs?.modelId;
+					if (modelId !== llmModel.id) throw new Error("unknown model");
+					if (llmState.status === "not_downloaded") {
+						throw new Error("model not downloaded");
+					}
+					if (llmState.status === "downloading") {
+						throw new Error("model download is in progress");
+					}
+					llmState = { status: "loaded" };
+					const prompt = String(cmdArgs?.prompt ?? "");
+					const schema = cmdArgs?.schema as {
+						properties?: { category?: { enum?: string[] } };
+					};
+					const names = schema?.properties?.category?.enum ?? [];
+					const picked =
+						names.find((name) =>
+							prompt.toLowerCase().includes(name.toLowerCase()),
+						) ?? names[0];
+					result = JSON.stringify({ category: picked });
 					break;
 				}
 				default:

@@ -30,6 +30,13 @@ export default defineConfig({
 								"src/shims/tauri-core.ts",
 							),
 						},
+						{
+							find: "@tauri-apps/api/event",
+							replacement: path.resolve(
+								import.meta.dirname,
+								"src/shims/tauri-event.ts",
+							),
+						},
 					]
 				: []),
 			{

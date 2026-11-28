@@ -1,4 +1,6 @@
+import { invoke } from "@tauri-apps/api/core";
 import { ThemeProvider } from "next-themes";
+import { useEffect } from "react";
 import { Outlet, useLoaderData } from "react-router";
 import AppHeader from "@/components/header/app-header";
 import AppSidebar from "@/components/sidebar/app-sidebar";
@@ -18,8 +20,46 @@ export async function loader() {
 	return { accounts, groupedCategories };
 }
 
+function useUnloadLlmOnHide() {
+	useEffect(() => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const unload = async () => {
+			try {
+				const status = await invoke<{
+					models: { id: string; state: { status: string } }[];
+				}>("llm_status");
+				await Promise.all(
+					status.models
+						.filter((model) => model.state.status === "loaded")
+						.map((model) => invoke("llm_unload", { modelId: model.id })),
+				);
+			} catch {
+				// best-effort
+			}
+		};
+		const onVisibilityChange = () => {
+			if (document.visibilityState === "hidden") {
+				timer = setTimeout(() => {
+					void unload();
+				}, 60_000);
+				return;
+			}
+			if (timer) {
+				clearTimeout(timer);
+				timer = undefined;
+			}
+		};
+		document.addEventListener("visibilitychange", onVisibilityChange);
+		return () => {
+			document.removeEventListener("visibilitychange", onVisibilityChange);
+			if (timer) clearTimeout(timer);
+		};
+	}, []);
+}
+
 export default function AppLayout() {
 	const data = useLoaderData() as Awaited<ReturnType<typeof loader>>;
+	useUnloadLlmOnHide();
 	return (
 		<ThemeProvider
 			attribute="class"
