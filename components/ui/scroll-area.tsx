@@ -23,7 +23,7 @@ function ScrollArea({
         data-slot="scroll-area-viewport"
         className="size-full overflow-auto rounded-[inherit] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        <ScrollAreaPrimitive.Content data-slot="scroll-area-content" className="w-full min-w-0">
+        <ScrollAreaPrimitive.Content data-slot="scroll-area-content" className="w-full" style={{ minWidth: 0 }}>
           {children}
         </ScrollAreaPrimitive.Content>
       </ScrollAreaPrimitive.Viewport>
