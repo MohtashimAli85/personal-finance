@@ -50,7 +50,7 @@ export default function DashboardMobileScreen({
 			: null;
 
 	return (
-		<PageContainer className="gap-4">
+		<PageContainer className="gap-3">
 			<PageHeader
 				title="Dashboard"
 				description={`Your money in ${monthYear}`}

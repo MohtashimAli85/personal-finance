@@ -145,7 +145,7 @@ export default function SettingsPage() {
 
 	if (active) {
 		return (
-			<PageContainer className="gap-4">
+			<PageContainer className="gap-3">
 				<Link
 					to="/settings"
 					className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground"
@@ -160,7 +160,7 @@ export default function SettingsPage() {
 	}
 
 	return (
-		<PageContainer className="gap-4">
+		<PageContainer className="gap-3">
 			<PageHeader title="Settings" />
 			<MobileSettingsGoTo />
 			<Card className="gap-0 py-1">
