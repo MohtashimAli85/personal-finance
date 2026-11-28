@@ -313,10 +313,13 @@ fn check_source_migrations(
     let source_migrations = read_migrations(connection, "old", MIGRATIONS_TABLE)?;
     let target_migrations = read_migrations(connection, "main", MIGRATIONS_TABLE)?;
     for migration in &source_migrations {
-        if !target_migrations.contains(migration) {
+        let known = target_migrations
+            .iter()
+            .any(|target| target.created_at == migration.created_at);
+        if !known {
             return Err(format!(
-                "source has migration {} target doesn't know; newer source migrations are not supported",
-                migration.hash
+                "source has migration created at {:?} that target doesn't know; newer source migrations are not supported",
+                migration.created_at
             ));
         }
     }
