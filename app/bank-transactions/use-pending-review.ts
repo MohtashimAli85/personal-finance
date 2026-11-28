@@ -8,14 +8,15 @@ import type { BankTransactionRow } from "@/lib/bank-transaction";
 
 export function usePendingReview(
 	transactions: BankTransactionRow[],
-	startTransition: TransitionStartFunction,
+	_startTransition: TransitionStartFunction,
 ) {
 	const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
 	const [acceptCategory, setAcceptCategory] = useState<Record<string, string>>(
 		{},
 	);
+	const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
 	const pendingTransactions = transactions.filter(
-		(t) => t.status === "pending",
+		(t) => t.status === "pending" && !removedIds.has(t.id),
 	);
 
 	const categoryFor = (t: BankTransactionRow) =>
@@ -28,11 +29,25 @@ export function usePendingReview(
 		rows: BankTransactionRow[],
 		action: () => Promise<ActionState>,
 	) => {
-		setBusyIds(new Set(rows.map((t) => t.id)));
-		startTransition(async () => {
-			await toastOnError(action());
-			setBusyIds(new Set());
+		const ids = rows.map((t) => t.id);
+		setBusyIds(new Set(ids));
+		setRemovedIds((prev) => {
+			const next = new Set(prev);
+			for (const id of ids) next.add(id);
+			return next;
 		});
+		void (async () => {
+			const result = await action();
+			await toastOnError(Promise.resolve(result));
+			if (!result.success) {
+				setRemovedIds((prev) => {
+					const next = new Set(prev);
+					for (const id of ids) next.delete(id);
+					return next;
+				});
+			}
+			setBusyIds(new Set());
+		})();
 	};
 
 	const accept = (rows: BankTransactionRow[]) =>
