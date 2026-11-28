@@ -204,7 +204,7 @@ function CategorizeSheet({
 						Choose a category for the selected transactions.
 					</DrawerDescription>
 				</DrawerHeader>
-				<div className="px-4 pb-2">
+				<div className="px-3 pb-2">
 					<CategoryCombobox value={categoryId} onChange={setCategoryId} />
 				</div>
 				<DrawerFooter>

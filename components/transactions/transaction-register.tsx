@@ -100,7 +100,7 @@ function TransactionRegisterContent({
 					/>
 					{!selectionMode && (
 						<div
-							className="fixed inset-x-0 z-20 border-t bg-background/95 px-4 py-2 text-sm text-muted-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden"
+							className="fixed inset-x-0 z-20 border-t bg-background/95 px-3 py-2 text-sm text-muted-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden"
 							style={{ bottom: "calc(7.75rem + env(safe-area-inset-bottom))" }}
 						>
 							<div className="flex items-center justify-between gap-3">

@@ -15,7 +15,7 @@ export default function BudgetMobileScreen({ view }: { view: BudgetView }) {
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col pb-[calc(8.5rem+env(safe-area-inset-bottom))] md:hidden">
-			<div className="flex flex-col gap-3 px-4 pt-1">
+			<div className="flex flex-col gap-3 px-0 pt-1">
 				<h1 className="text-xl font-semibold tracking-tight">Budget</h1>
 				<BudgetMobileToBudget view={view} />
 			</div>

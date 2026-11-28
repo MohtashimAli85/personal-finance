@@ -42,7 +42,7 @@ export default function BudgetMobileList({
 	const menuGroup = orderedGroups.find((g) => g.id === groupMenuId) ?? null;
 
 	return (
-		<div className="flex min-h-0 flex-1 flex-col px-4 pt-3">
+		<div className="flex min-h-0 flex-1 flex-col px-0 pt-3">
 			{groups.length === 0 ? (
 				<BudgetMobileEmpty onAddGroup={() => onAddGroupOpenChange(true)} />
 			) : (

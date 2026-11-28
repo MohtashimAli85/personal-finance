@@ -79,7 +79,7 @@ export default function TransactionMobileList({
 				<>
 					{groups.map((group) => (
 						<section key={group.date}>
-							<div className="sticky top-0 z-10 bg-background/95 px-4 py-2 text-sm font-medium text-muted-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80">
+							<div className="sticky top-0 z-10 bg-background/95 px-0 py-2 text-sm font-medium text-muted-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80">
 								{dayLabel(group.date)}
 							</div>
 							{group.rows.map((tx) => (
@@ -104,7 +104,7 @@ export default function TransactionMobileList({
 						</section>
 					))}
 					{hasMore && (
-						<div className="p-4">
+						<div className="px-0 py-4">
 							<div ref={sentinelRef} />
 							<Button
 								variant="outline"
