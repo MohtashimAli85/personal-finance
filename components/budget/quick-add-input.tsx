@@ -72,13 +72,13 @@ export default function QuickAddInput({
 					enterKeyHint="send"
 					rows={1}
 					className={cn(
-						"min-h-[3.25rem] max-h-[7.5rem] resize-none py-3.5 pr-14",
+						"min-h-[3.75rem] max-h-[7.5rem] resize-none py-3.5 pr-14",
 						textareaClassName,
 					)}
 				/>
 				<InputGroupAddon
 					align="inline-end"
-					className="absolute right-3 bottom-2.5 p-0"
+					className="absolute right-3 bottom-2 p-0"
 				>
 					<InputGroupButton
 						type="submit"
