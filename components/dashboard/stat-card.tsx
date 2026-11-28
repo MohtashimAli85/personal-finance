@@ -54,5 +54,11 @@ export default function StatCard({
 		</Card>
 	);
 
-	return href ? <Link href={href}>{card}</Link> : card;
+	return href ? (
+		<Link href={href} className="block min-w-0">
+			{card}
+		</Link>
+	) : (
+		<div className="min-w-0">{card}</div>
+	);
 }

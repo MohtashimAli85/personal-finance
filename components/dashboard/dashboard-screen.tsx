@@ -96,7 +96,7 @@ export default function DashboardScreen({
 	return (
 		<PageContainer className="gap-4">
 			{header}
-			<div className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
+			<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 sm:gap-4 xl:grid-cols-4 xl:grid-cols-[repeat(4,minmax(0,1fr))]">
 				<div className="col-span-2 sm:col-span-1">
 					<StatCard
 						label="Net worth"
