@@ -730,5 +730,70 @@ mod tests {
             "expected >=7/8 correct, got {correct}/{}",
             cases.len()
         );
+
+        let category_names = vec![
+            "Groceries",
+            "Food",
+            "Transport",
+            "Bills",
+            "Shopping",
+            "Health",
+            "Family",
+            "Salary",
+            "Entertainment",
+            "Other",
+        ];
+        let category_schema = json!({
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["category"],
+            "properties": {
+                "category": {
+                    "type": "string",
+                    "enum": category_names,
+                }
+            }
+        });
+        let category_system = "You file a personal finance transaction. Pick the one budget category that fits what the user describes best. Use only the categories listed.";
+        let sentences = [
+            "pizza with friends",
+            "uber to office",
+            "bought milk and eggs",
+            "doctor visit",
+            "new shoes",
+            "electricity bill",
+            "netflix subscription",
+            "salary received",
+        ];
+        for sentence in sentences {
+            let prompt = format!(
+                "Categories: {}\nTransaction: {sentence}",
+                category_names.join(", ")
+            );
+            let started = std::time::Instant::now();
+            let result = state.complete_json(CompleteJsonRequest {
+                model_id: model.id.to_string(),
+                system: category_system.to_string(),
+                prompt,
+                schema: category_schema.clone(),
+                max_tokens: Some(64),
+                timeout_ms: Some(3_000),
+            });
+            let elapsed = started.elapsed();
+            let json_text = result
+                .unwrap_or_else(|error| panic!("{sentence}: {error} ({} ms)", elapsed.as_millis()));
+            let value: serde_json::Value = serde_json::from_str(&json_text).unwrap();
+            let got_category = value["category"].as_str().unwrap_or("");
+            assert!(
+                category_names.contains(&got_category),
+                "{sentence}: invalid category {got_category:?} ({json_text})"
+            );
+            assert!(
+                elapsed.as_millis() < 3_000,
+                "{sentence}: took {} ms",
+                elapsed.as_millis()
+            );
+            println!("{sentence:24} -> {json_text} ({} ms)", elapsed.as_millis());
+        }
     }
 }

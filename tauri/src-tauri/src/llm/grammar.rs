@@ -150,23 +150,19 @@ impl GrammarContext {
         }
 
         if entries.is_empty() {
-            return Ok("\"{\" ws \"}\"".to_string());
+            return Ok("\"{}\"".to_string());
         }
 
-        let mut parts = vec!["\"{\"".to_string(), "ws".to_string()];
+        let mut parts = vec!["\"{\"".to_string()];
         for (index, (key, value_rule)) in entries.iter().enumerate() {
             if index > 0 {
                 parts.push("\",\"".to_string());
-                parts.push("ws".to_string());
             }
             let key_literal = json_literal(&Value::String(key.clone()));
             parts.push(key_literal);
-            parts.push("ws".to_string());
             parts.push("\":\"".to_string());
-            parts.push("ws".to_string());
             parts.push(value_rule.clone());
         }
-        parts.push("ws".to_string());
         parts.push("\"}\"".to_string());
 
         let rule_name = self.fresh_name("object");
@@ -183,10 +179,9 @@ impl GrammarContext {
         let rule_name = self.fresh_name("array");
         let inner = self.fresh_name("arrayitems");
         self.rules
-            .push(format!("{rule_name} ::= \"[\" ws ({inner})? ws \"]\""));
-        self.rules.push(format!(
-            "{inner} ::= {item_rule} (ws \",\" ws {item_rule})*"
-        ));
+            .push(format!("{rule_name} ::= \"[\" ({inner})? \"]\""));
+        self.rules
+            .push(format!("{inner} ::= {item_rule} (\",\" {item_rule})*"));
         Ok(rule_name)
     }
 
@@ -214,7 +209,6 @@ impl GrammarContext {
             self.rules
                 .push("boolean ::= \"true\" | \"false\"".to_string());
         }
-        self.rules.push("ws ::= [ \\t\\n\\r]*".to_string());
     }
 }
 

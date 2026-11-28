@@ -251,7 +251,35 @@ fn generate_json(
             .map_err(|error| format!("model returned invalid utf-8: {error}"));
     }
 
-    Err("generation failed: model did not produce valid JSON within limits".to_string())
+    Err(generation_failure(&output, prompt_tokens, generated_tokens))
+}
+
+fn visible_preview(bytes: &[u8], max_chars: usize) -> String {
+    let text = String::from_utf8_lossy(bytes);
+    let mut out = String::new();
+    for ch in text.chars().take(max_chars) {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => {
+                out.push_str(&format!("\\u{{{:X}}}", c as u32));
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn generation_failure(output: &[u8], prompt_tokens: i32, generated_tokens: i32) -> String {
+    let preview = visible_preview(output, 200);
+    let message = format!(
+        "generation failed: model did not produce valid JSON within limits (prompt_tokens={prompt_tokens}, generated_tokens={generated_tokens}, preview=\"{preview}\")"
+    );
+    eprintln!("{message}");
+    message
 }
 
 #[cfg(test)]
@@ -275,5 +303,24 @@ mod tests {
     fn unload_when_not_loaded_is_false() {
         let session = SessionManager::with_idle_timeout(Duration::from_secs(1));
         assert!(!session.unload());
+    }
+
+    #[test]
+    fn generation_failure_includes_preview_and_token_counts() {
+        let msg = super::generation_failure(b"{\"category\":\"Food", 42, 7);
+        assert!(msg.contains("prompt_tokens=42"));
+        assert!(msg.contains("generated_tokens=7"));
+        assert!(msg.contains("preview=\"{\\\"category\\\":\\\"Food\""));
+    }
+
+    #[test]
+    fn visible_preview_escapes_control_chars_and_truncates() {
+        let bytes = b"line1\nline2\t\"q\"\\z\x01";
+        let preview = super::visible_preview(bytes, 200);
+        assert_eq!(preview, "line1\\nline2\\t\\\"q\\\"\\\\z\\u{1}");
+
+        let long = "a".repeat(210);
+        let truncated = super::visible_preview(long.as_bytes(), 200);
+        assert_eq!(truncated.chars().count(), 200);
     }
 }
