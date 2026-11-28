@@ -1,6 +1,7 @@
 "use client";
 
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 import TransactionEditForm from "./transaction-edit-form";
 
 export default function TransactionEditSheet({
@@ -12,8 +13,10 @@ export default function TransactionEditSheet({
 	showAccount: boolean;
 	onClose: () => void;
 }) {
+	const open = !!tx;
+	useBackClose(open, onClose);
 	return (
-		<Sheet open={!!tx} onOpenChange={(open) => !open && onClose()}>
+		<Sheet open={open} onOpenChange={(next) => !next && onClose()}>
 			<SheetContent
 				side="bottom"
 				className="max-h-[90svh] overflow-y-auto rounded-t-xl"

@@ -1,15 +1,17 @@
 "use client";
 
-import { useCallback, useRef } from "react";
-import { useTransactionContext } from "@/context/transaction-context";
-import { useVirtualizer } from "@/hooks/use-virtualizer";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { updateTransactionColumn } from "@/app/actions/transaction/mutations";
+import { Button } from "@/components/ui/button";
+import { useTransactionSelection } from "@/context/transaction-selection-context";
+import { useQueryParams } from "@/hooks/use-query-params";
+import { toastOnError } from "@/lib/action-result";
+import { dayLabel, groupByDate } from "@/lib/date";
 import TransactionEditSheet from "./transaction-edit-sheet";
 import TransactionMobileRow from "./transaction-mobile-row";
 import TransactionsEmptyState from "./transactions-empty-state";
+import { useDeleteTransactions } from "./use-delete-transactions";
 import { useEditingTransaction } from "./use-editing-transaction";
-import { useInfiniteLimit } from "./use-infinite-limit";
-
-const ROW_HEIGHT = 60;
 
 export default function TransactionMobileList({
 	transactions,
@@ -20,43 +22,80 @@ export default function TransactionMobileList({
 	hasMore: boolean;
 	showAccount: boolean;
 }) {
-	const scrollRef = useRef<HTMLDivElement>(null);
-	const { transaction: draft } = useTransactionContext();
 	const edit = useEditingTransaction(transactions);
-	const virtualizer = useVirtualizer({
-		count: transactions.length,
-		getScrollElement: useCallback(() => scrollRef.current, []),
-		estimateSize: useCallback(() => ROW_HEIGHT, []),
-		overscan: 10,
-		getItemKey: useCallback(
-			(index: number) => transactions[index]?.id ?? index,
-			[transactions],
-		),
-	});
-	const items = virtualizer.getVirtualItems();
-	useInfiniteLimit(items.at(-1)?.index, transactions.length, hasMore);
+	const { selectionMode } = useTransactionSelection();
+	const { remove } = useDeleteTransactions();
+	const { setParams } = useQueryParams();
+	const groups = useMemo(() => groupByDate(transactions), [transactions]);
+	const sentinelRef = useRef<HTMLDivElement>(null);
+
+	const loadMore = useCallback(() => {
+		if (!hasMore) return;
+		setParams({ limit: String(transactions.length + 50) });
+	}, [hasMore, setParams, transactions.length]);
+
+	useEffect(() => {
+		if (!hasMore) return;
+		const element = sentinelRef.current;
+		if (!element) return;
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (entries.some((entry) => entry.isIntersecting)) loadMore();
+			},
+			{ rootMargin: "200px" },
+		);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, [hasMore, loadMore]);
 
 	return (
-		<div
-			ref={scrollRef}
-			className="min-h-0 flex-1 overflow-y-auto border-t md:hidden"
-		>
-			{transactions.length === 0 && !draft && (
+		<div className="min-h-0 flex-1 overflow-y-auto pb-[calc(9.5rem+env(safe-area-inset-bottom))] md:hidden">
+			{transactions.length === 0 ? (
 				<div className="py-12">
 					<TransactionsEmptyState />
 				</div>
+			) : (
+				<>
+					{groups.map((group) => (
+						<section key={group.date}>
+							<div className="sticky top-0 z-10 bg-background/95 px-4 py-2 text-xs font-medium text-muted-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80">
+								{dayLabel(group.date)}
+							</div>
+							{group.rows.map((tx) => (
+								<TransactionMobileRow
+									key={tx.id}
+									tx={tx}
+									showAccount={showAccount}
+									selectionMode={selectionMode}
+									onOpen={edit.open}
+									onDelete={(id) => remove([id])}
+									onToggleCleared={(row) =>
+										void toastOnError(
+											updateTransactionColumn({
+												id: row.id,
+												column: "status",
+												value: row.status === "cleared" ? "pending" : "cleared",
+											}),
+										)
+									}
+								/>
+							))}
+						</section>
+					))}
+					{hasMore && (
+						<div className="p-4">
+							<div ref={sentinelRef} />
+							<Button
+								variant="outline"
+								className="h-11 min-h-11 w-full"
+								onClick={loadMore}
+							>
+								Load more
+							</Button>
+						</div>
+					)}
+				</>
 			)}
-			<div className="relative" style={{ height: virtualizer.getTotalSize() }}>
-				{items.map((item) => (
-					<TransactionMobileRow
-						key={item.key}
-						tx={transactions[item.index]}
-						showAccount={showAccount}
-						style={{ top: item.start, height: ROW_HEIGHT }}
-						onOpen={edit.open}
-					/>
-				))}
-			</div>
 			<TransactionEditSheet
 				tx={edit.editing}
 				showAccount={showAccount}

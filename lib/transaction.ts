@@ -14,6 +14,7 @@ import {
 import { cache } from "react";
 import { db, type Executor } from "@/lib/db";
 import { accounts, categories, transactions } from "@/lib/db/schema";
+import { toCents } from "@/lib/money";
 
 const transactionSelect = {
 	id: transactions.id,
@@ -45,6 +46,9 @@ function transactionFilter({
 	from,
 	to,
 	search,
+	status,
+	amountMin,
+	amountMax,
 }: SearchParams) {
 	const conditions: SQL[] = [];
 
@@ -61,8 +65,6 @@ function transactionFilter({
 	}
 
 	if (to) {
-		// `to` is an exclusive upper bound (e.g. the first day of the next
-		// month), matching lib/date.ts getMonthRange - see budget-category-row.
 		conditions.push(lt(transactions.date, to));
 	}
 
@@ -74,6 +76,21 @@ function transactionFilter({
 			like(categories.name, pattern),
 		);
 		if (searchCondition) conditions.push(searchCondition);
+	}
+
+	if (status === "pending" || status === "cleared") {
+		conditions.push(eq(transactions.status, status));
+	}
+
+	if (amountMin) {
+		conditions.push(
+			sql`coalesce(${transactions.payment}, ${transactions.deposit}, 0) >= ${toCents(amountMin)}`,
+		);
+	}
+	if (amountMax) {
+		conditions.push(
+			sql`coalesce(${transactions.payment}, ${transactions.deposit}, 0) <= ${toCents(amountMax)}`,
+		);
 	}
 
 	return conditions.length > 0 ? and(...conditions) : undefined;

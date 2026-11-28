@@ -32,10 +32,20 @@ export function useTransactionFilters() {
 	const from = searchParams.get("from") ?? "";
 	const to = searchParams.get("to") ?? "";
 	const search = searchParams.get("search") ?? "";
+	const status = searchParams.get("status") ?? "";
+	const amountMin = searchParams.get("amountMin") ?? "";
+	const amountMax = searchParams.get("amountMax") ?? "";
 
 	const categoryName = categories
 		.flatMap((group) => group.categories)
 		.find((category) => category.id === categoryId)?.name;
+
+	const amountLabel =
+		amountMin && amountMax
+			? `${amountMin} - ${amountMax}`
+			: amountMin
+				? `Min ${amountMin}`
+				: `Max ${amountMax}`;
 
 	const chips = [
 		categoryId && {
@@ -54,6 +64,21 @@ export function useTransactionFilters() {
 			clear: () =>
 				setParams({ from: undefined, to: undefined, limit: undefined }),
 		},
+		status && {
+			key: "status",
+			label: status === "pending" ? "Pending" : "Cleared",
+			clear: () => setParams({ status: undefined, limit: undefined }),
+		},
+		(amountMin || amountMax) && {
+			key: "amount",
+			label: amountLabel,
+			clear: () =>
+				setParams({
+					amountMin: undefined,
+					amountMax: undefined,
+					limit: undefined,
+				}),
+		},
 	].filter((chip) => !!chip);
 
 	const clearAll = () =>
@@ -63,8 +88,16 @@ export function useTransactionFilters() {
 			draftCategoryId: undefined,
 			from: undefined,
 			to: undefined,
+			status: undefined,
+			amountMin: undefined,
+			amountMax: undefined,
 			limit: undefined,
 		});
 
-	return { chips, clearAll, filtered: chips.length > 0 || !!search };
+	return {
+		chips,
+		clearAll,
+		filtered: chips.length > 0 || !!search,
+		searchParams,
+	};
 }

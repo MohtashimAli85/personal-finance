@@ -8,7 +8,13 @@ type TransactionInsert = typeof transactions.$inferInsert;
 export type TransactionPatch = Partial<
 	Pick<
 		TransactionInsert,
-		"account_id" | "category_id" | "payment" | "deposit" | "date" | "notes"
+		| "account_id"
+		| "category_id"
+		| "payment"
+		| "deposit"
+		| "date"
+		| "notes"
+		| "status"
 	>
 >;
 
@@ -118,6 +124,30 @@ export async function deleteTransactionRecords(ids: string[]) {
 			.returning()
 			.all();
 	});
+}
+
+export async function bulkUpdateTransactionStatus(
+	ids: string[],
+	status: "pending" | "cleared",
+) {
+	if (ids.length === 0) return;
+	await db
+		.update(transactions)
+		.set({ status })
+		.where(inArray(transactions.id, ids))
+		.run();
+}
+
+export async function bulkUpdateTransactionCategory(
+	ids: string[],
+	categoryId: string | null,
+) {
+	if (ids.length === 0) return;
+	await db
+		.update(transactions)
+		.set({ category_id: categoryId })
+		.where(inArray(transactions.id, ids))
+		.run();
 }
 
 /**

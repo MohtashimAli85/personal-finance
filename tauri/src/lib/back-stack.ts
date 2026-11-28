@@ -27,14 +27,22 @@ export function pushBackEntry(entry: BackEntry) {
 	};
 }
 
-export function registerBackClose(id: string, close: () => void) {
+export function registerBackClose(
+	id: string,
+	close: () => void,
+	options?: { skipHistoryPop?: boolean | (() => boolean) },
+) {
 	pushBackEntry({ id, close });
 	if (sentinelMode) pushSentinel();
 	return () => {
 		const index = stack.findIndex((item) => item.id === id);
 		if (index === -1) return;
 		stack.splice(index, 1);
-		if (sentinelMode) {
+		const skipPop =
+			typeof options?.skipHistoryPop === "function"
+				? options.skipHistoryPop()
+				: options?.skipHistoryPop;
+		if (sentinelMode && !skipPop) {
 			ignorePop += 1;
 			window.history.back();
 		}

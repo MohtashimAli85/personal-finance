@@ -8,6 +8,8 @@ import { pickCategory } from "@/lib/quick-add/pick-category";
 import { serverAction } from "@/lib/server-action";
 import { getTransactions } from "@/lib/transaction";
 import {
+	bulkUpdateTransactionCategory,
+	bulkUpdateTransactionStatus,
 	createTransactionRecord,
 	createTransferRecord,
 	deleteTransactionRecords,
@@ -36,6 +38,11 @@ const editSchema = z.discriminatedUnion("column", [
 	z.object({ id, column: z.literal("deposit"), value: amountOrNull }),
 	z.object({ id, column: z.literal("date"), value: dateKey }),
 	z.object({ id, column: z.literal("notes"), value: optionalText }),
+	z.object({
+		id,
+		column: z.literal("status"),
+		value: z.enum(["pending", "cleared"]),
+	}),
 ]);
 
 function toPatch(edit: z.output<typeof editSchema>): TransactionPatch {
@@ -90,6 +97,28 @@ export const bulkDeleteTransactions = serverAction(
 		success: true,
 		payload: { undoToken: stashDeleted(await deleteTransactionRecords(ids)) },
 	}),
+);
+
+export const bulkUpdateTransactionsStatus = serverAction(
+	z.object({
+		ids: z.array(id).min(1),
+		status: z.enum(["pending", "cleared"]),
+	}),
+	async ({ ids, status }) => {
+		await bulkUpdateTransactionStatus(ids, status);
+		return undefined;
+	},
+);
+
+export const bulkCategorizeTransactions = serverAction(
+	z.object({
+		ids: z.array(id).min(1),
+		categoryId: optionalId,
+	}),
+	async ({ ids, categoryId }) => {
+		await bulkUpdateTransactionCategory(ids, categoryId);
+		return undefined;
+	},
 );
 
 export const undoDeleteTransactions = serverAction(

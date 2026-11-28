@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/sheet";
 import { useTransactionContext } from "@/context/transaction-context";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 import TransactionSheetFields from "./transaction-sheet-fields";
 
 export default function TransactionDraftSheet({
@@ -25,12 +26,11 @@ export default function TransactionDraftSheet({
 		addTransaction,
 		cancelTransaction,
 	} = useTransactionContext();
+	const open = isMobile && !!tx;
+	useBackClose(open, cancelTransaction);
 
 	return (
-		<Sheet
-			open={isMobile && !!tx}
-			onOpenChange={(open) => !open && cancelTransaction()}
-		>
+		<Sheet open={open} onOpenChange={(next) => !next && cancelTransaction()}>
 			<SheetContent
 				side="bottom"
 				className="max-h-[90svh] overflow-y-auto rounded-t-xl"

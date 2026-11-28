@@ -1,56 +1,171 @@
 "use client";
 
+import { Check, Trash2 } from "lucide-react";
+import { useRef } from "react";
 import SignedAmount from "@/components/signed-amount";
-import { formatShortDate } from "@/lib/date";
+import { Badge } from "@/components/ui/badge";
+import { useTransactionSelection } from "@/context/transaction-selection-context";
+import { useSwipeRow } from "@/hooks/use-swipe-row";
 import { cn } from "@/lib/tailwindcss/utils";
 import { useIsOffBudget } from "./use-is-off-budget";
+
+const LONG_PRESS_MS = 450;
 
 export default function TransactionMobileRow({
 	tx,
 	showAccount,
-	style,
+	selectionMode,
 	onOpen,
+	onDelete,
+	onToggleCleared,
 }: {
 	tx: TransactionRow;
 	showAccount: boolean;
-	style: React.CSSProperties;
+	selectionMode: boolean;
 	onOpen: (id: string) => void;
+	onDelete: (id: string) => void;
+	onToggleCleared: (tx: TransactionRow) => void;
 }) {
 	const offBudget = useIsOffBudget(tx.account_id);
 	const pending = tx.status === "pending";
-	const details = [
-		formatShortDate(tx.date),
-		tx.category_name ?? (offBudget ? "Off budget" : "Uncategorized"),
-		showAccount && tx.account_name,
-		pending && "Pending review",
-	].filter(Boolean);
+	const { isSelected, toggleSelection, enterSelectionMode } =
+		useTransactionSelection();
+	const selected = isSelected(tx.id);
+	const longPressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+		undefined,
+	);
+	const longPressed = useRef(false);
+	const { offset, swipeHandlers } = useSwipeRow({
+		enabled: !selectionMode,
+		onSwipeLeft: () => onDelete(tx.id),
+		onSwipeRight: () => onToggleCleared(tx),
+	});
+
+	const clearLongPress = () => {
+		if (longPressTimer.current) clearTimeout(longPressTimer.current);
+		longPressTimer.current = undefined;
+	};
+
+	const onPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+		swipeHandlers.onPointerDown(event);
+		longPressed.current = false;
+		clearLongPress();
+		if (selectionMode) return;
+		longPressTimer.current = setTimeout(() => {
+			longPressed.current = true;
+			enterSelectionMode(tx.id);
+		}, LONG_PRESS_MS);
+	};
+
+	const onPointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+		swipeHandlers.onPointerMove(event);
+		clearLongPress();
+	};
+
+	const onPointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
+		clearLongPress();
+		swipeHandlers.onPointerUp(event);
+	};
+
+	const onClick = () => {
+		if (longPressed.current) {
+			longPressed.current = false;
+			return;
+		}
+		if (selectionMode) {
+			toggleSelection(tx.id);
+			return;
+		}
+		onOpen(tx.id);
+	};
+
+	const category =
+		tx.category_name ?? (offBudget ? "Off budget" : "Uncategorized");
 
 	return (
-		<button
-			type="button"
-			style={style}
-			onClick={() => onOpen(tx.id)}
-			className="absolute inset-x-0 flex items-center gap-3 border-b px-3 text-left outline-none hover:bg-muted/50 focus-visible:bg-muted/50"
+		<div
+			className="relative overflow-hidden border-b"
+			data-transaction-id={tx.id}
 		>
-			<span className="flex min-w-0 flex-1 flex-col gap-0.5">
-				<span
+			<div className="absolute inset-0 flex items-stretch">
+				<div
 					className={cn(
-						"truncate font-medium",
-						pending && "italic text-muted-foreground",
-						!tx.notes && "text-muted-foreground",
+						"flex w-24 items-center justify-start pl-4 text-positive",
+						offset > 0 ? "bg-positive/10" : "opacity-0",
 					)}
 				>
-					{tx.notes || "No notes"}
+					<Check className="size-5" />
+					<span className="sr-only">Toggle cleared</span>
+				</div>
+				<div className="flex-1" />
+				<div
+					className={cn(
+						"flex w-24 items-center justify-end pr-4 text-destructive",
+						offset < 0 ? "bg-destructive/10" : "opacity-0",
+					)}
+				>
+					<Trash2 className="size-5" />
+					<span className="sr-only">Delete</span>
+				</div>
+			</div>
+			<button
+				type="button"
+				aria-label={`Open transaction ${tx.notes || "No notes"}`}
+				className={cn(
+					"relative flex min-h-14 w-full items-center gap-3 bg-background px-4 py-2 text-left outline-none transition-transform duration-150 ease-out focus-visible:bg-muted/50",
+					selected && "bg-muted/50",
+					selectionMode && "cursor-pointer",
+				)}
+				style={{
+					transform: offset ? `translateX(${offset}px)` : undefined,
+					touchAction: "pan-y",
+				}}
+				onClick={onClick}
+				onPointerDown={onPointerDown}
+				onPointerMove={onPointerMove}
+				onPointerUp={onPointerUp}
+				onPointerCancel={() => {
+					clearLongPress();
+					swipeHandlers.onPointerCancel();
+				}}
+			>
+				{selectionMode && (
+					<span
+						aria-hidden="true"
+						className={cn(
+							"flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input shadow-xs",
+							selected && "border-primary bg-primary text-primary-foreground",
+						)}
+					>
+						{selected && <Check className="size-3" />}
+					</span>
+				)}
+				<span className="flex min-w-0 flex-1 flex-col gap-1">
+					<span
+						className={cn(
+							"truncate font-medium",
+							pending && "italic text-muted-foreground",
+							!tx.notes && "text-muted-foreground",
+						)}
+					>
+						{tx.notes || "No notes"}
+					</span>
+					<span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+						<Badge variant="secondary" className="max-w-full truncate">
+							{category}
+						</Badge>
+						{showAccount && tx.account_name && (
+							<span className="truncate">{tx.account_name}</span>
+						)}
+						{pending && <span className="shrink-0">Pending</span>}
+					</span>
 				</span>
-				<span className="truncate text-xs text-muted-foreground">
-					{details.join(" · ")}
-				</span>
-			</span>
-			<SignedAmount
-				payment={tx.payment}
-				deposit={tx.deposit}
-				className="shrink-0"
-			/>
-		</button>
+				<SignedAmount
+					payment={tx.payment}
+					deposit={tx.deposit}
+					className="shrink-0"
+				/>
+			</button>
+		</div>
 	);
 }

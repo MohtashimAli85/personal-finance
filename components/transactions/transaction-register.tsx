@@ -1,86 +1,163 @@
+"use client";
+
+import { useState } from "react";
 import { Money } from "@/components/money";
 import PageFigure from "@/components/page-figure";
 import PageHeader from "@/components/page-header";
 import ExportTransactions from "@/components/transactions/export-transactions";
 import ImportTransactions from "@/components/transactions/import-transactions";
 import { Table, TableBody, TableHeader } from "@/components/ui/table";
-import TransactionProvider from "@/context/transaction-context";
-import { TransactionSelectionProvider } from "@/context/transaction-selection-context";
+import TransactionProvider, {
+	useTransactionContext,
+} from "@/context/transaction-context";
+import {
+	TransactionSelectionProvider,
+	useTransactionSelection,
+} from "@/context/transaction-selection-context";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { plural } from "@/lib/helper";
 import type { TransactionRegisterData } from "@/lib/views/transactions";
 import { AddTransactionButton, AddTransactionRow } from "./add-transaction";
+import TransactionAccountSwitcherSheet from "./transaction-account-switcher-sheet";
 import TransactionDraftSheet from "./transaction-draft-sheet";
+import TransactionFilterSheet from "./transaction-filter-sheet";
 import TransactionHead from "./transaction-head";
 import TransactionList from "./transaction-list";
+import TransactionMobileActionBar from "./transaction-mobile-action-bar";
 import TransactionMobileList from "./transaction-mobile-list";
+import TransactionSortSheet from "./transaction-sort-sheet";
 import TransactionToolbar from "./transaction-toolbar";
 import TransactionsEmpty from "./transactions-empty";
 
-export default function TransactionRegister({
+export default function TransactionRegister(props: TransactionRegisterData) {
+	return (
+		<TransactionProvider key={props.searchParams.new} {...props.draft}>
+			<TransactionSelectionProvider transactions={props.transactions}>
+				<TransactionRegisterContent {...props} />
+			</TransactionSelectionProvider>
+		</TransactionProvider>
+	);
+}
+
+function TransactionRegisterContent({
 	title,
 	description,
 	balance,
 	accountId,
-	searchParams,
-	draft,
 	transactions,
 	hasMore,
 	totals,
 }: TransactionRegisterData) {
+	const isMobile = useIsMobile();
 	const showAccountCell = !accountId;
+	const { initializeTransaction } = useTransactionContext();
+	const { selectionMode } = useTransactionSelection();
+	const [accountSheetOpen, setAccountSheetOpen] = useState(false);
+	const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+	const [sortSheetOpen, setSortSheetOpen] = useState(false);
 
 	return (
-		<TransactionProvider key={searchParams.new} {...draft}>
-			<TransactionSelectionProvider transactions={transactions}>
-				<div className="flex min-h-0 flex-1 flex-col gap-4">
-					<PageHeader
-						title={title}
-						description={description}
-						figures={
-							<>
-								<PageFigure label="Balance">
-									<Money value={balance} />
-								</PageFigure>
-								{totals.pending > 0 && (
-									<PageFigure label="Pending review" className="text-warning">
-										{totals.pending}
-									</PageFigure>
-								)}
-							</>
-						}
-					>
+		<div className="flex min-h-0 flex-1 flex-col gap-4">
+			<PageHeader
+				title={title}
+				description={description}
+				figures={
+					<>
+						<PageFigure label="Balance">
+							<Money value={balance} />
+						</PageFigure>
+						{totals.pending > 0 && (
+							<PageFigure label="Pending review" className="text-warning">
+								{totals.pending}
+							</PageFigure>
+						)}
+					</>
+				}
+			>
+				{!isMobile && (
+					<>
 						<ImportTransactions accountId={accountId} />
 						<ExportTransactions accountId={accountId} />
 						<AddTransactionButton />
-					</PageHeader>
+					</>
+				)}
+			</PageHeader>
+
+			{isMobile ? (
+				<>
 					<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
-						<TransactionToolbar totals={totals} />
-						<div className="hidden min-h-0 flex-1 flex-col md:flex">
-							<Table>
-								<TableHeader>
-									<TransactionHead showAccountCell={showAccountCell} />
-								</TableHeader>
-								<TableBody>
-									<AddTransactionRow showAccountCell={showAccountCell} />
-									<TransactionList
-										transactions={transactions}
-										hasMore={hasMore}
-										showAccountCell={showAccountCell}
-									/>
-									{!transactions.length && (
-										<TransactionsEmpty colSpan={showAccountCell ? 7 : 6} />
-									)}
-								</TableBody>
-							</Table>
-						</div>
 						<TransactionMobileList
 							transactions={transactions}
 							hasMore={hasMore}
 							showAccount={showAccountCell}
 						/>
-						<TransactionDraftSheet showAccount={showAccountCell} />
+					</div>
+					{!selectionMode && (
+						<div
+							className="fixed inset-x-0 z-20 border-t bg-background/95 px-4 py-2 text-xs text-muted-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden"
+							style={{ bottom: "calc(7.75rem + env(safe-area-inset-bottom))" }}
+						>
+							<div className="flex items-center justify-between gap-3">
+								<span>{plural(totals.count, "transaction")}</span>
+								<span className="flex gap-3">
+									<span>
+										In{" "}
+										<Money value={totals.deposit} className="text-positive" />
+									</span>
+									<span>
+										Out{" "}
+										<Money value={totals.payment} className="text-foreground" />
+									</span>
+								</span>
+							</div>
+						</div>
+					)}
+					<TransactionMobileActionBar
+						accountId={accountId}
+						onAdd={initializeTransaction}
+						onOpenAccountSwitcher={() => setAccountSheetOpen(true)}
+						onOpenFilter={() => setFilterSheetOpen(true)}
+						onOpenSort={() => setSortSheetOpen(true)}
+					/>
+					<TransactionAccountSwitcherSheet
+						open={accountSheetOpen}
+						onOpenChange={setAccountSheetOpen}
+						accountId={accountId}
+					/>
+					<TransactionFilterSheet
+						open={filterSheetOpen}
+						onOpenChange={setFilterSheetOpen}
+					/>
+					<TransactionSortSheet
+						open={sortSheetOpen}
+						onOpenChange={setSortSheetOpen}
+					/>
+				</>
+			) : (
+				<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
+					<TransactionToolbar totals={totals} />
+					<div className="hidden min-h-0 flex-1 flex-col md:flex">
+						<Table>
+							<TableHeader>
+								<TransactionHead showAccountCell={showAccountCell} />
+							</TableHeader>
+							<TableBody>
+								<AddTransactionRow showAccountCell={showAccountCell} />
+								<TransactionList
+									transactions={transactions}
+									hasMore={hasMore}
+									showAccountCell={showAccountCell}
+								/>
+								{!transactions.length && (
+									<TransactionsEmpty colSpan={showAccountCell ? 7 : 6} />
+								)}
+							</TableBody>
+						</Table>
 					</div>
 				</div>
-			</TransactionSelectionProvider>
-		</TransactionProvider>
+			)}
+
+			<TransactionDraftSheet showAccount={showAccountCell} />
+		</div>
 	);
 }

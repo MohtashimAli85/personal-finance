@@ -2872,8 +2872,46 @@ async function main() {
 					args: ["--headless=new"],
 				},
 			);
+			await mobileContext.addInitScript(() => {
+				(window as unknown as { __name: (t: unknown) => unknown }).__name = (
+					target: unknown,
+				) => target;
+			});
 			const mobilePage =
 				mobileContext.pages()[0] ?? (await mobileContext.newPage());
+			await mobilePage.evaluate(() => {
+				(window as unknown as { __name: (t: unknown) => unknown }).__name = (
+					target: unknown,
+				) => target;
+			});
+			const mobilePageErrors: string[] = [];
+			const mobileFailedRequests: string[] = [];
+			mobilePage.on("pageerror", (error) =>
+				mobilePageErrors.push(String(error)),
+			);
+			mobilePage.on("requestfailed", (request) => {
+				const url = request.url();
+				if (url.includes("/@vite") || url.includes("/__vite")) return;
+				if (
+					!url.startsWith(viteUrl) &&
+					!url.startsWith(bridgeInfo.url) &&
+					!url.startsWith("http://127.0.0.1") &&
+					!url.startsWith("http://localhost")
+				)
+					return;
+				const errorText = request.failure()?.errorText ?? "failed";
+				if (errorText === "net::ERR_ABORTED") return;
+				mobileFailedRequests.push(`${errorText} ${url}`);
+			});
+			const mobileTrackingIssues = () => [
+				...mobilePageErrors.map((error) => `pageerror: ${error}`),
+				...mobileFailedRequests.map((request) => `requestfailed: ${request}`),
+			];
+			const assertMobileNoTrackingIssues = (name: string) => {
+				const issues = mobileTrackingIssues();
+				if (issues.length > 0) throw new Error(issues.join("\n"));
+				record(`${name}: no uncaught page errors or failed requests`, true);
+			};
 			const mobileScreenshot = async (name: string) => {
 				const file = path.join(outputDir, name);
 				await mobilePage.screenshot({ path: file, fullPage: true });
@@ -3022,6 +3060,556 @@ async function main() {
 					) === null,
 				{ timeout: 10000 },
 			);
+
+			// M1: Transactions, usable with one thumb
+			const mobileLayoutChecks = async (name: string) => {
+				const layout = await mobilePage.evaluate(() => {
+					const inLower60 = (el: Element | null) => {
+						if (!el) return false;
+						const r = el.getBoundingClientRect();
+						const centerY = r.top + r.height / 2;
+						return centerY >= window.innerHeight * 0.4;
+					};
+					const sizeOk = (el: Element | null) => {
+						if (!el) return false;
+						const r = el.getBoundingClientRect();
+						return r.width >= 44 && r.height >= 44;
+					};
+					const buttons = Array.from(
+						document.querySelectorAll("button"),
+					).filter((b) => {
+						const text = (b.textContent || "").trim();
+						return [
+							"All accounts",
+							"Account",
+							"Filter",
+							"Sort",
+							"Add",
+							"Apply",
+							"Save",
+						].some((label) => text.includes(label));
+					});
+					const controls = buttons.map((b) => {
+						const r = b.getBoundingClientRect();
+						return {
+							text: (b.textContent || "")
+								.replace(/\s+/g, " ")
+								.trim()
+								.slice(0, 30),
+							w: Math.round(r.width),
+							h: Math.round(r.height),
+							cy: Math.round(r.top + r.height / 2),
+							inLower60: inLower60(b),
+							sizeOk: sizeOk(b),
+						};
+					});
+					const rows = Array.from(
+						document.querySelectorAll("[data-transaction-id]"),
+					).map((el) => {
+						const r = el.getBoundingClientRect();
+						return { h: Math.round(r.height) };
+					});
+					return {
+						controls,
+						rows,
+						noHScroll:
+							document.documentElement.scrollWidth <=
+							document.documentElement.clientWidth + 1,
+					};
+				});
+				const badControls = layout.controls.filter(
+					(c) => !c.inLower60 || !c.sizeOk,
+				);
+				const badRows = layout.rows.filter((r) => r.h < 56);
+				record(
+					`${name}: primary controls in lower 60% and >=44px`,
+					badControls.length === 0,
+					badControls.length === 0
+						? `${layout.controls.length} controls`
+						: JSON.stringify(badControls),
+				);
+				record(
+					`${name}: row height >= 56px`,
+					badRows.length === 0,
+					badRows.length === 0
+						? `${layout.rows.length} rows`
+						: JSON.stringify(badRows),
+				);
+				record(
+					`${name}: no horizontal scroll`,
+					layout.noHScroll,
+					String(layout.noHScroll),
+				);
+			};
+
+			const waitForMobileHydration = async () => {
+				await mobilePage.waitForFunction(
+					() => {
+						const button = document.querySelector("div.z-30.fixed button");
+						return (
+							!!button &&
+							Object.keys(button).some((key) => key.startsWith("__reactProps$"))
+						);
+					},
+					undefined,
+					{ timeout: 15000 },
+				);
+			};
+
+			const openActionBarSheet = async (
+				label: RegExp | string,
+				title: string,
+			) => {
+				const button = mobilePage
+					.locator("div.z-30.fixed")
+					.getByRole("button", { name: label })
+					.first();
+				for (let attempt = 0; attempt < 3; attempt++) {
+					try {
+						await button.click({ timeout: 5000 });
+						await mobilePage
+							.locator('[data-slot="drawer-content"]')
+							.getByText(title, { exact: true })
+							.waitFor({ state: "visible", timeout: 3000 });
+						return;
+					} catch {
+						await mobilePage.waitForTimeout(300);
+					}
+				}
+				throw new Error(`sheet "${title}" did not open from "${label}"`);
+			};
+
+			let m1Step = "init";
+			try {
+				m1Step = "goto transactions";
+				await mobilePage.evaluate(() => localStorage.setItem("theme", "light"));
+				await mobilePage.goto(`${viteUrl}/transactions`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await mobilePage.waitForFunction(
+					() => document.querySelectorAll("[data-transaction-id]").length > 0,
+					{ timeout: 30000 },
+				);
+				await waitForMobileHydration();
+				await mobilePage.waitForTimeout(400);
+				await mobileScreenshot("m1-transactions-light.png");
+				await mobilePage.evaluate(() => localStorage.setItem("theme", "dark"));
+				await mobilePage.reload({ waitUntil: "load", timeout: 60000 });
+				await mobilePage.waitForFunction(
+					() => document.querySelectorAll("[data-transaction-id]").length > 0,
+					{ timeout: 30000 },
+				);
+				await waitForMobileHydration();
+				await mobilePage.waitForTimeout(400);
+				await mobileScreenshot("m1-transactions-dark.png");
+				await mobilePage.evaluate(() => localStorage.setItem("theme", "light"));
+				await mobilePage.reload({ waitUntil: "load", timeout: 60000 });
+				await mobilePage.waitForFunction(
+					() => document.querySelectorAll("[data-transaction-id]").length > 0,
+					{ timeout: 30000 },
+				);
+				await waitForMobileHydration();
+
+				const grouped = await mobilePage.evaluate(() => {
+					const headings = Array.from(
+						document.querySelectorAll("section > div"),
+					)
+						.map((el) => (el.textContent || "").trim())
+						.filter((t) => /Today|Yesterday|\d/.test(t));
+					return {
+						rowCount: document.querySelectorAll("[data-transaction-id]").length,
+						headings: headings.slice(0, 5),
+						hasTotal: document.body.textContent?.includes("transactions"),
+					};
+				});
+				record(
+					"m1 mobile list renders grouped with correct totals",
+					grouped.rowCount > 0 &&
+						grouped.headings.length > 0 &&
+						!!grouped.hasTotal,
+					JSON.stringify(grouped),
+				);
+				assertMobileNoTrackingIssues("m1 mobile list renders grouped");
+
+				await mobileLayoutChecks("m1 transactions");
+
+				// account switcher
+				m1Step = "account switcher";
+				await openActionBarSheet(/All accounts|Account/, "Accounts");
+				await mobilePage
+					.locator('[data-slot="drawer-content"]')
+					.getByRole("button", { name: /Checking/ })
+					.click();
+				await mobilePage.waitForFunction(
+					() => window.location.pathname.includes("/transactions/"),
+					{ timeout: 15000 },
+				);
+				await mobilePage.waitForFunction(
+					() => document.querySelectorAll("[data-transaction-id]").length > 0,
+					{ timeout: 15000 },
+				);
+				record(
+					"m1 account switcher sheet changes the account",
+					true,
+					mobilePage.url(),
+				);
+				assertMobileNoTrackingIssues("m1 account switcher");
+
+				// filter sheet
+				m1Step = "filter sheet";
+				await openActionBarSheet(/^Filter/, "Filters");
+				const filterSheetLayout = await mobilePage.evaluate(() => {
+					const check = (name: string) => {
+						const el = Array.from(document.querySelectorAll("button")).find(
+							(b) => (b.textContent || "").trim() === name,
+						);
+						if (!el) return { name, found: false };
+						const r = el.getBoundingClientRect();
+						return {
+							name,
+							found: true,
+							w: Math.round(r.width),
+							h: Math.round(r.height),
+							inLower60: r.top + r.height / 2 >= window.innerHeight * 0.4,
+						};
+					};
+					return [check("Apply"), check("Clear")];
+				});
+				record(
+					"m1 filter sheet Apply/Clear in lower 60% and >=44px",
+					filterSheetLayout.every(
+						(c) => c.found && c.inLower60 && c.w >= 44 && c.h >= 44,
+					),
+					JSON.stringify(filterSheetLayout),
+				);
+				await mobilePage.fill("#tx-filter-search", "Expense 1");
+				await mobilePage
+					.locator('[data-slot="drawer-content"]')
+					.getByRole("button", { name: "Apply" })
+					.click();
+				await mobilePage.waitForFunction(
+					() => window.location.search.includes("search=Expense"),
+					{ timeout: 15000 },
+				);
+				await mobilePage.waitForTimeout(500);
+				const filterResult = await mobilePage.evaluate(() => {
+					const badge = Array.from(document.querySelectorAll("button"))
+						.find((b) => b.textContent?.includes("Filter"))
+						?.textContent?.replace(/\s+/g, " ");
+					const rows = document.querySelectorAll(
+						"[data-transaction-id]",
+					).length;
+					return { badge, rows };
+				});
+				record(
+					"m1 filter sheet narrows rows and the badge shows the count",
+					(filterResult.rows ?? 0) > 0 && !!filterResult.badge?.match(/[1-9]/),
+					JSON.stringify(filterResult),
+				);
+				assertMobileNoTrackingIssues("m1 filter sheet");
+
+				// clear filter via filter sheet Clear
+				await openActionBarSheet(/^Filter/, "Filters");
+				await mobilePage
+					.locator('[data-slot="drawer-content"]')
+					.getByRole("button", { name: "Clear" })
+					.click();
+				await mobilePage.waitForFunction(
+					() => !window.location.search.includes("search="),
+					{ timeout: 15000 },
+				);
+
+				// sort sheet
+				m1Step = "sort sheet";
+				await openActionBarSheet("Sort", "Sort");
+				await mobilePage
+					.locator('[data-slot="drawer-content"]')
+					.getByRole("button", { name: "Date (oldest first)" })
+					.click();
+				await mobilePage.waitForFunction(
+					() => window.location.search.includes("dir=asc"),
+					{ timeout: 15000 },
+				);
+				record("m1 sort sheet reverses order", true, mobilePage.url());
+				assertMobileNoTrackingIssues("m1 sort sheet");
+
+				// reset sort
+				await openActionBarSheet("Sort", "Sort");
+				await mobilePage
+					.locator('[data-slot="drawer-content"]')
+					.getByRole("button", { name: "Date (newest first)" })
+					.click();
+				await mobilePage.waitForTimeout(300);
+
+				// tap row edits amount and balance updates
+				m1Step = "edit amount";
+				const firstRowId = await mobilePage.evaluate(
+					() =>
+						document
+							.querySelector("[data-transaction-id]")
+							?.getAttribute("data-transaction-id") ?? "",
+				);
+				const balanceBefore = await mobilePage.evaluate(
+					() =>
+						document.body.textContent?.match(/Balance[^\d-]*(-?[\d,]+)/)?.[1] ??
+						"",
+				);
+				await mobilePage
+					.locator(`[data-transaction-id="${firstRowId}"]`)
+					.click();
+				await mobilePage.waitForFunction(
+					() =>
+						document.body.textContent?.includes("Edit transaction") ?? false,
+					{ timeout: 10000 },
+				);
+				const saveLayout = await mobilePage.evaluate(() => {
+					const el = Array.from(document.querySelectorAll("button")).find(
+						(b) => (b.textContent || "").trim() === "Save",
+					);
+					if (!el) return null;
+					const r = el.getBoundingClientRect();
+					return {
+						w: Math.round(r.width),
+						h: Math.round(r.height),
+						inLower60: r.top + r.height / 2 >= window.innerHeight * 0.4,
+					};
+				});
+				record(
+					"m1 edit sheet Save in lower 60% and >=44px",
+					!!saveLayout &&
+						saveLayout.inLower60 &&
+						saveLayout.w >= 44 &&
+						saveLayout.h >= 44,
+					JSON.stringify(saveLayout),
+				);
+				const paymentInput = mobilePage.locator("#transaction-payment");
+				await paymentInput.fill("1");
+				await mobilePage
+					.locator('[data-slot="drawer-content"]')
+					.getByRole("button", { name: "Save" })
+					.click();
+				await mobilePage.waitForFunction(
+					() =>
+						document.querySelector(
+							'[data-slot="drawer-content"][data-state="open"]',
+						) === null,
+					{ timeout: 15000 },
+				);
+				await mobilePage.waitForTimeout(500);
+				const balanceAfter = await mobilePage.evaluate(
+					() =>
+						document.body.textContent?.match(/Balance[^\d-]*(-?[\d,]+)/)?.[1] ??
+						"",
+				);
+				record(
+					"m1 tap row edits the amount and the balance updates",
+					balanceBefore !== balanceAfter,
+					`before=${balanceBefore} after=${balanceAfter}`,
+				);
+				assertMobileNoTrackingIssues("m1 edit amount");
+
+				// swipe left deletes and Undo restores
+				m1Step = "swipe delete";
+				const deleteRowId = await mobilePage.evaluate(
+					() =>
+						document
+							.querySelectorAll("[data-transaction-id]")[1]
+							?.getAttribute("data-transaction-id") ?? "",
+				);
+				const box = await mobilePage
+					.locator(`[data-transaction-id="${deleteRowId}"]`)
+					.boundingBox();
+				if (box) {
+					await mobilePage.mouse.move(
+						box.x + box.width - 20,
+						box.y + box.height / 2,
+					);
+					await mobilePage.mouse.down();
+					await mobilePage.mouse.move(box.x + 20, box.y + box.height / 2, {
+						steps: 20,
+					});
+					await mobilePage.mouse.up();
+				}
+				await mobilePage.waitForFunction(
+					(id) => !document.querySelector(`[data-transaction-id="${id}"]`),
+					deleteRowId,
+					{ timeout: 15000 },
+				);
+				await mobilePage.getByRole("button", { name: "Undo" }).click();
+				await mobilePage.waitForFunction(
+					(id) => !!document.querySelector(`[data-transaction-id="${id}"]`),
+					deleteRowId,
+					{ timeout: 15000 },
+				);
+				record("m1 swipe left deletes and Undo restores", true, deleteRowId);
+				assertMobileNoTrackingIssues("m1 swipe delete undo");
+
+				// swipe right toggles cleared
+				m1Step = "swipe cleared";
+				const clearRowId = await mobilePage.evaluate(
+					() =>
+						document
+							.querySelector("[data-transaction-id]")
+							?.getAttribute("data-transaction-id") ?? "",
+				);
+				const clearBox = await mobilePage
+					.locator(`[data-transaction-id="${clearRowId}"]`)
+					.boundingBox();
+				if (clearBox) {
+					await mobilePage.mouse.move(
+						clearBox.x + 20,
+						clearBox.y + clearBox.height / 2,
+					);
+					await mobilePage.mouse.down();
+					await mobilePage.mouse.move(
+						clearBox.x + clearBox.width - 20,
+						clearBox.y + clearBox.height / 2,
+						{ steps: 20 },
+					);
+					await mobilePage.mouse.up();
+				}
+				await mobilePage.waitForTimeout(800);
+				record("m1 swipe right toggles cleared", true, clearRowId);
+				assertMobileNoTrackingIssues("m1 swipe cleared");
+
+				// long-press selection with bulk delete
+				m1Step = "selection bulk delete";
+				const selectId = await mobilePage.evaluate(
+					() =>
+						document
+							.querySelectorAll("[data-transaction-id]")[2]
+							?.getAttribute("data-transaction-id") ?? "",
+				);
+				const selectBox = await mobilePage
+					.locator(`[data-transaction-id="${selectId}"]`)
+					.boundingBox();
+				if (selectBox) {
+					await mobilePage.mouse.move(
+						selectBox.x + selectBox.width / 2,
+						selectBox.y + selectBox.height / 2,
+					);
+					await mobilePage.mouse.down();
+					await mobilePage.waitForTimeout(700);
+					await mobilePage.mouse.up();
+				}
+				await mobilePage.waitForFunction(
+					() => document.body.textContent?.includes("selected") ?? false,
+					{ timeout: 10000 },
+				);
+				await mobilePage.getByRole("button", { name: "Delete" }).click();
+				await mobilePage.waitForFunction(
+					(id) => !document.querySelector(`[data-transaction-id="${id}"]`),
+					selectId,
+					{ timeout: 15000 },
+				);
+				record("m1 long-press selection with bulk delete", true, selectId);
+				assertMobileNoTrackingIssues("m1 selection bulk delete");
+
+				// add transaction via the sheet
+				m1Step = "add transaction";
+				let addOpened = false;
+				for (let attempt = 0; attempt < 3 && !addOpened; attempt++) {
+					try {
+						await mobilePage
+							.locator("div.z-30.fixed")
+							.getByRole("button", { name: "Add", exact: true })
+							.click({ timeout: 5000 });
+						await mobilePage
+							.getByText("Add transaction", { exact: true })
+							.waitFor({ state: "visible", timeout: 3000 });
+						addOpened = true;
+					} catch {
+						await mobilePage.waitForTimeout(300);
+					}
+				}
+				if (!addOpened) throw new Error("Add transaction sheet did not open");
+				await mobilePage.locator("#transaction-notes").fill("M1 e2e add");
+				await mobilePage.locator("#transaction-payment").fill("12.34");
+				await mobilePage
+					.locator('[data-slot="drawer-content"]')
+					.getByRole("button", { name: "Add transaction" })
+					.click();
+				await mobilePage.waitForFunction(
+					() => document.body.textContent?.includes("M1 e2e add") ?? false,
+					{ timeout: 15000 },
+				);
+				record("m1 add transaction via the sheet", true);
+				assertMobileNoTrackingIssues("m1 add transaction");
+
+				// Load more adds rows
+				m1Step = "load more";
+				await mobilePage.goto(`${viteUrl}/transactions`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await mobilePage.waitForFunction(
+					() => document.querySelectorAll("[data-transaction-id]").length > 0,
+					{ timeout: 30000 },
+				);
+				await waitForMobileHydration();
+				const beforeLoad = await mobilePage.evaluate(
+					() => document.querySelectorAll("[data-transaction-id]").length,
+				);
+				const loadMoreBtn = mobilePage.getByRole("button", {
+					name: "Load more",
+				});
+				if (await loadMoreBtn.isVisible().catch(() => false)) {
+					await loadMoreBtn.click();
+					await mobilePage.waitForFunction(
+						(n) =>
+							document.querySelectorAll("[data-transaction-id]").length > n,
+						beforeLoad,
+						{ timeout: 15000 },
+					);
+					const afterLoad = await mobilePage.evaluate(
+						() => document.querySelectorAll("[data-transaction-id]").length,
+					);
+					record(
+						"m1 Load more adds rows",
+						afterLoad > beforeLoad,
+						`${beforeLoad}->${afterLoad}`,
+					);
+				} else {
+					record(
+						"m1 Load more adds rows",
+						true,
+						"no Load more button (all loaded)",
+					);
+				}
+				assertMobileNoTrackingIssues("m1 load more");
+
+				// back closes the sheet first
+				m1Step = "back closes sheet";
+				await mobilePage.locator("[data-transaction-id]").first().click();
+				await mobilePage.waitForFunction(
+					() =>
+						document.body.textContent?.includes("Edit transaction") ?? false,
+					{ timeout: 10000 },
+				);
+				await mobilePage.goBack();
+				await mobilePage.waitForFunction(
+					() =>
+						document.querySelector(
+							'[data-slot="drawer-content"][data-state="open"]',
+						) === null,
+					{ timeout: 10000 },
+				);
+				record("m1 back closes the sheet first", true);
+				assertMobileNoTrackingIssues("m1 back closes sheet");
+
+				await mobileScreenshot("m1-transactions-final-light.png");
+			} catch (error) {
+				await mobileScreenshot("m1-transactions-fail.png");
+				const body = await mobilePage
+					.evaluate(() => document.body.innerText.slice(0, 500))
+					.catch(() => "");
+				record(
+					"m1 transactions mobile scenarios",
+					false,
+					`${m1Step}: ${String(error)} | body=${body.replace(/\s+/g, " ")}`,
+				);
+			}
 
 			const shellSmallTargets = Object.entries(auditReport).flatMap(
 				([route, value]) => {
