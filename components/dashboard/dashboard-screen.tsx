@@ -13,6 +13,7 @@ import AddAccount from "@/components/accounts/add-account";
 import VerifyBalanceDialog from "@/components/balance-check/verify-balance-dialog";
 import CashFlowChart from "@/components/dashboard/cash-flow-chart";
 import ChartCard from "@/components/dashboard/chart-card";
+import DashboardMobileScreen from "@/components/dashboard/dashboard-mobile-screen";
 import GoalsCard from "@/components/dashboard/goals-card";
 import HouseSpendDialog from "@/components/dashboard/house-spend-dialog";
 import NetWorthChart from "@/components/dashboard/net-worth-chart";
@@ -90,6 +91,31 @@ export default function DashboardScreen({
 					</EmptyContent>
 				</Empty>
 			</PageContainer>
+		);
+	}
+
+	if (isMobile) {
+		return (
+			<DashboardMobileScreen
+				monthName={monthName}
+				monthYear={monthYear}
+				accounts={accounts}
+				summary={summary}
+				budget={budget}
+				recentTransactions={recentTransactions}
+				goals={goals}
+				onBudget={onBudget}
+				offBudget={offBudget}
+				net={net}
+				daily={daily}
+				houseExcluded={houseExcluded}
+				overspent={overspent}
+				verifiedAt={verifiedAt}
+				pendingTotal={pendingTotal}
+				cashFlow={cashFlow}
+				netWorthTrend={netWorthTrend}
+				spendingByGroup={spendingByGroup}
+			/>
 		);
 	}
 

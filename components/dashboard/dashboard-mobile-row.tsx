@@ -1,0 +1,38 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+export default function DashboardMobileRow({
+	label,
+	value,
+	note,
+	href,
+	action,
+}: {
+	label: string;
+	value: ReactNode;
+	note?: ReactNode;
+	href?: string;
+	action?: ReactNode;
+}) {
+	const content = (
+		<>
+			<div className="flex min-w-0 flex-col">
+				<span className="text-sm text-muted-foreground">{label}</span>
+				{note && <span className="text-xs text-muted-foreground">{note}</span>}
+			</div>
+			<div className="flex shrink-0 items-center gap-2">
+				<span className="text-base font-semibold tabular-nums">{value}</span>
+				{action}
+			</div>
+		</>
+	);
+	const className =
+		"flex min-h-14 items-center justify-between gap-3 px-4 py-2";
+	return href ? (
+		<Link href={href} className={className}>
+			{content}
+		</Link>
+	) : (
+		<div className={className}>{content}</div>
+	);
+}

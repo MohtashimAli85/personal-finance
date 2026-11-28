@@ -1,0 +1,187 @@
+import { formatDistanceToNow } from "date-fns";
+import VerifyBalanceDialog from "@/components/balance-check/verify-balance-dialog";
+import CashFlowChart from "@/components/dashboard/cash-flow-chart";
+import ChartCard from "@/components/dashboard/chart-card";
+import DashboardMobileRow from "@/components/dashboard/dashboard-mobile-row";
+import GoalsCard from "@/components/dashboard/goals-card";
+import HouseSpendDialog from "@/components/dashboard/house-spend-dialog";
+import NetWorthChart from "@/components/dashboard/net-worth-chart";
+import RecentTransactions from "@/components/dashboard/recent-transactions";
+import SpendingByGroupChart from "@/components/dashboard/spending-by-group-chart";
+import { Money } from "@/components/money";
+import PageCollapsibleSection from "@/components/page-collapsible-section";
+import PageContainer from "@/components/page-container";
+import PageHeader from "@/components/page-header";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardFooter,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
+import { getHouseSpend } from "@/lib/dashboard";
+import type { DashboardPageData } from "@/lib/views/dashboard";
+
+export default function DashboardMobileScreen({
+	monthName,
+	monthYear,
+	budget,
+	summary,
+	recentTransactions,
+	goals,
+	onBudget,
+	offBudget,
+	net,
+	daily,
+	houseExcluded,
+	overspent,
+	verifiedAt,
+	pendingTotal,
+	cashFlow,
+	netWorthTrend,
+	spendingByGroup,
+}: DashboardPageData) {
+	const netWorth = onBudget + offBudget;
+	const houseSpend = getHouseSpend(budget, houseExcluded);
+	const spentPct =
+		summary.income > 0
+			? Math.round((summary.expense / summary.income) * 100)
+			: null;
+
+	return (
+		<PageContainer className="gap-4">
+			<PageHeader
+				title="Dashboard"
+				description={`Your money in ${monthYear}`}
+			/>
+
+			<Card className="gap-2 py-4">
+				<CardHeader className="gap-1">
+					<CardDescription>Net worth</CardDescription>
+					<CardTitle data-money className="text-3xl font-semibold tabular-nums">
+						<Money value={netWorth} />
+					</CardTitle>
+				</CardHeader>
+				<CardContent className="space-y-1 text-xs text-muted-foreground">
+					<div>
+						On budget <Money value={onBudget} /> · Off budget{" "}
+						<Money value={offBudget} />
+					</div>
+					<div className="flex items-center gap-1">
+						{verifiedAt
+							? `Verified ${formatDistanceToNow(new Date(verifiedAt), { addSuffix: true })}`
+							: "Never verified"}{" "}
+						·
+						<VerifyBalanceDialog
+							appTotal={netWorth}
+							pendingTotal={pendingTotal}
+						/>
+					</div>
+				</CardContent>
+			</Card>
+
+			<div className="grid grid-cols-2 gap-2">
+				<Card className="gap-1 py-3">
+					<CardHeader className="gap-1 px-3">
+						<CardDescription>To budget</CardDescription>
+						<CardTitle
+							data-money
+							className={`text-lg font-semibold tabular-nums ${budget.toBudget < 0 ? "text-destructive" : "text-positive"}`}
+						>
+							<Money value={budget.toBudget} />
+						</CardTitle>
+					</CardHeader>
+					<CardFooter className="px-3 text-xs text-muted-foreground">
+						{budget.toBudget < 0
+							? "Move money to cover it"
+							: `Budgeted ${monthName}`}
+					</CardFooter>
+				</Card>
+				<Card className="gap-1 py-3">
+					<CardHeader className="gap-1 px-3">
+						<CardDescription>Spent · {monthName}</CardDescription>
+						<CardTitle
+							data-money
+							className="text-lg font-semibold tabular-nums"
+						>
+							<Money value={summary.expense} />
+						</CardTitle>
+					</CardHeader>
+					<CardFooter className="px-3 text-xs text-muted-foreground">
+						{spentPct === null ? "No income yet" : `${spentPct}% of income`}
+					</CardFooter>
+				</Card>
+			</div>
+
+			<Card className="gap-0 py-1">
+				<DashboardMobileRow
+					label={`Income · ${monthName}`}
+					value={<Money value={summary.income} />}
+					note={
+						<>
+							Net {net >= 0 && "+"}
+							<Money value={net} />
+						</>
+					}
+				/>
+				<DashboardMobileRow
+					label="Spent today"
+					value={<Money value={daily.today} />}
+					note={
+						<>
+							Yesterday <Money value={daily.yesterday} /> · avg{" "}
+							<Money value={daily.average} />
+							/day
+						</>
+					}
+				/>
+				<DashboardMobileRow
+					label={`House spend · ${monthName}`}
+					value={<Money value={houseSpend} />}
+					note={
+						houseExcluded.length > 0
+							? `Leaves out ${houseExcluded.length}`
+							: "Counts every category"
+					}
+					action={<HouseSpendDialog excluded={houseExcluded} />}
+				/>
+				<DashboardMobileRow
+					label={`Overspent · ${monthName}`}
+					value={<Money value={overspent.total} />}
+					note={
+						overspent.worst
+							? `${overspent.count} over · ${overspent.worst.name}`
+							: "All categories on track"
+					}
+					href="/budget"
+				/>
+			</Card>
+
+			<PageCollapsibleSection
+				title="Charts"
+				description={`Cash flow, net worth and spending in ${monthName}`}
+			>
+				<ChartCard
+					title="Cash flow"
+					description="Income vs spent, last 6 months"
+				>
+					<CashFlowChart data={cashFlow} />
+				</ChartCard>
+				<ChartCard title="Net worth" description="All accounts, last 12 months">
+					<NetWorthChart data={netWorthTrend} />
+				</ChartCard>
+				<ChartCard
+					title="Spending by group"
+					description={`Where your money went in ${monthName}`}
+				>
+					<SpendingByGroupChart data={spendingByGroup} />
+				</ChartCard>
+			</PageCollapsibleSection>
+
+			<RecentTransactions transactions={recentTransactions} />
+
+			{goals.length > 0 && <GoalsCard goals={goals} />}
+		</PageContainer>
+	);
+}
