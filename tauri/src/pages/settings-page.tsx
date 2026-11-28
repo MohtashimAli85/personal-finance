@@ -1,7 +1,12 @@
-import { AlertCircle, ShieldCheck } from "lucide-react";
-import { useLoaderData } from "react-router";
+import {
+	AlertCircle,
+	ArrowLeft,
+	ChevronRight,
+	ShieldCheck,
+} from "lucide-react";
+import { Link, useLoaderData, useParams } from "react-router";
+import DashboardMobileRow from "@/components/dashboard/dashboard-mobile-row";
 import HouseSpendDialog from "@/components/dashboard/house-spend-dialog";
-import PageCollapsibleSection from "@/components/page-collapsible-section";
 import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import PageSection from "@/components/page-section";
@@ -11,6 +16,7 @@ import ProfileCard from "@/components/settings/profile-card";
 import ProviderCard from "@/components/settings/provider-card";
 import { PROVIDERS } from "@/components/settings/providers";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { loadSettingsPage, type SettingsPageData } from "@/lib/views/settings";
 import BackupRestore from "../components/data-transfer/backup-restore";
@@ -26,97 +32,149 @@ export async function loader() {
 export default function SettingsPage() {
 	const { status, profile, houseExcludedCategories } =
 		useLoaderData() as SettingsPageData;
+	const { section } = useParams();
 	const isMobile = useIsMobile();
 
-	return (
-		<PageContainer className="max-w-2xl gap-4 md:gap-10">
-			<PageHeader title="Settings" />
-			<MobileSettingsGoTo />
+	const sections = [
+		{
+			id: "profile",
+			title: "Profile",
+			description: "What the AI coach knows about you and how it talks to you.",
+			content: <ProfileCard profile={profile} />,
+		},
+		{
+			id: "house",
+			title: "House spend",
+			description:
+				"Choose which spending categories count as house running costs.",
+			content: <HouseSpendDialog excluded={houseExcludedCategories} />,
+		},
+		{
+			id: "ai",
+			title: "AI providers",
+			description:
+				"Keys are stored in your device's secure store and are never shown back on this page.",
+			content: (
+				<>
+					{status.canStore ? (
+						<p className="flex items-center gap-2 text-sm text-muted-foreground">
+							<ShieldCheck className="size-4 text-positive" />
+							Secure storage is available. Keys stay in your device keychain.
+						</p>
+					) : (
+						<Alert className="border-warning/40 text-warning">
+							<AlertCircle />
+							<AlertTitle>Secure key storage isn&apos;t available</AlertTitle>
+							<AlertDescription>
+								<p>API keys can&apos;t be stored securely on this device.</p>
+							</AlertDescription>
+						</Alert>
+					)}
+					<AddKeyCard canStore={status.canStore} />
+					{PROVIDERS.map((provider) => (
+						<ProviderCard
+							key={provider.id}
+							provider={provider}
+							source={status.providers[provider.id]}
+							canTest={false}
+						/>
+					))}
+					<LocalModelCard />
+				</>
+			),
+		},
+		{
+			id: "import",
+			title: "Import from the desktop app",
+			description: "Move your data from the Electron app onto this device.",
+			content: <ImportFromDesktopApp />,
+		},
+		{
+			id: "backup",
+			title: "Backup and restore",
+			description:
+				"Encrypted backups you can keep anywhere. Secrets stay in your device's secure store and are not in the backup.",
+			content: <BackupRestore />,
+		},
+		{
+			id: "erase",
+			title: "Erase all data",
+			description: "Wipe everything and start fresh.",
+			content: <EraseAllData />,
+		},
+	];
 
-			{!isMobile && (
+	const laterStep = (
+		<Alert>
+			<AlertCircle />
+			<AlertTitle>Coming in a later step</AlertTitle>
+			<AlertDescription>
+				<p>
+					Actual Budget import needs Node-only code (zip, raw better-sqlite3)
+					and is not available in this app yet.
+				</p>
+			</AlertDescription>
+		</Alert>
+	);
+
+	if (!isMobile) {
+		return (
+			<PageContainer className="max-w-2xl gap-10">
+				<PageHeader title="Settings" />
 				<PageSection
 					title="Appearance"
 					description="System follows your computer's light or dark setting."
 				>
 					<AppearanceSetting />
 				</PageSection>
-			)}
+				{sections.map((item) => (
+					<PageSection
+						key={item.id}
+						title={item.title}
+						description={item.description}
+					>
+						{item.content}
+					</PageSection>
+				))}
+				{laterStep}
+			</PageContainer>
+		);
+	}
 
-			<PageCollapsibleSection
-				title="Profile"
-				description="What the AI coach knows about you and how it talks to you."
-			>
-				<ProfileCard profile={profile} />
-			</PageCollapsibleSection>
+	const active = sections.find((item) => item.id === section);
 
-			<PageCollapsibleSection
-				title="House spend"
-				description="Choose which spending categories count as house running costs."
-			>
-				<HouseSpendDialog excluded={houseExcludedCategories} />
-			</PageCollapsibleSection>
+	if (active) {
+		return (
+			<PageContainer className="gap-4">
+				<Link
+					to="/settings"
+					className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground"
+				>
+					<ArrowLeft className="size-4" />
+					Settings
+				</Link>
+				<PageHeader title={active.title} description={active.description} />
+				{active.content}
+			</PageContainer>
+		);
+	}
 
-			<PageCollapsibleSection
-				title="AI providers"
-				description="Keys are stored in your device's secure store and are never shown back on this page."
-			>
-				{status.canStore ? (
-					<p className="flex items-center gap-2 text-sm text-muted-foreground">
-						<ShieldCheck className="size-4 text-positive" />
-						Secure storage is available. Keys stay in your device keychain.
-					</p>
-				) : (
-					<Alert className="border-warning/40 text-warning">
-						<AlertCircle />
-						<AlertTitle>Secure key storage isn&apos;t available</AlertTitle>
-						<AlertDescription>
-							<p>API keys can&apos;t be stored securely on this device.</p>
-						</AlertDescription>
-					</Alert>
-				)}
-				<AddKeyCard canStore={status.canStore} />
-				{PROVIDERS.map((provider) => (
-					<ProviderCard
-						key={provider.id}
-						provider={provider}
-						source={status.providers[provider.id]}
-						canTest={false}
+	return (
+		<PageContainer className="gap-4">
+			<PageHeader title="Settings" />
+			<MobileSettingsGoTo />
+			<Card className="gap-0 py-1">
+				{sections.map((item) => (
+					<DashboardMobileRow
+						key={item.id}
+						label={item.title}
+						value={null}
+						href={`/settings/${item.id}`}
+						action={<ChevronRight className="size-4 text-muted-foreground" />}
 					/>
 				))}
-				<LocalModelCard />
-			</PageCollapsibleSection>
-
-			<PageCollapsibleSection
-				title="Import from the desktop app"
-				description="Move your data from the Electron app onto this device."
-			>
-				<ImportFromDesktopApp />
-			</PageCollapsibleSection>
-
-			<PageCollapsibleSection
-				title="Backup and restore"
-				description="Encrypted backups you can keep anywhere. Secrets stay in your device's secure store and are not in the backup."
-			>
-				<BackupRestore />
-			</PageCollapsibleSection>
-
-			<PageCollapsibleSection
-				title="Erase all data"
-				description="Wipe everything and start fresh."
-			>
-				<EraseAllData />
-			</PageCollapsibleSection>
-
-			<Alert>
-				<AlertCircle />
-				<AlertTitle>Coming in a later step</AlertTitle>
-				<AlertDescription>
-					<p>
-						Actual Budget import needs Node-only code (zip, raw better-sqlite3)
-						and is not available in this app yet.
-					</p>
-				</AlertDescription>
-			</Alert>
+			</Card>
+			{laterStep}
 		</PageContainer>
 	);
 }

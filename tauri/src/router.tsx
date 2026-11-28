@@ -96,6 +96,14 @@ export function createAppRouter() {
 							loader: module.loader,
 						})),
 				},
+				{
+					path: "settings/:section",
+					lazy: () =>
+						import("./pages/settings-page").then((module) => ({
+							Component: module.default,
+							loader: module.loader,
+						})),
+				},
 				...devRoutes,
 				{ path: "*", element: <NotFoundPage /> },
 			],
