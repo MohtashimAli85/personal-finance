@@ -78,7 +78,7 @@ export default function QuickAddInput({
 				/>
 				<InputGroupAddon
 					align="inline-end"
-					className="absolute right-1 bottom-1 p-0"
+					className="absolute right-3 bottom-2.5 p-0"
 				>
 					<InputGroupButton
 						type="submit"
