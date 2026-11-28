@@ -7,17 +7,19 @@ export default function DashboardMobileRow({
 	note,
 	href,
 	action,
+	labelClassName = "text-sm text-muted-foreground",
 }: {
 	label: string;
 	value: ReactNode;
 	note?: ReactNode;
 	href?: string;
 	action?: ReactNode;
+	labelClassName?: string;
 }) {
 	const content = (
 		<>
 			<div className="flex min-w-0 flex-col">
-				<span className="text-sm text-muted-foreground">{label}</span>
+				<span className={labelClassName}>{label}</span>
 				{note && <span className="text-xs text-muted-foreground">{note}</span>}
 			</div>
 			<div className="flex shrink-0 items-center gap-2">

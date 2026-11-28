@@ -168,6 +168,7 @@ export default function SettingsPage() {
 					<DashboardMobileRow
 						key={item.id}
 						label={item.title}
+						labelClassName="text-base font-medium text-foreground"
 						value={null}
 						href={`/settings/${item.id}`}
 						action={<ChevronRight className="size-4 text-muted-foreground" />}
