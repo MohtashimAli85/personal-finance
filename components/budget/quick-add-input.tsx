@@ -61,7 +61,7 @@ export default function QuickAddInput({
 					enterKeyHint="send"
 					rows={1}
 					className={cn(
-						"min-h-11 max-h-[7.5rem] resize-none py-2.5 pr-12",
+						"min-h-[3.25rem] max-h-[7.5rem] resize-none py-3.5 pr-14",
 						textareaClassName,
 					)}
 				/>
