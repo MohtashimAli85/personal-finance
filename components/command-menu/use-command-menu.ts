@@ -9,7 +9,7 @@ import { useGlobalShortcuts } from "@/hooks/use-global-shortcuts";
 import { usePlatformKeys } from "@/hooks/use-platform-keys";
 import { usePrivacyMode } from "@/hooks/use-privacy-mode";
 
-export function useCommandMenu() {
+export function useCommandMenu(options?: { registerShortcuts?: boolean }) {
 	const [open, setOpen] = useState(false);
 	const [helpOpen, setHelpOpen] = useState(false);
 	const router = useRouter();
@@ -32,12 +32,16 @@ export function useCommandMenu() {
 		router.push(`${base}?new=${Date.now()}`);
 	};
 
-	useGlobalShortcuts({
-		toggleSearch: () => setOpen((value) => !value),
-		togglePrivacy: privacy.toggle,
-		addTransaction,
-		openHelp: () => setHelpOpen(true),
-	});
+	useGlobalShortcuts(
+		options?.registerShortcuts === false
+			? {}
+			: {
+					toggleSearch: () => setOpen((value) => !value),
+					togglePrivacy: privacy.toggle,
+					addTransaction,
+					openHelp: () => setHelpOpen(true),
+				},
+	);
 
 	return {
 		open,

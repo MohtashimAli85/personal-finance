@@ -44,7 +44,9 @@ export default function AppHeader() {
 					</Breadcrumb>
 				)}
 			</div>
-			<CommandMenu />
+			<div className="hidden min-w-0 flex-1 md:flex md:justify-center">
+				<CommandMenu />
+			</div>
 			<div className="flex shrink-0 justify-end">
 				<PrivacyToggle />
 			</div>

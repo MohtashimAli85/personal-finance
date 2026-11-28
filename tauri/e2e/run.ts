@@ -9,6 +9,8 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { chromium } from "playwright-core";
+import { collectSmallTargets } from "./mobile-audit";
+import { mobileProfile } from "./mobile-profile";
 
 type ScenarioResult = {
 	name: string;
@@ -1115,7 +1117,7 @@ async function main() {
 			await page
 				.locator('input[aria-label="Describe the transaction"]')
 				.fill("12 groceries");
-			await page.locator('button[aria-label="Add transaction"]').click();
+			await page.locator('[data-slot="popover-content"]').getByRole("button", { name: "Add transaction" }).click();
 			await page.waitForFunction(
 				() => document.body.textContent?.includes("Added"),
 				{ timeout: 60000 },
@@ -1200,7 +1202,7 @@ async function main() {
 			await page
 				.locator('input[aria-label="Describe the transaction"]')
 				.fill("12 qzxjunknown");
-			await page.locator('button[aria-label="Add transaction"]').click();
+			await page.locator('[data-slot="popover-content"]').getByRole("button", { name: "Add transaction" }).click();
 			await page.waitForFunction(
 				() => {
 					const text = document.body.textContent ?? "";
@@ -1353,7 +1355,7 @@ async function main() {
 			await page
 				.locator('input[aria-label="Describe the transaction"]')
 				.fill("9 pizza");
-			await page.locator('button[aria-label="Add transaction"]').click();
+			await page.locator('[data-slot="popover-content"]').getByRole("button", { name: "Add transaction" }).click();
 			await page.waitForFunction(
 				() => (document.body.textContent ?? "").includes("Added"),
 				{ timeout: 60000 },
@@ -2841,6 +2843,200 @@ async function main() {
 				false,
 				String(error),
 			);
+		}
+
+		// Scenario: mobile shell touch audit and navigation
+		let mobileContext:
+			| Awaited<ReturnType<typeof chromium.launchPersistentContext>>
+			| undefined;
+		try {
+			const mobileUserDataDir = fs.mkdtempSync(
+				path.join(os.tmpdir(), "pf-e2e-mobile-"),
+			);
+			tempDirs.push(mobileUserDataDir);
+			mobileContext = await chromium.launchPersistentContext(
+				mobileUserDataDir,
+				{
+					executablePath: chromiumPath,
+					headless: true,
+					...mobileProfile,
+					args: ["--headless=new"],
+				},
+			);
+			const mobilePage =
+				mobileContext.pages()[0] ?? (await mobileContext.newPage());
+			const mobileScreenshot = async (name: string) => {
+				const file = path.join(outputDir, name);
+				await mobilePage.screenshot({ path: file, fullPage: true });
+				return file;
+			};
+			const topLevelRoutes = [
+				"/",
+				"/budget",
+				"/transactions",
+				"/bank-transactions",
+				"/goals",
+				"/chat",
+				"/settings",
+			];
+
+			const auditReport: Record<string, unknown> = {};
+			await mobilePage.goto(`${viteUrl}/`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			for (const theme of ["light", "dark"] as const) {
+				await mobilePage.evaluate(
+					(t) => localStorage.setItem("theme", t),
+					theme,
+				);
+				for (const route of topLevelRoutes) {
+					await mobilePage.goto(`${viteUrl}${route}`, {
+						waitUntil: "load",
+						timeout: 60000,
+					});
+					await mobilePage.waitForTimeout(600);
+					const routeName = route === "/" ? "dashboard" : route.slice(1);
+					const scrollWidth = await mobilePage.evaluate(() => ({
+						scrollWidth: document.documentElement.scrollWidth,
+						clientWidth: document.documentElement.clientWidth,
+					}));
+					const noHorizontalScroll =
+						scrollWidth.scrollWidth <= scrollWidth.clientWidth + 1;
+					const tabBarVisible = await mobilePage
+						.locator('nav[aria-label="Mobile navigation"]')
+						.isVisible()
+						.catch(() => false);
+					const tabSizes = await mobilePage.$$eval(
+						'nav[aria-label="Mobile navigation"] a, nav[aria-label="Mobile navigation"] button',
+						(els) =>
+							els.map((el) => {
+								const rect = el.getBoundingClientRect();
+								return {
+									text:
+										(el.getAttribute("aria-label") || el.textContent || "")
+											.replace(/\s+/g, " ")
+											.trim() || el.tagName,
+									width: rect.width,
+									height: rect.height,
+								};
+							}),
+					);
+					const smallTabs = tabSizes.filter(
+						(t) => t.width < 44 || t.height < 44,
+					);
+					const smallTargets = await collectSmallTargets(mobilePage, 40);
+					auditReport[`${theme}:${route}`] = {
+						noHorizontalScroll,
+						tabBarVisible,
+						smallTabs,
+						smallTargets,
+					};
+					await mobileScreenshot(`mobile-${routeName}-${theme}.png`);
+					record(
+						`mobile ${route} ${theme}: no horizontal scroll and tab bar visible`,
+						noHorizontalScroll && tabBarVisible && smallTabs.length === 0,
+						noHorizontalScroll && tabBarVisible && smallTabs.length === 0
+							? `tabs=${tabSizes.length}`
+							: JSON.stringify({ scrollWidth, tabBarVisible, smallTabs }),
+					);
+				}
+			}
+
+			await mobilePage.evaluate(() => localStorage.setItem("theme", "light"));
+			await mobilePage.goto(`${viteUrl}/budget`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await mobilePage.waitForTimeout(600);
+			await mobilePage.getByRole("button", { name: "Add transaction" }).click();
+			await mobilePage.waitForFunction(
+				() =>
+					document.querySelector('[data-slot="drawer-content"]') !== null &&
+					getComputedStyle(
+						document.querySelector('[data-slot="drawer-content"]') as Element,
+					).display !== "none",
+				{ timeout: 10000 },
+			);
+			await mobilePage.fill(
+				'input[aria-label="Describe the transaction"]',
+				"12 groceries",
+			);
+			await mobilePage
+				.locator('[data-slot="drawer-content"]')
+				.getByRole("button", { name: "Add transaction" })
+				.click();
+			await mobilePage.waitForFunction(
+				() => document.body.textContent?.includes("Added") ?? false,
+				{ timeout: 60000 },
+			);
+			await mobilePage.goBack();
+			await mobilePage.waitForFunction(
+				() => document.querySelector('[data-slot="drawer-content"]') === null,
+				{ timeout: 10000 },
+			);
+			record(
+				'mobile quick-add opens from the bottom, adds "12 groceries" and the sheet closes on back',
+				true,
+				"drawer opened, added, closed on back",
+			);
+
+			await mobilePage.getByRole("button", { name: "More" }).click();
+			await mobilePage.waitForFunction(
+				() => document.body.textContent?.includes("Bank transactions") ?? false,
+				{ timeout: 10000 },
+			);
+			const moreText = await mobilePage
+				.locator('[data-slot="drawer-content"]')
+				.textContent();
+			const hasMoreDestinations =
+				!!moreText?.includes("Bank transactions") &&
+				!!moreText?.includes("Goals") &&
+				!!moreText?.includes("AI Coach") &&
+				!!moreText?.includes("Settings");
+			record(
+				"mobile More sheet lists the destinations",
+				hasMoreDestinations,
+				hasMoreDestinations ? "all destinations present" : String(moreText),
+			);
+			await mobilePage.keyboard.press("Escape");
+			await mobilePage.waitForFunction(
+				() =>
+					document.querySelector(
+						'[data-slot="drawer-content"][data-state="open"]',
+					) === null,
+				{ timeout: 10000 },
+			);
+
+			const shellSmallTargets = Object.entries(auditReport).flatMap(
+				([route, value]) => {
+					const report = value as {
+						smallTargets?: Array<{
+							tag: string;
+							text: string;
+							width: number;
+							height: number;
+						}>;
+					};
+					return (report.smallTargets ?? []).map((target) => ({
+						route,
+						...target,
+					}));
+				},
+			);
+			fs.writeFileSync(
+				path.join(outputDir, "mobile-touch-audit.json"),
+				JSON.stringify({ auditReport, shellSmallTargets }, null, 2),
+			);
+			record(
+				"mobile touch audit report written",
+				true,
+				`${shellSmallTargets.length} small targets listed in mobile-touch-audit.json`,
+			);
+		} catch (error) {
+			record("mobile shell scenarios", false, String(error));
+		} finally {
+			if (mobileContext) await mobileContext.close().catch(() => {});
 		}
 
 		// Scenario: fresh empty database — the app runs its own migrate + bootstrap

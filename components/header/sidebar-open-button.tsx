@@ -4,7 +4,8 @@ import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 
 export default function SidebarOpenButton() {
 	const { state, isMobile } = useSidebar();
-	if (state === "expanded" && !isMobile) return null;
+	if (isMobile) return null;
+	if (state === "expanded") return null;
 
 	return (
 		<SidebarTrigger

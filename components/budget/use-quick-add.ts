@@ -17,8 +17,12 @@ export interface QuickAdded {
 	date: string;
 }
 
-export function useQuickAdd() {
-	const [open, setOpen] = useState(false);
+export function useQuickAdd(options?: {
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
+}) {
+	const [internalOpen, setInternalOpen] = useState(false);
+	const open = options?.open ?? internalOpen;
 	const [text, setText] = useState("");
 	const [added, setAdded] = useState<QuickAdded | null>(null);
 	const { feedback, isPending, clear, run } = useActionFeedback(
@@ -32,7 +36,8 @@ export function useQuickAdd() {
 	};
 
 	const changeOpen = (value: boolean) => {
-		setOpen(value);
+		if (options?.onOpenChange) options.onOpenChange(value);
+		else setInternalOpen(value);
 		if (!value) {
 			clear();
 			setAdded(null);

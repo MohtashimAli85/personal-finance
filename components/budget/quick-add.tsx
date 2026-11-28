@@ -31,7 +31,7 @@ export default function QuickAdd() {
 			<PopoverTrigger asChild>
 				<Button
 					size="icon-lg"
-					className="fixed right-6 bottom-6 z-20 size-12 rounded-full shadow-lg"
+					className="fixed right-6 bottom-6 z-20 hidden size-12 rounded-full shadow-lg md:inline-flex"
 					aria-label="Quick add a transaction"
 				>
 					<Bot className="size-5" />

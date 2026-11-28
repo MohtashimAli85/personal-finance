@@ -13,10 +13,10 @@ const isDialogOpen = () =>
 	) !== null;
 
 export function useGlobalShortcuts(handlers: {
-	toggleSearch: () => void;
-	togglePrivacy: () => void;
-	addTransaction: () => void;
-	openHelp: () => void;
+	toggleSearch?: () => void;
+	togglePrivacy?: () => void;
+	addTransaction?: () => void;
+	openHelp?: () => void;
 }) {
 	const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
 		const mod = event.metaKey || event.ctrlKey;
@@ -25,15 +25,26 @@ export function useGlobalShortcuts(handlers: {
 			action();
 		};
 
-		if (mod && !event.shiftKey && event.code === "KeyK") {
+		if (
+			mod &&
+			!event.shiftKey &&
+			event.code === "KeyK" &&
+			handlers.toggleSearch
+		) {
 			return handle(handlers.toggleSearch);
 		}
-		if (mod && event.shiftKey && event.code === "KeyH") {
+		if (
+			mod &&
+			event.shiftKey &&
+			event.code === "KeyH" &&
+			handlers.togglePrivacy
+		) {
 			return handle(handlers.togglePrivacy);
 		}
 		if (mod || event.altKey || isTyping(event.target) || isDialogOpen()) return;
-		if (event.key === "?") return handle(handlers.openHelp);
-		if (!event.shiftKey && event.code === "KeyN") {
+		if (event.key === "?" && handlers.openHelp)
+			return handle(handlers.openHelp);
+		if (!event.shiftKey && event.code === "KeyN" && handlers.addTransaction) {
 			return handle(handlers.addTransaction);
 		}
 	});

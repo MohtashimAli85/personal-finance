@@ -8,8 +8,12 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import StoreProvider from "@/context/store-context";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { getAccounts } from "@/lib/account";
 import { getGroupedCategories } from "@/lib/category";
+import { MobileShell } from "./components/mobile-shell";
+import { useMobileBackHandler } from "./hooks/use-mobile-back-handler";
+import { useScrollFocusedInputIntoView } from "./hooks/use-scroll-focused-input-into-view";
 import { getSidebarOpen } from "./lib/sidebar-state";
 
 export async function loader() {
@@ -59,7 +63,10 @@ function useUnloadLlmOnHide() {
 
 export default function AppLayout() {
 	const data = useLoaderData() as Awaited<ReturnType<typeof loader>>;
+	const isMobile = useIsMobile();
 	useUnloadLlmOnHide();
+	useMobileBackHandler();
+	useScrollFocusedInputIntoView();
 	return (
 		<ThemeProvider
 			attribute="class"
@@ -77,14 +84,20 @@ export default function AppLayout() {
 							<AppSidebar />
 							<SidebarInset className="h-full min-h-0 overflow-hidden">
 								<AppHeader />
-								<div className="flex min-h-0 flex-1 flex-col gap-2 p-4">
+								<div className="flex min-h-0 flex-1 flex-col gap-2 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-4">
 									<Outlet />
 								</div>
 							</SidebarInset>
+							<MobileShell />
 						</SidebarProvider>
 					</div>
 				</TooltipProvider>
-				<Toaster position="bottom-right" />
+				<Toaster
+					position={isMobile ? "bottom-center" : "bottom-right"}
+					offset={
+						isMobile ? "calc(4.5rem + env(safe-area-inset-bottom))" : undefined
+					}
+				/>
 			</StoreProvider>
 		</ThemeProvider>
 	);
