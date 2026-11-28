@@ -1117,7 +1117,10 @@ async function main() {
 			await page
 				.locator('input[aria-label="Describe the transaction"]')
 				.fill("12 groceries");
-			await page.locator('[data-slot="popover-content"]').getByRole("button", { name: "Add transaction" }).click();
+			await page
+				.locator('[data-slot="popover-content"]')
+				.getByRole("button", { name: "Add transaction" })
+				.click();
 			await page.waitForFunction(
 				() => document.body.textContent?.includes("Added"),
 				{ timeout: 60000 },
@@ -1202,7 +1205,10 @@ async function main() {
 			await page
 				.locator('input[aria-label="Describe the transaction"]')
 				.fill("12 qzxjunknown");
-			await page.locator('[data-slot="popover-content"]').getByRole("button", { name: "Add transaction" }).click();
+			await page
+				.locator('[data-slot="popover-content"]')
+				.getByRole("button", { name: "Add transaction" })
+				.click();
 			await page.waitForFunction(
 				() => {
 					const text = document.body.textContent ?? "";
@@ -1355,7 +1361,10 @@ async function main() {
 			await page
 				.locator('input[aria-label="Describe the transaction"]')
 				.fill("9 pizza");
-			await page.locator('[data-slot="popover-content"]').getByRole("button", { name: "Add transaction" }).click();
+			await page
+				.locator('[data-slot="popover-content"]')
+				.getByRole("button", { name: "Add transaction" })
+				.click();
 			await page.waitForFunction(
 				() => (document.body.textContent ?? "").includes("Added"),
 				{ timeout: 60000 },
@@ -2895,7 +2904,13 @@ async function main() {
 						waitUntil: "load",
 						timeout: 60000,
 					});
-					await mobilePage.waitForTimeout(600);
+					await mobilePage.reload({ waitUntil: "load", timeout: 60000 });
+					await mobilePage.evaluate(() => {
+						if (document.activeElement instanceof HTMLElement) {
+							document.activeElement.blur();
+						}
+					});
+					await mobilePage.waitForTimeout(400);
 					const routeName = route === "/" ? "dashboard" : route.slice(1);
 					const scrollWidth = await mobilePage.evaluate(() => ({
 						scrollWidth: document.documentElement.scrollWidth,
