@@ -1,6 +1,8 @@
 mod db;
+mod llm;
 
 use db::{DbHandle, KeySource, Method};
+use llm::LlmState;
 use std::time::Duration;
 use tauri::Manager;
 
@@ -207,7 +209,7 @@ pub fn run() {
             let state = match init_secure_store() {
                 Ok(()) => match DbHandle::open(
                     directory.join("finance.sqlite"),
-                    key_source(directory).as_ref(),
+                    key_source(directory.clone()).as_ref(),
                     Duration::from_secs(30),
                 ) {
                     Ok(database) => DatabaseState::Ready(database),
@@ -216,6 +218,13 @@ pub fn run() {
                 Err(message) => DatabaseState::Unavailable(message),
             };
             app.manage(state);
+            let models_dir = directory.join("models");
+            if let Err(error) = std::fs::create_dir_all(&models_dir) {
+                eprintln!("failed to create models directory: {error}");
+            }
+            let llm_state = LlmState::new(models_dir);
+            app.manage(llm_state.clone());
+            llm::start_idle_unload_task(app.handle().clone(), llm_state);
             #[cfg(debug_assertions)]
             {
                 let bench = DevBenchConfig {
@@ -239,6 +248,12 @@ pub fn run() {
         secret_get,
         secret_set,
         secret_delete,
+        llm::llm_status,
+        llm::llm_download,
+        llm::llm_cancel_download,
+        llm::llm_delete,
+        llm::llm_unload,
+        llm::llm_complete_json,
         dev_bench_config,
         dev_bench_finish
     ]);
@@ -254,7 +269,13 @@ pub fn run() {
         db_import_plan,
         secret_get,
         secret_set,
-        secret_delete
+        secret_delete,
+        llm::llm_status,
+        llm::llm_download,
+        llm::llm_cancel_download,
+        llm::llm_delete,
+        llm::llm_unload,
+        llm::llm_complete_json
     ]);
 
     builder

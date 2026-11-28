@@ -19,12 +19,19 @@ getrandom = "0.3"
 hex = "0.4"
 keyring-core = "1.1.0"
 tauri-plugin-dialog = "2.8.4"
+llama-cpp-2 = { version = "0.1.161", default-features = false, features = ["common"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+sha2 = "0.10"
+futures-util = "0.3"
+tokio = { version = "1", features = ["sync", "time", "macros", "rt"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
+llama-cpp-2 = { version = "0.1.161", default-features = false, features = ["common", "metal"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-native-keyring-store = "1.0.0"
+llama-cpp-2 = { version = "0.1.161", default-features = false, features = ["common", "android-static-stdcxx"] }
 
 [dev-dependencies]
 tempfile = "3"
