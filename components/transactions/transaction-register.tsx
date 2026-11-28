@@ -57,7 +57,7 @@ function TransactionRegisterContent({
 	const [sortSheetOpen, setSortSheetOpen] = useState(false);
 
 	return (
-		<div className="flex min-h-0 flex-1 flex-col gap-4">
+		<div className="flex min-h-0 flex-1 flex-col gap-4 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
 			{isMobile ? (
 				<div className="flex items-baseline justify-between gap-3">
 					<h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
@@ -100,7 +100,7 @@ function TransactionRegisterContent({
 					/>
 					{!selectionMode && (
 						<div
-							className="fixed inset-x-0 z-20 border-t bg-background/95 px-4 py-2 text-xs text-muted-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden"
+							className="fixed inset-x-0 z-20 border-t bg-background/95 px-4 py-2 text-sm text-muted-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden"
 							style={{ bottom: "calc(7.75rem + env(safe-area-inset-bottom))" }}
 						>
 							<div className="flex items-center justify-between gap-3">

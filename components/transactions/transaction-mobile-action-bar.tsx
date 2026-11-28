@@ -60,6 +60,7 @@ export default function TransactionMobileActionBar({
 
 	return (
 		<div
+			data-mobile-action-bar
 			className="fixed inset-x-0 z-30 border-t bg-background/95 px-2 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden"
 			style={{ bottom: "calc(4rem + env(safe-area-inset-bottom))" }}
 		>

@@ -150,8 +150,11 @@ export default function TransactionMobileRow({
 					>
 						{tx.notes || "No notes"}
 					</span>
-					<span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-						<Badge variant="secondary" className="max-w-full truncate">
+					<span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+						<Badge
+							variant="secondary"
+							className="max-w-full truncate text-sm md:text-xs"
+						>
 							{category}
 						</Badge>
 						{showAccount && tx.account_name && (

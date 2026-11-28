@@ -54,12 +54,17 @@ export function AddAccountFields({
 				control={form.control}
 				render={({ field }) => (
 					<Field orientation="horizontal">
-						<Checkbox
-							id="off-budget"
-							checked={field.value}
-							onCheckedChange={field.onChange}
-						/>
-						<FieldLabel htmlFor="off-budget">Off budget</FieldLabel>
+						<FieldLabel
+							htmlFor="off-budget"
+							className="min-h-11 w-full cursor-pointer items-center gap-3 md:min-h-0"
+						>
+							<Checkbox
+								id="off-budget"
+								checked={field.value}
+								onCheckedChange={field.onChange}
+							/>
+							Off budget
+						</FieldLabel>
 					</Field>
 				)}
 			/>

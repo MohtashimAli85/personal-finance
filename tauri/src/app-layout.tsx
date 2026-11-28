@@ -86,7 +86,15 @@ export default function AppLayout() {
 								<AppHeader />
 								<div
 									data-mobile-scroll
-									className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:overflow-hidden md:pb-4"
+									className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4 pb-[calc(10rem+env(safe-area-inset-bottom))] md:overflow-hidden md:pb-4"
+									style={
+										isMobile
+											? {
+													paddingBottom:
+														"calc(10rem + env(safe-area-inset-bottom, 0px))",
+												}
+											: undefined
+									}
 								>
 									<Outlet />
 								</div>

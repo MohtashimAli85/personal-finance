@@ -57,7 +57,10 @@ export function MobileSettingsGoTo() {
 	if (!isMobile) return null;
 
 	return (
-		<section className="overflow-hidden rounded-xl border bg-card">
+		<section
+			data-mobile-settings-go-to
+			className="overflow-hidden rounded-xl border bg-card"
+		>
 			<div className="divide-y">
 				{destinations.map((item) => (
 					<Row
@@ -68,7 +71,7 @@ export function MobileSettingsGoTo() {
 					/>
 				))}
 			</div>
-			<div className="border-t px-4 pt-4 pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+			<div className="border-t px-4 pt-4 pb-2 text-sm font-medium tracking-wide text-muted-foreground uppercase md:text-xs">
 				Accounts
 			</div>
 			<div className="divide-y border-t">

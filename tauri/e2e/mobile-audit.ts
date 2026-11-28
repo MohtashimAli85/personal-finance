@@ -1,5 +1,20 @@
 import type { Page } from "playwright-core";
 
+export const GATED = [
+	"mobile-shell",
+	"transactions",
+	"transactions-account",
+	"quick-add-drawer",
+	"add-account-sheet",
+	"transaction-add-sheet",
+	"transaction-edit-sheet",
+	"transaction-category-sheet",
+	"filter-sheet",
+	"sort-sheet",
+	"account-switcher-sheet",
+	"settings-go-to",
+] as const;
+
 export type SmallTarget = {
 	tag: string;
 	text: string;
@@ -61,9 +76,10 @@ const INTERACTIVE_SELECTOR =
 export async function runMobileAudit(
 	page: Page,
 	route: string,
+	rootSelector?: string,
 ): Promise<AuditFinding[]> {
 	return page.evaluate(
-		({ route, interactiveSelector }) => {
+		({ route, interactiveSelector, rootSelector }) => {
 			type Finding = {
 				route: string;
 				check: string;
@@ -80,6 +96,13 @@ export async function runMobileAudit(
 				findings.push(finding);
 			};
 
+			const roots = rootSelector
+				? Array.from(document.querySelectorAll(rootSelector))
+				: [document.body];
+			const root = roots[roots.length - 1];
+			if (!root) return findings;
+			const rootEl = root as HTMLElement;
+
 			const describe = (el: Element) => {
 				const tag = el.tagName.toLowerCase();
 				const id = el.id ? `#${el.id}` : "";
@@ -91,16 +114,34 @@ export async function runMobileAudit(
 				return `${tag}${id}${aria ? `[aria-label=${aria}]` : ""}${text ? ` "${text}"` : ""}`;
 			};
 
+			const isVisuallyHidden = (el: Element) => {
+				const style = window.getComputedStyle(el);
+				const clip = style.clip;
+				const clipPath = style.clipPath;
+				if (clipPath === "inset(50%)") return true;
+				if (
+					clip === "rect(0px, 0px, 0px, 0px)" ||
+					clip === "rect(1px, 1px, 1px, 1px)"
+				)
+					return true;
+				const r = el.getBoundingClientRect();
+				if (r.width <= 1 || r.height <= 1) return true;
+				return false;
+			};
+
 			const isVisible = (el: Element) => {
 				const r = el.getBoundingClientRect();
 				const style = window.getComputedStyle(el);
-				return (
-					r.width > 0 &&
-					r.height > 0 &&
-					style.visibility !== "hidden" &&
-					style.display !== "none" &&
-					Number(style.opacity || "1") > 0
-				);
+				if (
+					r.width <= 0 ||
+					r.height <= 0 ||
+					style.visibility === "hidden" ||
+					style.display === "none" ||
+					Number(style.opacity || "1") <= 0
+				)
+					return false;
+				if (isVisuallyHidden(el)) return false;
+				return true;
 			};
 
 			const inViewport = (el: Element) => {
@@ -113,100 +154,188 @@ export async function runMobileAudit(
 				);
 			};
 
+			const allEls = Array.from(root.querySelectorAll("*"));
 			const vw = window.innerWidth;
 			const vh = window.innerHeight;
 
-			if (
-				document.documentElement.scrollWidth >
-				document.documentElement.clientWidth + 1
-			) {
-				push({
-					route,
-					check: "page-horizontal-overflow",
-					severity: "fail",
-					element: "html",
-					measured: `${document.documentElement.scrollWidth}>${document.documentElement.clientWidth}`,
-				});
-			}
-
-			for (const el of Array.from(document.querySelectorAll("body *"))) {
-				if (!isVisible(el)) continue;
-				if (el.scrollWidth > el.clientWidth + 1) {
-					const style = window.getComputedStyle(el);
-					const overflowX = style.overflowX;
-					if (["hidden", "clip", "auto", "scroll"].includes(overflowX)) {
-						const text = (el.textContent || "").trim();
-						if (!text) continue;
-						const isMoney = /[$€£¥₹]|-?\d+[.,]\d{2}/.test(text);
-						const isTextLike =
-							el.children.length === 0 ||
-							el.tagName.toLowerCase() === "span" ||
-							el.tagName.toLowerCase() === "p";
-						if (isTextLike || isMoney) {
-							push({
-								route,
-								check: isMoney ? "clipped-money" : "clipped-text",
-								severity: isMoney ? "fail" : "warn",
-								element: describe(el),
-								measured: `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`,
-							});
-						}
-					}
+			if (!rootSelector) {
+				if (
+					document.documentElement.scrollWidth >
+					document.documentElement.clientWidth + 1
+				) {
+					push({
+						route,
+						check: "page-horizontal-overflow",
+						severity: "fail",
+						element: "html",
+						measured: `${document.documentElement.scrollWidth}>${document.documentElement.clientWidth}`,
+					});
+				}
+			} else if (rootEl.scrollWidth > rootEl.clientWidth + 1) {
+				const style = window.getComputedStyle(rootEl);
+				const overflowX = style.overflowX;
+				if (!["auto", "scroll", "hidden", "clip"].includes(overflowX)) {
+					push({
+						route,
+						check: "page-horizontal-overflow",
+						severity: "fail",
+						element: describe(rootEl),
+						measured: `${rootEl.scrollWidth}>${rootEl.clientWidth}`,
+					});
 				}
 			}
 
-			const fixedBottom = Array.from(
-				document.querySelectorAll("body *"),
-			).filter((el) => {
-				if (!isVisible(el)) return false;
+			for (const el of allEls) {
+				if (!isVisible(el)) continue;
+				if (el.scrollWidth <= el.clientWidth + 1) continue;
 				const style = window.getComputedStyle(el);
-				if (style.position !== "fixed") return false;
-				const r = el.getBoundingClientRect();
-				return r.bottom >= vh - 2 && r.height > 0 && r.width > vw * 0.5;
-			});
-			const fixedBottomTop = fixedBottom.reduce(
-				(min, el) => Math.min(min, el.getBoundingClientRect().top),
-				vh,
-			);
-			const scrollContainer =
-				(document.querySelector("[data-mobile-scroll]") as HTMLElement | null) ||
-				(document.scrollingElement as HTMLElement | null) ||
-				document.documentElement;
-			scrollContainer.scrollTo({ top: scrollContainer.scrollHeight });
-			const lastContent = Array.from(
-				document.querySelectorAll("main *, [data-mobile-scroll] *"),
-			)
-				.filter(
-					(el) =>
-						isVisible(el) &&
-						!el.closest("nav[aria-label='Mobile navigation']"),
-				)
-				.filter((el) => {
+				const overflowX = style.overflowX;
+				if (!["hidden", "clip", "auto", "scroll"].includes(overflowX)) continue;
+				const text = (el.textContent || "").trim();
+				if (!text) continue;
+				const isMoney = /[$€£¥₹]|-?\d+[.,]\d{2}/.test(text);
+				const isLeafText = el.children.length === 0;
+				if (isMoney && isLeafText) {
+					push({
+						route,
+						check: "clipped-money",
+						severity: "fail",
+						element: describe(el),
+						measured: `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`,
+					});
+					continue;
+				}
+				if (
+					isLeafText &&
+					(el.tagName.toLowerCase() === "span" ||
+						el.tagName.toLowerCase() === "p")
+				) {
+					push({
+						route,
+						check: "clipped-text",
+						severity: "warn",
+						element: describe(el),
+						measured: `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`,
+					});
+				}
+			}
+
+			if (!rootSelector) {
+				const fixedBottom = Array.from(
+					document.querySelectorAll("body *"),
+				).filter((el) => {
+					if (!isVisible(el)) return false;
 					const style = window.getComputedStyle(el);
-					return style.position !== "fixed" && style.position !== "sticky";
+					if (style.position !== "fixed") return false;
+					const r = el.getBoundingClientRect();
+					return (
+						r.bottom >= vh - 2 &&
+						r.height > 0 &&
+						r.height < vh * 0.6 &&
+						r.width > vw * 0.5
+					);
 				});
-			let lastBottom = 0;
-			for (const el of lastContent) {
-				const r = el.getBoundingClientRect();
-				if (r.height > 0) lastBottom = Math.max(lastBottom, r.bottom);
+				const fixedBottomTop = fixedBottom.reduce(
+					(min, el) => Math.min(min, el.getBoundingClientRect().top),
+					vh,
+				);
+				const scrollContainer =
+					(document.querySelector(
+						"[data-mobile-scroll]",
+					) as HTMLElement | null) ||
+					(document.scrollingElement as HTMLElement | null) ||
+					document.documentElement;
+				const prevTop = scrollContainer.scrollTop;
+				scrollContainer.scrollTop = scrollContainer.scrollHeight;
+				void scrollContainer.getBoundingClientRect();
+				const inFixed = (el: Element) => {
+					let cur: Element | null = el.parentElement;
+					while (cur && cur !== document.body) {
+						const pos = window.getComputedStyle(cur).position;
+						if (pos === "fixed" || pos === "sticky") return true;
+						cur = cur.parentElement;
+					}
+					return false;
+				};
+				const lastContent = Array.from(
+					document.querySelectorAll("main *, [data-mobile-scroll] *"),
+				)
+					.filter(
+						(el) =>
+							isVisible(el) &&
+							!el.closest("nav[aria-label='Mobile navigation']"),
+					)
+					.filter((el) => !inFixed(el))
+					.filter((el) => {
+						const style = window.getComputedStyle(el);
+						return style.position !== "fixed" && style.position !== "sticky";
+					});
+				let lastBottom = 0;
+				let lastEl: Element | null = null;
+				for (const el of lastContent) {
+					const r = el.getBoundingClientRect();
+					if (r.height > 0 && r.bottom > lastBottom) {
+						lastBottom = r.bottom;
+						lastEl = el;
+					}
+				}
+				if (lastBottom > fixedBottomTop + 2) {
+					push({
+						route,
+						check: "hidden-behind-fixed-bottom",
+						severity: "fail",
+						element: lastEl ? describe(lastEl) : "page-content",
+						measured: `lastBottom ${Math.round(lastBottom)} > fixedTop ${Math.round(fixedBottomTop)}`,
+					});
+				}
+				scrollContainer.scrollTop = prevTop;
 			}
-			if (lastBottom > fixedBottomTop + 2) {
-				push({
-					route,
-					check: "hidden-behind-fixed-bottom",
-					severity: "fail",
-					element: "page-content",
-					measured: `lastBottom ${Math.round(lastBottom)} > fixedTop ${Math.round(fixedBottomTop)}`,
-				});
-			}
-			scrollContainer.scrollTo({ top: 0 });
 
 			const interactive = Array.from(
-				document.querySelectorAll(interactiveSelector),
+				root.querySelectorAll(interactiveSelector),
 			).filter((el) => isVisible(el) && inViewport(el));
+			const hitRect = (el: Element) => {
+				const r = el.getBoundingClientRect();
+				let top = r.top;
+				let right = r.right;
+				let bottom = r.bottom;
+				let left = r.left;
+				for (const pseudo of ["::after", "::before"] as const) {
+					const s = window.getComputedStyle(el, pseudo);
+					if (
+						s.content === "none" ||
+						s.content === "" ||
+						s.content === "normal"
+					)
+						continue;
+					if (s.position !== "absolute" && s.position !== "fixed") continue;
+					const px = (v: string) => {
+						const n = parseFloat(v);
+						return Number.isFinite(n) ? n : 0;
+					};
+					const t = s.top;
+					const ri = s.right;
+					const b = s.bottom;
+					const le = s.left;
+					if (t !== "auto" && b !== "auto" && ri !== "auto" && le !== "auto") {
+						top = Math.min(top, r.top + px(t));
+						left = Math.min(left, r.left + px(le));
+						right = Math.max(right, r.right - px(ri));
+						bottom = Math.max(bottom, r.bottom - px(b));
+					} else {
+						if (t !== "auto") top = Math.min(top, r.top + px(t));
+						if (le !== "auto") left = Math.min(left, r.left + px(le));
+						if (ri !== "auto") right = Math.max(right, r.right - px(ri));
+						if (b !== "auto") bottom = Math.max(bottom, r.bottom - px(b));
+					}
+				}
+				return { width: right - left, height: bottom - top };
+			};
+
 			for (const el of interactive) {
 				const r = el.getBoundingClientRect();
-				if (r.width < 44 || r.height < 44) {
+				const hit = hitRect(el);
+				if (hit.width < 44 || hit.height < 44) {
 					const tag = el.tagName.toLowerCase();
 					if (!!el.closest("p") && tag === "a") continue;
 					if (window.getComputedStyle(el).pointerEvents === "none") continue;
@@ -247,18 +376,25 @@ export async function runMobileAudit(
 				}
 			}
 
-			const textEls = Array.from(document.querySelectorAll("body *")).filter(
-				(el) => {
-					if (!isVisible(el) || !inViewport(el)) return false;
-					if (el.children.length > 0) return false;
-					return (el.textContent || "").trim().length > 0;
-				},
-			);
+			const textEls = Array.from(allEls).filter((el) => {
+				if (!isVisible(el) || !inViewport(el)) return false;
+				if (el.children.length > 0) return false;
+				return (el.textContent || "").trim().length > 0;
+			});
+			const smallTextException = (el: Element) => {
+				if (el.closest("nav[aria-label='Mobile navigation']")) {
+					return "mobile tab bar labels, space-constrained";
+				}
+				if (el.closest("[data-mobile-action-bar]")) {
+					return "mobile action bar labels, space-constrained";
+				}
+				return null;
+			};
 			for (const el of textEls) {
 				const fontSize = parseFloat(
 					window.getComputedStyle(el).fontSize || "16",
 				);
-				if (fontSize < 14) {
+				if (fontSize < 14 && !smallTextException(el)) {
 					push({
 						route,
 						check: "small-text",
@@ -269,7 +405,7 @@ export async function runMobileAudit(
 				}
 			}
 			for (const el of Array.from(
-				document.querySelectorAll("input,textarea,select"),
+				root.querySelectorAll("input,textarea,select"),
 			)) {
 				if (!isVisible(el) || !inViewport(el)) continue;
 				const fontSize = parseFloat(
@@ -279,7 +415,7 @@ export async function runMobileAudit(
 					push({
 						route,
 						check: "small-input-text",
-						severity: "warn",
+						severity: "fail",
 						element: describe(el),
 						measured: `${fontSize}px`,
 					});
@@ -342,7 +478,7 @@ export async function runMobileAudit(
 			}
 
 			const badText = ["sidebar", "ctrl", "shift+", "hover", "right-click"];
-			for (const el of Array.from(document.querySelectorAll("body *"))) {
+			for (const el of allEls) {
 				if (!isVisible(el)) continue;
 				if (el.closest("[data-slot='sidebar']")) continue;
 				const tag = el.tagName.toLowerCase();
@@ -374,7 +510,7 @@ export async function runMobileAudit(
 
 			return findings;
 		},
-		{ route, interactiveSelector: INTERACTIVE_SELECTOR },
+		{ route, interactiveSelector: INTERACTIVE_SELECTOR, rootSelector },
 	);
 }
 

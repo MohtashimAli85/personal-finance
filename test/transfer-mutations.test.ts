@@ -59,9 +59,10 @@ async function seedTransfer() {
 describe("transfer legs", () => {
 	it("keeps both legs and balances consistent when one leg is edited", async () => {
 		const { out } = await seedTransfer();
+		if (!out) throw new Error("missing out leg");
 
 		await actions.updateTransactionColumn({
-			id: out!.id,
+			id: out.id,
 			column: "payment",
 			value: 250,
 		});
@@ -71,7 +72,7 @@ describe("transfer legs", () => {
 		expect(balances()).toMatchObject({ a: -25000, b: 25000 });
 
 		await actions.updateTransactionColumn({
-			id: out!.id,
+			id: out.id,
 			column: "date",
 			value: "2026-10-05",
 		});
@@ -79,8 +80,9 @@ describe("transfer legs", () => {
 		expect(after.out?.date).toBe("2026-10-05");
 		expect(after.in?.date).toBe("2026-10-05");
 
+		if (!after.in) throw new Error("missing in leg");
 		await actions.updateTransactionColumn({
-			id: after.in!.id,
+			id: after.in.id,
 			column: "deposit",
 			value: 40,
 		});
@@ -92,20 +94,21 @@ describe("transfer legs", () => {
 
 	it("moves only the edited leg when its account changes", async () => {
 		const { out, in: inLeg } = await seedTransfer();
+		if (!out || !inLeg) throw new Error("missing transfer legs");
 
 		await actions.updateTransactionColumn({
-			id: out!.id,
+			id: out.id,
 			column: "account_id",
 			value: ids.c,
 		});
 		const after = await legs();
 		expect(after.out?.account_id).toBe(ids.c);
-		expect(after.in?.account_id).toBe(inLeg!.account_id);
+		expect(after.in?.account_id).toBe(inLeg.account_id);
 		expect(balances()).toMatchObject({ a: 0, b: 10000, c: -10000 });
 
 		expect(
 			await actions.updateTransactionColumn({
-				id: out!.id,
+				id: out.id,
 				column: "account_id",
 				value: ids.b,
 			}),
@@ -114,8 +117,9 @@ describe("transfer legs", () => {
 
 	it("deletes both legs and restores balances", async () => {
 		const { out } = await seedTransfer();
+		if (!out) throw new Error("missing out leg");
 
-		await actions.bulkDeleteTransactions([out!.id]);
+		await actions.bulkDeleteTransactions([out.id]);
 		expect((await legs()).count).toBe(0);
 		expect(balances()).toMatchObject({ a: 0, b: 0 });
 	});
@@ -130,7 +134,8 @@ describe("transfer legs", () => {
 			notes: "salary",
 		});
 
-		await actions.bulkDeleteTransactions([out!.id]);
+		if (!out) throw new Error("missing out leg");
+		await actions.bulkDeleteTransactions([out.id]);
 		expect((await legs()).count).toBe(1);
 		expect(balances()).toMatchObject({ a: 50000, b: 0 });
 	});
