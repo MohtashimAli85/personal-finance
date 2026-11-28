@@ -31,76 +31,80 @@ const devRoutes =
 			]
 		: [];
 
-export const router = createBrowserRouter([
-	{
-		path: "/",
-		element: <AppLayout />,
-		loader: appLayoutLoader,
-		children: [
-			{
-				index: true,
-				lazy: () =>
-					import("./pages/dashboard-page").then((module) => ({
-						Component: module.default,
-						loader: module.loader,
-					})),
-			},
-			{
-				path: "budget",
-				lazy: () =>
-					import("./pages/budget-page").then((module) => ({
-						Component: module.default,
-						loader: module.loader,
-					})),
-			},
-			{
-				path: "transactions",
-				lazy: () =>
-					import("./pages/transactions-page").then((module) => ({
-						Component: module.default,
-						loader: module.loader,
-					})),
-			},
-			{
-				path: "transactions/:accountId",
-				lazy: () =>
-					import("./pages/account-transactions-page").then((module) => ({
-						Component: module.default,
-						loader: module.loader,
-					})),
-			},
-			{
-				path: "bank-transactions",
-				lazy: () =>
-					import("./pages/bank-transactions-page").then((module) => ({
-						Component: module.default,
-						loader: module.loader,
-					})),
-			},
-			{
-				path: "goals",
-				lazy: () =>
-					import("./pages/goals-page").then((module) => ({
-						Component: module.default,
-						loader: module.loader,
-					})),
-			},
-			{ path: "chat", element: <PlaceholderPage title="AI Coach" /> },
-			{ path: "chat/:id", element: <PlaceholderPage title="AI Coach" /> },
-			{
-				path: "settings",
-				lazy: () =>
-					import("./pages/settings-page").then((module) => ({
-						Component: module.default,
-						loader: module.loader,
-					})),
-			},
-			...devRoutes,
-			{ path: "*", element: <NotFoundPage /> },
-		],
-	},
-]);
+export function createAppRouter() {
+	const router = createBrowserRouter([
+		{
+			path: "/",
+			element: <AppLayout />,
+			loader: appLayoutLoader,
+			children: [
+				{
+					index: true,
+					lazy: () =>
+						import("./pages/dashboard-page").then((module) => ({
+							Component: module.default,
+							loader: module.loader,
+						})),
+				},
+				{
+					path: "budget",
+					lazy: () =>
+						import("./pages/budget-page").then((module) => ({
+							Component: module.default,
+							loader: module.loader,
+						})),
+				},
+				{
+					path: "transactions",
+					lazy: () =>
+						import("./pages/transactions-page").then((module) => ({
+							Component: module.default,
+							loader: module.loader,
+						})),
+				},
+				{
+					path: "transactions/:accountId",
+					lazy: () =>
+						import("./pages/account-transactions-page").then((module) => ({
+							Component: module.default,
+							loader: module.loader,
+						})),
+				},
+				{
+					path: "bank-transactions",
+					lazy: () =>
+						import("./pages/bank-transactions-page").then((module) => ({
+							Component: module.default,
+							loader: module.loader,
+						})),
+				},
+				{
+					path: "goals",
+					lazy: () =>
+						import("./pages/goals-page").then((module) => ({
+							Component: module.default,
+							loader: module.loader,
+						})),
+				},
+				{ path: "chat", element: <PlaceholderPage title="AI Coach" /> },
+				{ path: "chat/:id", element: <PlaceholderPage title="AI Coach" /> },
+				{
+					path: "settings",
+					lazy: () =>
+						import("./pages/settings-page").then((module) => ({
+							Component: module.default,
+							loader: module.loader,
+						})),
+				},
+				...devRoutes,
+				{ path: "*", element: <NotFoundPage /> },
+			],
+		},
+	]);
 
-setRevalidator(async () => {
-	await router.revalidate();
-});
+	setRevalidator(async () => {
+		await router.revalidate();
+	});
+
+	return router;
+}

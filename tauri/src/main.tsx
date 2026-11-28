@@ -7,7 +7,7 @@ import "./fonts.css";
 import { bootstrapDatabase } from "@/lib/db/bootstrap-shared";
 import { migrate } from "./db/migrate";
 import DatabaseErrorPage from "./pages/database-error-page";
-import { router } from "./router";
+import { createAppRouter } from "./router";
 
 async function start() {
 	const root = createRoot(document.getElementById("root") as HTMLElement);
@@ -26,6 +26,7 @@ async function start() {
 				// ignore
 			}
 		}
+		const router = createAppRouter();
 		root.render(
 			<StrictMode>
 				<RouterProvider router={router} />
