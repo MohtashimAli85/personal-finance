@@ -112,7 +112,7 @@ export default function TransactionMobileRow({
 				type="button"
 				aria-label={`Open transaction ${tx.notes || "No notes"}`}
 				className={cn(
-					"relative flex min-h-14 w-full items-center gap-3 bg-background px-3 py-2 text-left outline-none transition-transform duration-150 ease-out focus-visible:bg-muted/50",
+					"relative flex min-h-14 w-full items-center gap-3 bg-background px-0 py-2 text-left outline-none transition-transform duration-150 ease-out focus-visible:bg-muted/50",
 					selected && "bg-muted/50",
 					selectionMode && "cursor-pointer",
 				)}

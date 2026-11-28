@@ -24,7 +24,7 @@ export default function BudgetMobileRow({
 			type="button"
 			data-budget-category-id={category.id}
 			className={cn(
-				"flex min-h-14 w-full items-center gap-3 rounded-md px-2 py-2 text-left outline-none transition-colors focus-visible:bg-muted/50 active:bg-muted/50",
+				"flex min-h-14 w-full items-center gap-3 rounded-md px-0 py-2 text-left outline-none transition-colors focus-visible:bg-muted/50 active:bg-muted/50",
 				category.hidden && "opacity-50",
 			)}
 			onClick={() => onOpen(category.id)}
