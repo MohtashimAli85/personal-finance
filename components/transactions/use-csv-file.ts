@@ -25,16 +25,21 @@ export function useCsvFile() {
 		setColumnMap(autoMapColumns(parsed[0]));
 	};
 
+	const loadCsvText = (text: string, nextDelimiter?: string) => {
+		const detected =
+			nextDelimiter ?? detectDelimiter(text.split("\n")[0] || "");
+		textRef.current = text;
+		setDelimiter(detected);
+		load(text, detected);
+	};
+
 	const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const file = e.target.files?.[0];
 		if (!file) return;
 		const reader = new FileReader();
 		reader.onload = () => {
 			if (typeof reader.result !== "string") return;
-			textRef.current = reader.result;
-			const detected = detectDelimiter(reader.result.split("\n")[0] || "");
-			setDelimiter(detected);
-			load(reader.result, detected);
+			loadCsvText(reader.result);
 		};
 		reader.readAsText(file);
 	};
@@ -62,6 +67,7 @@ export function useCsvFile() {
 		rawRows,
 		columnMap,
 		handleFileChange,
+		loadCsvText,
 		handleDelimiterChange,
 		updateColumnMap,
 		reset,

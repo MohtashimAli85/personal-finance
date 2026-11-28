@@ -15,6 +15,15 @@ const SECRET_SETTINGS_KEYS: &[&str] = &[
 
 const MIGRATIONS_TABLE: &str = "__drizzle_migrations";
 
+const DROP_INCOME_TRIGGER: &str = "DROP TRIGGER IF EXISTS prevent_income_group_delete";
+
+const CREATE_INCOME_TRIGGER: &str = "CREATE TRIGGER IF NOT EXISTS prevent_income_group_delete
+BEFORE DELETE ON category_group
+WHEN OLD.is_income = 1
+BEGIN
+  SELECT RAISE(ABORT, 'Income group cannot be deleted');
+END;";
+
 #[derive(Debug, Serialize)]
 pub struct ImportResult {
     pub tables: Vec<ImportTableCount>,
@@ -27,7 +36,7 @@ pub struct ImportTableCount {
     pub rows: u64,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct ImportPlan {
     pub tables: Vec<ImportTableCount>,
     pub target_non_empty: bool,
@@ -80,11 +89,16 @@ impl Drop for TempCopy {
     }
 }
 
-pub fn build_plan(connection: &Connection, source_path: &Path) -> Result<ImportPlan, String> {
+pub fn build_plan(
+    connection: &Connection,
+    source_path: &Path,
+    source_key: Option<&str>,
+) -> Result<ImportPlan, String> {
     let (_temp, copy) = TempCopy::create(source_path)?;
     let target_tables = target_user_tables(connection)?;
-    attach_source(connection, &copy)?;
+    attach_source(connection, &copy, source_key)?;
     let result = (|| {
+        verify_source_readable(connection, source_key.is_some())?;
         check_source_migrations(connection, &target_tables)?;
         let skipped = skipped_secret_keys(connection)?;
         let mut tables = Vec::new();
@@ -117,12 +131,14 @@ pub fn build_plan(connection: &Connection, source_path: &Path) -> Result<ImportP
 pub fn run_import(
     connection: &mut Connection,
     source_path: &Path,
+    source_key: Option<&str>,
     replace: bool,
 ) -> Result<ImportResult, String> {
     let (_temp, copy) = TempCopy::create(source_path)?;
     let target_tables = target_user_tables(connection)?;
-    attach_source(connection, &copy)?;
+    attach_source(connection, &copy, source_key)?;
     let result = (|| {
+        verify_source_readable(connection, source_key.is_some())?;
         check_source_migrations(connection, &target_tables)?;
         let skipped = skipped_secret_keys(connection)?;
         if !replace && target_has_rows(connection, &target_tables)? {
@@ -136,6 +152,9 @@ pub fn run_import(
                 .execute_batch("PRAGMA defer_foreign_keys = ON")
                 .map_err(|error| format!("failed to defer foreign keys: {error}"))?;
             if replace {
+                connection
+                    .execute_batch(DROP_INCOME_TRIGGER)
+                    .map_err(|error| format!("failed to drop income group trigger: {error}"))?;
                 for table in &target_tables {
                     connection
                         .execute(
@@ -146,6 +165,9 @@ pub fn run_import(
                             format!("failed to clear target table {table}: {error}")
                         })?;
                 }
+                connection
+                    .execute_batch(CREATE_INCOME_TRIGGER)
+                    .map_err(|error| format!("failed to restore income group trigger: {error}"))?;
             }
             let mut tables = Vec::new();
             for table in &target_tables {
@@ -249,11 +271,36 @@ fn insert_app_settings(
         .map_err(|error| format!("failed to import table app_settings: {error}"))
 }
 
-fn attach_source(connection: &Connection, copy: &Path) -> Result<(), String> {
+fn attach_source(
+    connection: &Connection,
+    copy: &Path,
+    source_key: Option<&str>,
+) -> Result<(), String> {
     let path = copy.to_string_lossy().replace('\'', "''");
+    let key = match source_key {
+        Some(passphrase) => format!("'{}'", passphrase.replace('\'', "''")),
+        None => "''".to_string(),
+    };
     connection
-        .execute_batch(&format!("ATTACH DATABASE '{path}' AS old KEY ''"))
+        .execute_batch(&format!("ATTACH DATABASE '{path}' AS old KEY {key}"))
         .map_err(|error| format!("failed to attach source database: {error}"))
+}
+
+fn verify_source_readable(connection: &Connection, keyed: bool) -> Result<(), String> {
+    let result: Result<i64, rusqlite::Error> =
+        connection.query_row("SELECT count(*) FROM old.sqlite_master", [], |row| {
+            row.get(0)
+        });
+    match result {
+        Ok(_) => Ok(()),
+        Err(error) => {
+            if keyed {
+                Err(crate::db::backup::WRONG_PASSPHRASE_MESSAGE.to_string())
+            } else {
+                Err(format!("failed to read source database: {error}"))
+            }
+        }
+    }
 }
 
 fn check_source_migrations(
@@ -329,7 +376,7 @@ fn source_table_exists_named(
     Ok(count > 0)
 }
 
-fn target_user_tables(connection: &Connection) -> Result<Vec<String>, String> {
+pub(crate) fn target_user_tables(connection: &Connection) -> Result<Vec<String>, String> {
     let mut statement = connection
         .prepare(
             "SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != ?1 ORDER BY name",
@@ -515,12 +562,12 @@ fn verify_integrity(connection: &Connection) -> Result<(), String> {
     Ok(())
 }
 
-fn quote_ident(name: &str) -> String {
+pub(crate) fn quote_ident(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use rusqlite::params;
 
@@ -546,7 +593,7 @@ mod tests {
         apply_migrations_up_to(connection, None);
     }
 
-    pub(super) fn apply_migrations_up_to(connection: &Connection, max_idx: Option<i64>) {
+    pub(crate) fn apply_migrations_up_to(connection: &Connection, max_idx: Option<i64>) {
         let journal_text = fs::read_to_string(drizzle_dir().join("meta/_journal.json")).unwrap();
         let journal: Journal = serde_json::from_str(&journal_text).unwrap();
         connection
@@ -667,7 +714,7 @@ mod tests {
         create_source(&source);
         create_target(&target);
         let mut connection = open_target(&target);
-        let result = run_import(&mut connection, &source, false).unwrap();
+        let result = run_import(&mut connection, &source, None, false).unwrap();
         let accounts = result
             .tables
             .iter()
@@ -756,9 +803,9 @@ mod tests {
                 [],
             )
             .unwrap();
-        let err = run_import(&mut connection, &source, false).unwrap_err();
+        let err = run_import(&mut connection, &source, None, false).unwrap_err();
         assert!(err.contains("not empty"));
-        let result = run_import(&mut connection, &source, true).unwrap();
+        let result = run_import(&mut connection, &source, None, true).unwrap();
         assert!(result.tables.iter().any(|t| t.table == "app_settings"));
         assert_eq!(
             sum(
@@ -780,7 +827,7 @@ mod tests {
         source_conn.execute("INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('newer', 9999999999999)", []).unwrap();
         drop(source_conn);
         let mut connection = open_target(&target);
-        let err = run_import(&mut connection, &source, false).unwrap_err();
+        let err = run_import(&mut connection, &source, None, false).unwrap_err();
         assert!(err.contains("newer"));
     }
 
@@ -795,7 +842,7 @@ mod tests {
         connection
             .execute_batch("CREATE TRIGGER app_settings_reject BEFORE INSERT ON app_settings BEGIN SELECT RAISE(ABORT, 'forced'); END;")
             .unwrap();
-        let err = run_import(&mut connection, &source, false).unwrap_err();
+        let err = run_import(&mut connection, &source, None, false).unwrap_err();
         assert!(err.contains("app_settings") || err.contains("forced"));
         assert_eq!(sum(&connection, "SELECT count(*) FROM app_settings"), 0);
         assert_eq!(sum(&connection, "SELECT count(*) FROM accounts"), 0);
@@ -818,7 +865,7 @@ mod tests {
         let wal_before = fs::read(&wal).unwrap();
         let shm_before = fs::read(&shm).unwrap();
         let mut connection = open_target(&target);
-        run_import(&mut connection, &source, false).unwrap();
+        run_import(&mut connection, &source, None, false).unwrap();
         assert_eq!(fs::read(&source).unwrap(), source_before);
         assert_eq!(fs::read(&wal).unwrap(), wal_before);
         assert_eq!(fs::read(&shm).unwrap(), shm_before);
@@ -866,7 +913,7 @@ mod older_source_tests {
             .pragma_update(None, "foreign_keys", "ON")
             .unwrap();
 
-        let result = run_import(&mut target_conn, &source, false).unwrap();
+        let result = run_import(&mut target_conn, &source, None, false).unwrap();
         assert!(result.tables.iter().any(|t| t.table == "accounts"));
         assert!(result.tables.iter().any(|t| t.table == "app_settings"));
     }

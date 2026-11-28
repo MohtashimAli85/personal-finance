@@ -81,7 +81,7 @@ async fn db_import(
 ) -> Result<db::import::ImportResult, String> {
     let db = db.inner().handle()?;
     let source_path = std::path::PathBuf::from(source_path);
-    tauri::async_runtime::spawn_blocking(move || db.import(source_path, replace))
+    tauri::async_runtime::spawn_blocking(move || db.import(source_path, None, replace))
         .await
         .map_err(|error| error.to_string())?
 }
@@ -93,7 +93,70 @@ async fn db_import_plan(
 ) -> Result<db::import::ImportPlan, String> {
     let db = db.inner().handle()?;
     let source_path = std::path::PathBuf::from(source_path);
-    tauri::async_runtime::spawn_blocking(move || db.import_plan(source_path))
+    tauri::async_runtime::spawn_blocking(move || db.import_plan(source_path, None))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn db_backup(
+    db: tauri::State<'_, DatabaseState>,
+    dest_path: String,
+    passphrase: String,
+) -> Result<(), String> {
+    let db = db.inner().handle()?;
+    let dest_path = std::path::PathBuf::from(dest_path);
+    tauri::async_runtime::spawn_blocking(move || db.backup(dest_path, passphrase))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn db_restore_plan(
+    db: tauri::State<'_, DatabaseState>,
+    source_path: String,
+    passphrase: String,
+) -> Result<db::import::ImportPlan, String> {
+    let db = db.inner().handle()?;
+    let source_path = std::path::PathBuf::from(source_path);
+    tauri::async_runtime::spawn_blocking(move || {
+        if passphrase.chars().count() < db::backup::PASSPHRASE_MIN_LEN {
+            return Err(format!(
+                "passphrase must be at least {} characters",
+                db::backup::PASSPHRASE_MIN_LEN
+            ));
+        }
+        db.import_plan(source_path, Some(passphrase))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn db_restore(
+    db: tauri::State<'_, DatabaseState>,
+    source_path: String,
+    passphrase: String,
+) -> Result<db::import::ImportResult, String> {
+    let db = db.inner().handle()?;
+    let source_path = std::path::PathBuf::from(source_path);
+    tauri::async_runtime::spawn_blocking(move || {
+        if passphrase.chars().count() < db::backup::PASSPHRASE_MIN_LEN {
+            return Err(format!(
+                "passphrase must be at least {} characters",
+                db::backup::PASSPHRASE_MIN_LEN
+            ));
+        }
+        db.import(source_path, Some(passphrase), true)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn db_erase_all(db: tauri::State<'_, DatabaseState>, confirm: String) -> Result<(), String> {
+    let db = db.inner().handle()?;
+    tauri::async_runtime::spawn_blocking(move || db.erase_all(confirm))
         .await
         .map_err(|error| error.to_string())?
 }
@@ -189,6 +252,7 @@ fn key_source(directory: std::path::PathBuf) -> Box<dyn KeySource> {
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         .setup(|app| {
             let directory = match app.path().app_data_dir() {
                 Ok(directory) => directory,
@@ -245,6 +309,10 @@ pub fn run() {
         db_status,
         db_import,
         db_import_plan,
+        db_backup,
+        db_restore_plan,
+        db_restore,
+        db_erase_all,
         secret_get,
         secret_set,
         secret_delete,
@@ -267,6 +335,10 @@ pub fn run() {
         db_status,
         db_import,
         db_import_plan,
+        db_backup,
+        db_restore_plan,
+        db_restore,
+        db_erase_all,
         secret_get,
         secret_set,
         secret_delete,

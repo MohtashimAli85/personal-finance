@@ -17,6 +17,8 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 
+pub mod backup;
+pub mod erase;
 pub mod import;
 
 pub trait KeySource: Send + Sync {
@@ -341,10 +343,19 @@ enum RequestKind {
     },
     Import {
         source_path: PathBuf,
+        source_key: Option<String>,
         replace: bool,
     },
     ImportPlan {
         source_path: PathBuf,
+        source_key: Option<String>,
+    },
+    Backup {
+        dest_path: PathBuf,
+        passphrase: String,
+    },
+    Erase {
+        confirm: String,
     },
     Shutdown,
 }
@@ -392,10 +403,11 @@ impl DbHandle {
         let key = key_source.key()?;
         let (connection, cipher_version) = open_connection(&path, &key)?;
         key_source.on_database_opened(&key)?;
+        let database_path = path.clone();
         let (tx, rx) = mpsc::channel();
         let worker = thread::Builder::new()
             .name("personal-finance-db".to_string())
-            .spawn(move || worker_loop(connection, timeout, rx))
+            .spawn(move || worker_loop(connection, timeout, rx, database_path))
             .map_err(|error| format!("failed to start database worker: {error}"))?;
         Ok(Self {
             inner: Arc::new(Inner {
@@ -469,10 +481,12 @@ impl DbHandle {
     pub fn import(
         &self,
         source_path: PathBuf,
+        source_key: Option<String>,
         replace: bool,
     ) -> Result<import::ImportResult, String> {
         match self.send(RequestKind::Import {
             source_path,
+            source_key,
             replace,
         })? {
             Reply::Import(result) => Ok(result),
@@ -480,11 +494,31 @@ impl DbHandle {
         }
     }
 
-    pub fn import_plan(&self, source_path: PathBuf) -> Result<import::ImportPlan, String> {
-        match self.send(RequestKind::ImportPlan { source_path })? {
+    pub fn import_plan(
+        &self,
+        source_path: PathBuf,
+        source_key: Option<String>,
+    ) -> Result<import::ImportPlan, String> {
+        match self.send(RequestKind::ImportPlan {
+            source_path,
+            source_key,
+        })? {
             Reply::ImportPlan(result) => Ok(result),
             _ => Err("database worker returned an unexpected reply".to_string()),
         }
+    }
+
+    pub fn backup(&self, dest_path: PathBuf, passphrase: String) -> Result<(), String> {
+        self.send(RequestKind::Backup {
+            dest_path,
+            passphrase,
+        })?;
+        Ok(())
+    }
+
+    pub fn erase_all(&self, confirm: String) -> Result<(), String> {
+        self.send(RequestKind::Erase { confirm })?;
+        Ok(())
     }
 
     pub fn status(&self) -> DbStatus {
@@ -563,7 +597,12 @@ fn has_runnable(pending: &VecDeque<Request>, active: Option<&ActiveTransaction>)
     }
 }
 
-fn worker_loop(mut connection: Connection, timeout: Duration, rx: Receiver<Request>) {
+fn worker_loop(
+    mut connection: Connection,
+    timeout: Duration,
+    rx: Receiver<Request>,
+    database_path: PathBuf,
+) {
     let mut active: Option<ActiveTransaction> = None;
     let mut pending: VecDeque<Request> = VecDeque::new();
     let mut next_tx_id: u64 = 1;
@@ -657,14 +696,40 @@ fn worker_loop(mut connection: Connection, timeout: Duration, rx: Receiver<Reque
                 }
                 RequestKind::Import {
                     source_path,
+                    source_key,
                     replace,
                 } => {
-                    let result = import::run_import(&mut connection, &source_path, replace);
+                    let result = import::run_import(
+                        &mut connection,
+                        &source_path,
+                        source_key.as_deref(),
+                        replace,
+                    );
                     let _ = request.reply.send(result.map(Reply::Import));
                 }
-                RequestKind::ImportPlan { source_path } => {
-                    let result = import::build_plan(&connection, &source_path);
+                RequestKind::ImportPlan {
+                    source_path,
+                    source_key,
+                } => {
+                    let result =
+                        import::build_plan(&connection, &source_path, source_key.as_deref());
                     let _ = request.reply.send(result.map(Reply::ImportPlan));
+                }
+                RequestKind::Backup {
+                    dest_path,
+                    passphrase,
+                } => {
+                    let result = backup::backup_database(
+                        &connection,
+                        &dest_path,
+                        &passphrase,
+                        &database_path,
+                    );
+                    let _ = request.reply.send(result.map(|_| Reply::Ok));
+                }
+                RequestKind::Erase { confirm } => {
+                    let result = erase::erase_all_data(&mut connection, &confirm);
+                    let _ = request.reply.send(result.map(|_| Reply::Ok));
                 }
                 RequestKind::Shutdown => break 'worker,
             }
@@ -739,6 +804,8 @@ fn handle_active(
         }
         RequestKind::Import { .. }
         | RequestKind::ImportPlan { .. }
+        | RequestKind::Backup { .. }
+        | RequestKind::Erase { .. }
         | RequestKind::Begin
         | RequestKind::Shutdown => {
             let _ = request.reply.send(Err(

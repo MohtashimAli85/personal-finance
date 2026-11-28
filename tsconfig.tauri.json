@@ -8,6 +8,12 @@
 			"@/lib/secret-store": ["./tauri/src/shims/secret-store.ts"],
 			"@/lib/secrets": ["./tauri/src/shims/secrets.ts"],
 			"@/lib/mail/imap": ["./tauri/src/shims/mail-imap.ts"],
+			"@/components/transactions/import-transactions": [
+				"./tauri/src/shims/import-transactions.tsx"
+			],
+			"@/components/transactions/use-export-transactions": [
+				"./tauri/src/shims/use-export-transactions.ts"
+			],
 			"@/app/actions/settings/test-connection": [
 				"./tauri/src/shims/test-connection.ts"
 			],

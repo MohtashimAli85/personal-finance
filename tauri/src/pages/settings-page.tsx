@@ -11,6 +11,9 @@ import ProviderCard from "@/components/settings/provider-card";
 import { PROVIDERS } from "@/components/settings/providers";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { loadSettingsPage, type SettingsPageData } from "@/lib/views/settings";
+import BackupRestore from "../components/data-transfer/backup-restore";
+import EraseAllData from "../components/data-transfer/erase-all-data";
+import ImportFromDesktopApp from "../components/data-transfer/import-from-desktop-app";
 import LocalModelCard from "../components/local-model-card";
 
 export async function loader() {
@@ -76,13 +79,34 @@ export default function SettingsPage() {
 				<LocalModelCard />
 			</PageSection>
 
+			<PageSection
+				title="Import from the desktop app"
+				description="Move your data from the Electron app onto this device."
+			>
+				<ImportFromDesktopApp />
+			</PageSection>
+
+			<PageSection
+				title="Backup and restore"
+				description="Encrypted backups you can keep anywhere. Secrets stay in your device's secure store and are not in the backup."
+			>
+				<BackupRestore />
+			</PageSection>
+
+			<PageSection
+				title="Erase all data"
+				description="Wipe everything and start fresh."
+			>
+				<EraseAllData />
+			</PageSection>
+
 			<Alert>
 				<AlertCircle />
 				<AlertTitle>Coming in a later step</AlertTitle>
 				<AlertDescription>
 					<p>
-						Backup, restore, Actual Budget import, and erase data are not
-						available in this app yet.
+						Actual Budget import needs Node-only code (zip, raw better-sqlite3)
+						and is not available in this app yet.
 					</p>
 				</AlertDescription>
 			</Alert>

@@ -5,6 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { chromium } from "playwright-core";
 
 type ScenarioResult = {
@@ -255,6 +258,33 @@ async function main() {
 		};
 
 		await startEnv("primary");
+
+		const dbQuery = async (sql: string): Promise<unknown[][]> => {
+			for (let attempt = 0; attempt < 100; attempt++) {
+				const res = await fetch(`${bridgeInfo.url}/invoke`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						cmd: "db_exec",
+						args: { sql, params: [], method: "all" },
+					}),
+				});
+				const data = (await res.json()) as {
+					ok: boolean;
+					waiting?: boolean;
+					result?: { rows?: unknown[][] };
+					error?: string;
+				};
+				if (!data.ok) throw new Error(data.error ?? "db_exec failed");
+				if (data.waiting) {
+					await delay(25);
+					continue;
+				}
+				const rows = data.result?.rows ?? [];
+				return Array.isArray(rows) ? rows : [];
+			}
+			throw new Error("dbQuery timed out waiting for idle");
+		};
 
 		const assertNoTrackingIssues = (name: string) => {
 			const issues = trackingIssues();
@@ -1831,6 +1861,384 @@ async function main() {
 			await screenshot("settings-phone-fail.png");
 			record(
 				"settings phone-width screenshots in light and dark",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: import from desktop app with a fixture plain SQLite file
+		try {
+			resetTracking();
+			const fixtureDir = fs.mkdtempSync(
+				path.join(os.tmpdir(), "pf-e2e-import-"),
+			);
+			tempDirs.push(fixtureDir);
+			const fixturePath = path.join(fixtureDir, "db.sqlite");
+			const fixtureDb = new Database(fixturePath);
+			fixtureDb.pragma("foreign_keys = ON");
+			migrate(drizzle(fixtureDb), {
+				migrationsFolder: path.resolve(repoRoot, "drizzle"),
+			});
+			fixtureDb.exec(
+				"INSERT INTO accounts (id, name) VALUES ('fx-a', 'Fixture Checking')",
+			);
+			fixtureDb.exec(
+				"INSERT INTO transactions (id, account_id, payment, date, source, status) VALUES ('fx-t1', 'fx-a', 4321, '2026-01-01', 'manual', 'cleared')",
+			);
+			fixtureDb.close();
+
+			await page.goto(`${viteUrl}/settings`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() =>
+					(document.body.textContent ?? "").includes(
+						"Import from the desktop app",
+					),
+				{ timeout: 60000 },
+			);
+			await page.evaluate((p) => {
+				(
+					window as unknown as { __pfDialog?: Record<string, unknown> }
+				).__pfDialog = { open: p };
+			}, fixturePath);
+			await page.getByRole("button", { name: "Choose db.sqlite" }).click();
+			await page.waitForFunction(
+				() => !!document.querySelector("table tbody tr"),
+				{ timeout: 30000 },
+			);
+			await page.getByRole("switch", { name: "Replace existing data" }).click();
+			await page.getByRole("button", { name: "Import", exact: true }).click();
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("Import finished"),
+				{ timeout: 30000 },
+			);
+			await screenshot("import-from-desktop-app.png");
+			record(
+				"import-from-desktop-app flow with a fixture plain SQLite file",
+				true,
+				"fixture imported",
+			);
+			assertNoTrackingIssues(
+				"import-from-desktop-app flow with a fixture plain SQLite file",
+			);
+		} catch (error) {
+			await screenshot("import-from-desktop-app-fail.png");
+			record(
+				"import-from-desktop-app flow with a fixture plain SQLite file",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: backup then erase then restore returns the same transaction count and balances
+		try {
+			resetTracking();
+			const backupDir = fs.mkdtempSync(
+				path.join(os.tmpdir(), "pf-e2e-backup-"),
+			);
+			tempDirs.push(backupDir);
+			const backupPath = path.join(backupDir, "personal-finance-test.pfbackup");
+			const countBefore = await dbQuery("SELECT count(*) FROM transactions");
+			const balanceBefore = await dbQuery(
+				"SELECT COALESCE(SUM(payment),0) AS payment, COALESCE(SUM(deposit),0) AS deposit FROM transactions",
+			);
+
+			await page.goto(`${viteUrl}/settings`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("Backup and restore"),
+				{ timeout: 60000 },
+			);
+			await page.evaluate((p) => {
+				(
+					window as unknown as { __pfDialog?: Record<string, unknown> }
+				).__pfDialog = { save: p };
+			}, backupPath);
+			await page.getByRole("button", { name: "Back up", exact: true }).click();
+			await page.getByLabel("Passphrase").fill("e2e-passphrase-123");
+			await page
+				.getByRole("button", { name: "Choose location & back up" })
+				.click();
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("Backup written."),
+				{ timeout: 30000 },
+			);
+			if (!fs.existsSync(backupPath))
+				throw new Error("backup file not written");
+
+			// erase
+			await page
+				.getByRole("button", { name: "Erase all data", exact: true })
+				.click();
+			await page.getByLabel("Type ERASE to confirm").fill("ERASE");
+			await page.getByRole("button", { name: /Erase — type ERASE/ }).click();
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("All data erased."),
+				{ timeout: 30000 },
+			);
+			const countAfterErase = await dbQuery(
+				"SELECT count(*) FROM transactions",
+			);
+			if (countAfterErase[0][0] !== 0)
+				throw new Error(
+					`expected 0 transactions after erase, got ${countAfterErase[0][0]}`,
+				);
+
+			// restore
+			await page.evaluate((p) => {
+				(
+					window as unknown as { __pfDialog?: Record<string, unknown> }
+				).__pfDialog = { open: p };
+			}, backupPath);
+			await page.getByRole("button", { name: "Restore", exact: true }).click();
+			await page.getByLabel("Passphrase").fill("e2e-passphrase-123");
+			await page.getByRole("button", { name: "Check backup" }).click();
+			await page
+				.getByRole("button", { name: "Replace current data & restore" })
+				.click();
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("Restore finished."),
+				{ timeout: 30000 },
+			);
+			const countAfter = await dbQuery("SELECT count(*) FROM transactions");
+			const balanceAfter = await dbQuery(
+				"SELECT COALESCE(SUM(payment),0) AS payment, COALESCE(SUM(deposit),0) AS deposit FROM transactions",
+			);
+			const okCount = countAfter[0][0] === countBefore[0][0];
+			const okBalance =
+				JSON.stringify(balanceAfter) === JSON.stringify(balanceBefore);
+			await screenshot("backup-erase-restore.png");
+			record(
+				"backup then erase then restore returns the same transaction count and balances",
+				okCount && okBalance,
+				`before=${countBefore[0][0]} after=${countAfter[0][0]} balance=${okBalance}`,
+			);
+			assertNoTrackingIssues(
+				"backup then erase then restore returns the same transaction count and balances",
+			);
+		} catch (error) {
+			await screenshot("backup-erase-restore-fail.png");
+			record(
+				"backup then erase then restore returns the same transaction count and balances",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: wrong passphrase shows the error
+		try {
+			resetTracking();
+			const backupDir = fs.mkdtempSync(
+				path.join(os.tmpdir(), "pf-e2e-wrongpass-"),
+			);
+			tempDirs.push(backupDir);
+			const backupPath = path.join(backupDir, "wrong.pfbackup");
+			await page.goto(`${viteUrl}/settings`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("Backup and restore"),
+				{ timeout: 60000 },
+			);
+			await page.evaluate((p) => {
+				(
+					window as unknown as { __pfDialog?: Record<string, unknown> }
+				).__pfDialog = { save: p };
+			}, backupPath);
+			await page.getByRole("button", { name: "Back up", exact: true }).click();
+			await page.getByLabel("Passphrase").fill("e2e-passphrase-123");
+			await page
+				.getByRole("button", { name: "Choose location & back up" })
+				.click();
+			await page.waitForFunction(() => true, { timeout: 3000 });
+			await page.evaluate((p) => {
+				(
+					window as unknown as { __pfDialog?: Record<string, unknown> }
+				).__pfDialog = { open: p };
+			}, backupPath);
+			await page.getByRole("button", { name: "Restore", exact: true }).click();
+			await page.getByLabel("Passphrase").fill("definitely-wrong-passphrase");
+			await page.getByRole("button", { name: "Check backup" }).click();
+			await page.waitForFunction(
+				() => /wrong passphrase/i.test(document.body.textContent ?? ""),
+				{ timeout: 30000 },
+			);
+			await screenshot("wrong-passphrase.png");
+			record("wrong passphrase shows the error", true, "error shown");
+			assertNoTrackingIssues("wrong passphrase shows the error");
+		} catch (error) {
+			await screenshot("wrong-passphrase-fail.png");
+			record("wrong passphrase shows the error", false, String(error));
+		}
+
+		// Scenario: CSV export content matches expectations
+		try {
+			resetTracking();
+			const csvDir = fs.mkdtempSync(path.join(os.tmpdir(), "pf-e2e-csv-"));
+			tempDirs.push(csvDir);
+			const csvPath = path.join(csvDir, "transactions.csv");
+			await page.goto(`${viteUrl}/transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.querySelectorAll("table tbody tr").length > 0,
+				{ timeout: 60000 },
+			);
+			await page.evaluate((p) => {
+				(
+					window as unknown as { __pfDialog?: Record<string, unknown> }
+				).__pfDialog = { save: p };
+			}, csvPath);
+			await page.getByRole("button", { name: "Export", exact: true }).click();
+			await page.waitForFunction(
+				() =>
+					(document.body.textContent ?? "").includes("Transactions exported."),
+				{ timeout: 30000 },
+			);
+			if (!fs.existsSync(csvPath)) throw new Error("CSV file not written");
+			const csv = fs.readFileSync(csvPath, "utf8");
+			const lines = csv.split("\n");
+			const headerOk =
+				lines[0] === "Date,Account,Notes,Category,Payment,Deposit";
+			const dateOk = /^\d{4}-\d{2}-\d{2},/.test(lines[1] ?? "");
+			const amountOk = /\d+\.\d{2}/.test(csv);
+			await screenshot("csv-export.png");
+			record(
+				"CSV export content matches expectations",
+				headerOk && dateOk && amountOk,
+				lines[0] + " | " + (lines[1] ?? ""),
+			);
+			assertNoTrackingIssues("CSV export content matches expectations");
+		} catch (error) {
+			await screenshot("csv-export-fail.png");
+			record("CSV export content matches expectations", false, String(error));
+		}
+
+		// Scenario: CSV import adds rows
+		try {
+			resetTracking();
+			const csvDir = fs.mkdtempSync(
+				path.join(os.tmpdir(), "pf-e2e-csvimport-"),
+			);
+			tempDirs.push(csvDir);
+			const csvPath = path.join(csvDir, "import.csv");
+			fs.writeFileSync(
+				csvPath,
+				"date,notes,category,payment,deposit\n2026-01-15,E2E Coffee,Food,3.50,\n2026-01-16,E2E Salary,,,1000.00\n",
+			);
+			const before = await dbQuery("SELECT count(*) FROM transactions");
+			await page.goto(`${viteUrl}/transactions/seed-0001`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(() => true, { timeout: 1000 });
+			await page.evaluate((p) => {
+				(
+					window as unknown as { __pfDialog?: Record<string, unknown> }
+				).__pfDialog = { open: p };
+			}, csvPath);
+			await page.getByRole("button", { name: "Import", exact: true }).click();
+			await page.getByRole("button", { name: "Choose CSV file" }).click();
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("E2E Coffee"),
+				{ timeout: 30000 },
+			);
+			await page.waitForFunction(
+				() =>
+					Array.from(document.querySelectorAll("button")).some(
+						(b) =>
+							!b.disabled &&
+							/Import \d+ new transaction/.test(b.textContent ?? ""),
+					),
+				{ timeout: 30000 },
+			);
+			await page
+				.getByRole("button", { name: /Import \d+ new transaction/ })
+				.click();
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("Imported "),
+				{ timeout: 30000 },
+			);
+			const after = await dbQuery("SELECT count(*) FROM transactions");
+			const added = Number(after[0]?.[0] ?? 0) - Number(before[0]?.[0] ?? 0);
+			await screenshot("csv-import.png");
+			record("CSV import adds rows", added >= 1, `added=${added}`);
+			assertNoTrackingIssues("CSV import adds rows");
+		} catch (error) {
+			await screenshot("csv-import-fail.png");
+			record("CSV import adds rows", false, String(error));
+		}
+
+		// Scenario: erase requires the typed word
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/settings`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("Erase all data"),
+				{ timeout: 60000 },
+			);
+			await page
+				.getByRole("button", { name: "Erase all data", exact: true })
+				.click();
+			const eraseButton = page.getByRole("button", {
+				name: /Erase — type ERASE/,
+			});
+			await eraseButton.waitFor({ timeout: 10000 });
+			const disabledBefore = await eraseButton.isDisabled();
+			await page.getByLabel("Type ERASE to confirm").fill("ERASE");
+			const disabledAfter = await eraseButton.isDisabled();
+			record(
+				"erase requires the typed word",
+				disabledBefore && !disabledAfter,
+				`disabled=${disabledBefore}->${disabledAfter}`,
+			);
+			assertNoTrackingIssues("erase requires the typed word");
+		} catch (error) {
+			await screenshot("erase-typed-word-fail.png");
+			record("erase requires the typed word", false, String(error));
+		}
+
+		// Scenario: data-in-out settings phone-width screenshots in light and dark
+		try {
+			resetTracking();
+			for (const theme of ["light", "dark"] as const) {
+				await page.setViewportSize({ width: 390, height: 844 });
+				await page.evaluate((t) => localStorage.setItem("theme", t), theme);
+				await page.goto(`${viteUrl}/settings`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await page.waitForFunction(
+					() =>
+						(document.body.textContent ?? "").includes("Backup and restore"),
+					{ timeout: 60000 },
+				);
+				await delay(500);
+				await screenshot(`settings-data-${theme}-390x844.png`);
+			}
+			await page.setViewportSize({ width: 1280, height: 800 });
+			record(
+				"data-in-out settings phone-width screenshots in light and dark",
+				true,
+				"settings-data-light-390x844.png, settings-data-dark-390x844.png",
+			);
+			assertNoTrackingIssues(
+				"data-in-out settings phone-width screenshots in light and dark",
+			);
+		} catch (error) {
+			await page.setViewportSize({ width: 1280, height: 800 }).catch(() => {});
+			await screenshot("settings-data-phone-fail.png");
+			record(
+				"data-in-out settings phone-width screenshots in light and dark",
 				false,
 				String(error),
 			);

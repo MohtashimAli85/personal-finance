@@ -5,6 +5,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { dbBackup, dbEraseAll, dbImport, dbImportPlan } from "./data-transfer";
 
 type Args = {
 	db?: string;
@@ -137,6 +138,8 @@ async function main() {
 		llmState = { status: "ready" };
 	};
 
+	const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "pf-bridge-cache-"));
+
 	const server = createServer(async (req, res) => {
 		res.setHeader("Access-Control-Allow-Origin", "*");
 		res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -199,6 +202,144 @@ async function main() {
 					break;
 				case "db_status":
 					result = dbStatus();
+					break;
+				case "db_import_plan":
+					result = dbImportPlan(sqlite, String(cmdArgs?.sourcePath ?? ""));
+					break;
+				case "db_import":
+					result = dbImport(
+						sqlite,
+						String(cmdArgs?.sourcePath ?? ""),
+						Boolean(cmdArgs?.replace),
+					);
+					break;
+				case "db_backup":
+					await dbBackup(
+						sqlite,
+						String(cmdArgs?.destPath ?? ""),
+						String(cmdArgs?.passphrase ?? ""),
+						dbPath,
+					);
+					result = null;
+					break;
+				case "db_restore_plan":
+					result = dbImportPlan(
+						sqlite,
+						String(cmdArgs?.sourcePath ?? ""),
+						true,
+						String(cmdArgs?.passphrase ?? ""),
+					);
+					break;
+				case "db_restore":
+					result = dbImport(
+						sqlite,
+						String(cmdArgs?.sourcePath ?? ""),
+						true,
+						true,
+						String(cmdArgs?.passphrase ?? ""),
+					);
+					break;
+				case "db_erase_all":
+					dbEraseAll(sqlite, String(cmdArgs?.confirm ?? ""));
+					result = null;
+					break;
+				case "pf_app_cache_dir":
+					result = cacheDir;
+					break;
+				case "pf_fs_read_file": {
+					const data = fs.readFileSync(String(cmdArgs?.path ?? ""));
+					result = Array.from(data);
+					break;
+				}
+				case "pf_fs_read_text_file":
+					result = fs.readFileSync(String(cmdArgs?.path ?? ""), "utf8");
+					break;
+				case "pf_fs_write_file":
+					fs.mkdirSync(path.dirname(String(cmdArgs?.path ?? "")), {
+						recursive: true,
+					});
+					fs.writeFileSync(
+						String(cmdArgs?.path ?? ""),
+						Buffer.from((cmdArgs?.data as number[]) ?? []),
+					);
+					result = null;
+					break;
+				case "pf_fs_write_text_file":
+					fs.mkdirSync(path.dirname(String(cmdArgs?.path ?? "")), {
+						recursive: true,
+					});
+					fs.writeFileSync(
+						String(cmdArgs?.path ?? ""),
+						String(cmdArgs?.content ?? ""),
+						"utf8",
+					);
+					result = null;
+					break;
+				case "pf_fs_copy_file":
+					fs.mkdirSync(path.dirname(String(cmdArgs?.toPath ?? "")), {
+						recursive: true,
+					});
+					fs.copyFileSync(
+						String(cmdArgs?.fromPath ?? ""),
+						String(cmdArgs?.toPath ?? ""),
+					);
+					result = null;
+					break;
+				case "pf_fs_remove":
+					fs.rmSync(String(cmdArgs?.path ?? ""), {
+						recursive: true,
+						force: true,
+					});
+					result = null;
+					break;
+				case "pf_fs_mkdir":
+					fs.mkdirSync(String(cmdArgs?.path ?? ""), {
+						recursive: Boolean(cmdArgs?.recursive),
+					});
+					result = null;
+					break;
+				case "pf_fs_exists":
+					result = fs.existsSync(String(cmdArgs?.path ?? ""));
+					break;
+				case "pf_fs_stat": {
+					const stat = fs.statSync(String(cmdArgs?.path ?? ""));
+					result = {
+						size: stat.size,
+						isFile: stat.isFile(),
+						isDirectory: stat.isDirectory(),
+					};
+					break;
+				}
+				case "pf_fs_read_dir":
+					result = fs
+						.readdirSync(String(cmdArgs?.path ?? ""))
+						.map((name) => ({ name }));
+					break;
+				case "pf_fs_rename":
+					fs.renameSync(
+						String(cmdArgs?.oldPath ?? ""),
+						String(cmdArgs?.newPath ?? ""),
+					);
+					result = null;
+					break;
+				case "pf_fs_truncate":
+					fs.truncateSync(
+						String(cmdArgs?.path ?? ""),
+						Number(cmdArgs?.len ?? 0),
+					);
+					result = null;
+					break;
+				case "pf_fs_size":
+					result = fs.statSync(String(cmdArgs?.path ?? "")).size;
+					break;
+				case "pf_app_data_dir":
+					result = path.dirname(dbPath);
+					break;
+				case "pf_default_save_path":
+					result = path.join(
+						cacheDir,
+						String(cmdArgs?.suggestedName ?? "untitled"),
+					);
 					break;
 				case "secret_get": {
 					const name = cmdArgs?.name;

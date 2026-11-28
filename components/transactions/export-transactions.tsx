@@ -1,9 +1,9 @@
 "use client";
 
 import { Download } from "lucide-react";
+import { useExportTransactions } from "@/components/transactions/use-export-transactions";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { useExportTransactions } from "./use-export-transactions";
 
 export default function ExportTransactions({
 	accountId,

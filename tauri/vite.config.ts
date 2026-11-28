@@ -24,6 +24,27 @@ export default defineConfig({
 			...(devBridgeUrl
 				? [
 						{
+							find: "@tauri-apps/plugin-dialog",
+							replacement: path.resolve(
+								import.meta.dirname,
+								"src/shims/plugin-dialog.ts",
+							),
+						},
+						{
+							find: "@tauri-apps/plugin-fs",
+							replacement: path.resolve(
+								import.meta.dirname,
+								"src/shims/plugin-fs.ts",
+							),
+						},
+						{
+							find: "@tauri-apps/api/path",
+							replacement: path.resolve(
+								import.meta.dirname,
+								"src/shims/api-path.ts",
+							),
+						},
+						{
 							find: "@tauri-apps/api/core",
 							replacement: path.resolve(
 								import.meta.dirname,
@@ -42,6 +63,20 @@ export default defineConfig({
 			{
 				find: /^@\/lib\/db$/,
 				replacement: path.resolve(import.meta.dirname, "src/db/index.ts"),
+			},
+			{
+				find: /^@\/components\/transactions\/import-transactions$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/import-transactions.tsx",
+				),
+			},
+			{
+				find: /^@\/components\/transactions\/use-export-transactions$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/use-export-transactions.ts",
+				),
 			},
 			{
 				find: /^@\/lib\/server-action$/,
