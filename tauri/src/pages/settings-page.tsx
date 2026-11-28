@@ -1,6 +1,7 @@
 import { AlertCircle, ShieldCheck } from "lucide-react";
 import { useLoaderData } from "react-router";
 import HouseSpendDialog from "@/components/dashboard/house-spend-dialog";
+import PageCollapsibleSection from "@/components/page-collapsible-section";
 import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import PageSection from "@/components/page-section";
@@ -28,7 +29,7 @@ export default function SettingsPage() {
 	const isMobile = useIsMobile();
 
 	return (
-		<PageContainer className="max-w-2xl gap-10">
+		<PageContainer className="max-w-2xl gap-4 md:gap-10">
 			<PageHeader title="Settings" />
 			<MobileSettingsGoTo />
 
@@ -41,21 +42,21 @@ export default function SettingsPage() {
 				</PageSection>
 			)}
 
-			<PageSection
+			<PageCollapsibleSection
 				title="Profile"
 				description="What the AI coach knows about you and how it talks to you."
 			>
 				<ProfileCard profile={profile} />
-			</PageSection>
+			</PageCollapsibleSection>
 
-			<PageSection
+			<PageCollapsibleSection
 				title="House spend"
 				description="Choose which spending categories count as house running costs."
 			>
 				<HouseSpendDialog excluded={houseExcludedCategories} />
-			</PageSection>
+			</PageCollapsibleSection>
 
-			<PageSection
+			<PageCollapsibleSection
 				title="AI providers"
 				description="Keys are stored in your device's secure store and are never shown back on this page."
 			>
@@ -83,28 +84,28 @@ export default function SettingsPage() {
 					/>
 				))}
 				<LocalModelCard />
-			</PageSection>
+			</PageCollapsibleSection>
 
-			<PageSection
+			<PageCollapsibleSection
 				title="Import from the desktop app"
 				description="Move your data from the Electron app onto this device."
 			>
 				<ImportFromDesktopApp />
-			</PageSection>
+			</PageCollapsibleSection>
 
-			<PageSection
+			<PageCollapsibleSection
 				title="Backup and restore"
 				description="Encrypted backups you can keep anywhere. Secrets stay in your device's secure store and are not in the backup."
 			>
 				<BackupRestore />
-			</PageSection>
+			</PageCollapsibleSection>
 
-			<PageSection
+			<PageCollapsibleSection
 				title="Erase all data"
 				description="Wipe everything and start fresh."
 			>
 				<EraseAllData />
-			</PageSection>
+			</PageCollapsibleSection>
 
 			<Alert>
 				<AlertCircle />
