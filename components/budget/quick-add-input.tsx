@@ -36,28 +36,39 @@ export default function QuickAddInput({
 		}
 	};
 
+	const hasResult = quickAdd.added.length > 0 || quickAdd.failed.length > 0;
+
 	return (
 		<form
 			ref={formRef}
 			onSubmit={quickAdd.submit}
 			className={cn("flex flex-col gap-2", className)}
 		>
-			{quickAdd.added && !quickAdd.error && (
+			{hasResult && !quickAdd.error && (
 				<QuickAddResult
 					added={quickAdd.added}
-					onUndo={quickAdd.undoAdded}
+					failed={quickAdd.failed}
+					onUndo={quickAdd.undoEntry}
+					onUndoAll={quickAdd.undoAll}
 					isUndoing={quickAdd.isUndoing}
+					isUndoingAll={quickAdd.isUndoingAll}
 				/>
+			)}
+			{quickAdd.progress && (
+				<p className="text-xs text-muted-foreground" aria-live="polite">
+					Adding {quickAdd.progress.current} of {quickAdd.progress.total}…
+				</p>
 			)}
 			<InputGroup className="h-auto items-end">
 				<InputGroupTextarea
+					{...({ ref: quickAdd.inputRef } as object)}
 					autoFocus={autoFocus}
 					value={quickAdd.text}
 					onChange={(event) => quickAdd.setText(event.target.value)}
 					onKeyDown={onKeyDown}
 					placeholder="3000 fast food yesterday"
 					aria-label="Describe the transaction"
-					maxLength={200}
+					maxLength={2000}
 					enterKeyHint="send"
 					rows={1}
 					className={cn(
@@ -81,6 +92,9 @@ export default function QuickAddInput({
 					</InputGroupButton>
 				</InputGroupAddon>
 			</InputGroup>
+			<p className="text-xs text-muted-foreground">
+				Separate entries with commas or new lines
+			</p>
 			<FeedbackText feedback={quickAdd.error} />
 		</form>
 	);

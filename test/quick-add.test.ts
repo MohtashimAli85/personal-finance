@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseQuickAdd } from "@/lib/quick-add/parse";
+import { splitQuickAddEntries } from "@/lib/quick-add/split";
 import { createTestDb } from "./db-test-utils";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, refresh: () => {} }));
@@ -77,12 +78,84 @@ describe("parseQuickAdd", () => {
 	});
 });
 
+describe("splitQuickAddEntries", () => {
+	it("splits the three-entry example", () => {
+		expect(
+			splitQuickAddEntries("250 groceries, 400 uber, 1200 dining"),
+		).toEqual(["250 groceries", "400 uber", "1200 dining"]);
+	});
+
+	it("splits newline-separated entries", () => {
+		expect(
+			splitQuickAddEntries("250 groceries\n400 uber\n1200 dining"),
+		).toEqual(["250 groceries", "400 uber", "1200 dining"]);
+	});
+
+	it("splits semicolon-separated entries", () => {
+		expect(
+			splitQuickAddEntries("250 groceries; 400 uber; 1200 dining"),
+		).toEqual(["250 groceries", "400 uber", "1200 dining"]);
+	});
+
+	it("splits mixed separators", () => {
+		expect(
+			splitQuickAddEntries("250 groceries, 400 uber\n1200 dining; 90 coffee"),
+		).toEqual(["250 groceries", "400 uber", "1200 dining", "90 coffee"]);
+	});
+
+	it("splits on and when the next chunk starts with an amount", () => {
+		expect(splitQuickAddEntries("250 groceries and 400 uber")).toEqual([
+			"250 groceries",
+			"400 uber",
+		]);
+	});
+
+	it("keeps thousands separators inside an entry", () => {
+		expect(splitQuickAddEntries("1,400 rent")).toEqual(["1,400 rent"]);
+	});
+
+	it("keeps expressions inside an entry", () => {
+		expect(splitQuickAddEntries("2*450 lunch")).toEqual(["2*450 lunch"]);
+		expect(splitQuickAddEntries("1500+200 fuel")).toEqual(["1500+200 fuel"]);
+	});
+
+	it("keeps dates with slashes inside an entry", () => {
+		expect(splitQuickAddEntries("12/11 3000 food")).toEqual([
+			"12/11 3000 food",
+		]);
+	});
+
+	it("does not split notes containing commas not followed by an amount", () => {
+		expect(splitQuickAddEntries("250 groceries, apples, bananas")).toEqual([
+			"250 groceries, apples, bananas",
+		]);
+	});
+
+	it("keeps a single entry unchanged", () => {
+		expect(splitQuickAddEntries("3000 fast food")).toEqual(["3000 fast food"]);
+	});
+
+	it("drops empty and whitespace-only input", () => {
+		expect(splitQuickAddEntries("")).toEqual([]);
+		expect(splitQuickAddEntries("   \n ;  ")).toEqual([]);
+	});
+
+	it("caps entries at 20", () => {
+		const text = Array.from({ length: 21 }, (_, i) => `${i + 1} food`).join(
+			", ",
+		);
+		expect(() => splitQuickAddEntries(text)).toThrow(/20/);
+	});
+});
+
 describe("quickAddTransaction", () => {
 	let ctx: Awaited<ReturnType<typeof createTestDb>>;
 	let actions: typeof import("@/app/actions/transaction/mutations");
 	let accountId: string;
 	let fastFoodId: string;
 	let salaryId: string;
+	let groceriesId: string;
+	let diningId: string;
 
 	beforeAll(async () => {
 		ctx = await createTestDb();
@@ -93,9 +166,15 @@ describe("quickAddTransaction", () => {
 			.values({ id: groupId, name: "Daily" })
 			.run();
 		fastFoodId = randomUUID();
+		groceriesId = randomUUID();
+		diningId = randomUUID();
 		await ctx.db
 			.insert(ctx.schema.categories)
-			.values({ id: fastFoodId, name: "fast food", group_id: groupId })
+			.values([
+				{ id: fastFoodId, name: "fast food", group_id: groupId },
+				{ id: groceriesId, name: "groceries", group_id: groupId },
+				{ id: diningId, name: "dining", group_id: groupId },
+			])
 			.run();
 		const incomeGroup = await ctx.db
 			.select()
@@ -120,12 +199,19 @@ describe("quickAddTransaction", () => {
 	it("adds a payment from an exact instruction", async () => {
 		const result = await actions.quickAddTransaction("3000 fast food");
 		expect(result.success).toBe(true);
-		expect(result.payload).toMatchObject({
-			amount: 300000,
-			deposit: false,
-			category: "fast food",
-			account: "Wallet",
-		});
+		const payload = result.payload as unknown as {
+			added: { amount: number; deposit: boolean; category: string }[];
+			failed: unknown[];
+		};
+		expect(payload.failed).toHaveLength(0);
+		expect(payload.added).toMatchObject([
+			{
+				amount: 300000,
+				deposit: false,
+				category: "fast food",
+				account: "Wallet",
+			},
+		]);
 		expect(await rows()).toMatchObject([
 			{
 				account_id: accountId,
@@ -144,14 +230,104 @@ describe("quickAddTransaction", () => {
 		]);
 	});
 
-	it("explains what is missing without adding anything", async () => {
-		const noAmount = await actions.quickAddTransaction("fast food");
-		expect(noAmount.success).toBe(false);
-		expect(noAmount.message).toMatch(/amount/);
+	it("reports a missing amount without adding anything", async () => {
+		const result = await actions.quickAddTransaction("fast food");
+		expect(result.success).toBe(true);
+		const payload = result.payload as unknown as {
+			added: unknown[];
+			failed: { text: string; message: string }[];
+		};
+		expect(payload.added).toHaveLength(0);
+		expect(payload.failed[0]?.message).toMatch(/amount/);
+		expect(await rows()).toHaveLength(0);
+	});
 
-		const noCategory = await actions.quickAddTransaction("3000 pizza");
-		expect(noCategory.success).toBe(false);
-		expect(noCategory.message).toMatch(/category/);
+	it("reports an unknown category without adding anything", async () => {
+		const result = await actions.quickAddTransaction("3000 pizza");
+		expect(result.success).toBe(true);
+		const payload = result.payload as unknown as {
+			added: unknown[];
+			failed: { text: string; message: string }[];
+		};
+		expect(payload.added).toHaveLength(0);
+		expect(payload.failed[0]?.message).toMatch(/category/);
+		expect(await rows()).toHaveLength(0);
+	});
+
+	it("adds three entries in one message", async () => {
+		const result = await actions.quickAddTransaction(
+			"250 groceries, 400 fast food, 1200 dining",
+		);
+		expect(result.success).toBe(true);
+		const payload = result.payload as unknown as {
+			added: { amount: number; category: string; id: string }[];
+			failed: unknown[];
+		};
+		expect(payload.failed).toHaveLength(0);
+		expect(payload.added).toHaveLength(3);
+		expect(
+			payload.added.map((entry) => [entry.amount, entry.category]),
+		).toEqual([
+			[25000, "groceries"],
+			[40000, "fast food"],
+			[120000, "dining"],
+		]);
+		const dbRows = await rows();
+		expect(dbRows).toHaveLength(3);
+		expect(
+			dbRows.map((row) => row.payment).sort((a, b) => (a ?? 0) - (b ?? 0)),
+		).toEqual([25000, 40000, 120000]);
+	});
+
+	it("adds good entries and reports a bad one", async () => {
+		const result = await actions.quickAddTransaction(
+			"250 groceries, pizza, 1200 dining",
+		);
+		expect(result.success).toBe(true);
+		const payload = result.payload as unknown as {
+			added: { amount: number; category: string }[];
+			failed: { text: string; message: string }[];
+		};
+		expect(payload.added.map((entry) => entry.category)).toEqual([
+			"groceries",
+			"dining",
+		]);
+		expect(payload.failed).toHaveLength(1);
+		expect(payload.failed[0]?.text).toBe("pizza");
+		expect(payload.failed[0]?.message).toMatch(/amount/);
+		expect(await rows()).toHaveLength(2);
+	});
+
+	it("rejects more than 20 entries", async () => {
+		const text = Array.from(
+			{ length: 21 },
+			(_, i) => `${i + 1} groceries`,
+		).join(", ");
+		const result = await actions.quickAddTransaction(text);
+		expect(result.success).toBe(false);
+		expect(result.message).toMatch(/20/);
+		expect(await rows()).toHaveLength(0);
+	});
+
+	it("undo removes only its own rows", async () => {
+		const result = await actions.quickAddTransaction(
+			"250 groceries, 400 fast food, 1200 dining",
+		);
+		const payload = (
+			result as unknown as {
+				payload: { added: { id: string }[] };
+			}
+		).payload;
+		const [first, second, third] = payload.added;
+
+		await actions.bulkDeleteTransactions([second.id]);
+		const afterFirstUndo = await rows();
+		expect(afterFirstUndo).toHaveLength(2);
+		expect(afterFirstUndo.map((row) => row.id).sort()).toEqual(
+			[first.id, third.id].sort(),
+		);
+
+		await actions.bulkDeleteTransactions([first.id, third.id]);
 		expect(await rows()).toHaveLength(0);
 	});
 });

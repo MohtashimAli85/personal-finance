@@ -6,8 +6,20 @@ import { categories as categoriesTable, category_group } from "@/lib/db/schema";
 import { createTransactionRecord } from "@/lib/transaction-mutations";
 import { UserError } from "@/lib/user-error";
 import { parseQuickAdd, type QuickAddCategory } from "./parse";
+import { splitQuickAddEntries } from "./split";
 
 const EXAMPLE = "like “3000 fast food”";
+
+export type AddedEntry = {
+	id: string;
+	amount: number;
+	deposit: boolean;
+	category: string;
+	account: string;
+	date: string;
+};
+
+export type QuickAddFailure = { text: string; message: string };
 
 async function visibleCategories(): Promise<QuickAddCategory[]> {
 	const rows = await db
@@ -64,35 +76,35 @@ async function categoryFromAi(
 	return categories.find((category) => category.name === name) ?? null;
 }
 
-/** Adds a transaction from a short sentence. Amounts, dates, accounts and
- * category names are read by rules; the AI is only asked to pick a category
- * when the sentence names none. */
-export async function addTransactionFromText(
-	text: string,
-	options?: { today?: Date; pickCategory?: PickCategoryFn },
-) {
-	const categories = await visibleCategories();
-	const accounts = (await getAccounts()).map(({ id, name }) => ({ id, name }));
+type QuickAddContext = {
+	categories: QuickAddCategory[];
+	accounts: { id: string; name: string }[];
+	defaultAccountId: string | null;
+	today: Date | undefined;
+	pickCategory: PickCategoryFn | undefined;
+};
+
+async function addOne(text: string, ctx: QuickAddContext): Promise<AddedEntry> {
 	const parsed = parseQuickAdd(text, {
-		categories,
-		accounts,
-		today: options?.today,
+		categories: ctx.categories,
+		accounts: ctx.accounts,
+		today: ctx.today,
 	});
 
 	if (parsed.amount === null) {
 		throw new UserError(`Start with an amount, ${EXAMPLE}.`);
 	}
-	const accountId = parsed.account?.id ?? (await getDefaultAccountId());
+	const accountId = parsed.account?.id ?? ctx.defaultAccountId;
 	if (!accountId) throw new UserError("Add an account first.");
 
 	let category = parsed.category;
 	if (!category) {
-		if (!options?.pickCategory) {
+		if (!ctx.pickCategory) {
 			throw new UserError(
 				`No category matched. Include a category name, ${EXAMPLE}.`,
 			);
 		}
-		category = await categoryFromAi(text, categories, options.pickCategory);
+		category = await categoryFromAi(text, ctx.categories, ctx.pickCategory);
 	}
 	const deposit = !!category?.isIncome || detectDirection(text) === "income";
 
@@ -110,7 +122,61 @@ export async function addTransactionFromText(
 		amount: parsed.amount,
 		deposit,
 		category: category?.name ?? "Uncategorized",
-		account: accounts.find((account) => account.id === accountId)?.name ?? "",
+		account:
+			ctx.accounts.find((account) => account.id === accountId)?.name ?? "",
 		date: parsed.date,
 	};
+}
+
+async function loadContext(options?: {
+	today?: Date;
+	pickCategory?: PickCategoryFn;
+}): Promise<QuickAddContext> {
+	const categories = await visibleCategories();
+	const accounts = (await getAccounts()).map(({ id, name }) => ({ id, name }));
+	return {
+		categories,
+		accounts,
+		defaultAccountId: await getDefaultAccountId(),
+		today: options?.today,
+		pickCategory: options?.pickCategory,
+	};
+}
+
+/** Adds a transaction from a short sentence. Amounts, dates, accounts and
+ * category names are read by rules; the AI is only asked to pick a category
+ * when the sentence names none. */
+export async function addTransactionFromText(
+	text: string,
+	options?: { today?: Date; pickCategory?: PickCategoryFn },
+) {
+	const ctx = await loadContext(options);
+	return addOne(text, ctx);
+}
+
+export async function addTransactionsFromText(
+	text: string,
+	options?: { today?: Date; pickCategory?: PickCategoryFn },
+) {
+	const entries = splitQuickAddEntries(text);
+	if (entries.length === 0) {
+		throw new UserError(`Start with an amount, ${EXAMPLE}.`);
+	}
+	const ctx = await loadContext(options);
+	const added: AddedEntry[] = [];
+	const failed: QuickAddFailure[] = [];
+	for (const entry of entries) {
+		try {
+			added.push(await addOne(entry, ctx));
+		} catch (error) {
+			failed.push({
+				text: entry,
+				message:
+					error instanceof UserError
+						? error.message
+						: "Could not add this transaction.",
+			});
+		}
+	}
+	return { added, failed };
 }

@@ -31,7 +31,7 @@ declare global {
 		success: boolean;
 		message?: string;
 		errors?: Record<string, { message: string } | undefined>;
-		payload?: Record<string, string | number | boolean | null>;
+		payload?: Record<string, unknown>;
 	}
 
 	interface Params {

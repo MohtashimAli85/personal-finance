@@ -1402,6 +1402,68 @@ async function main() {
 			);
 		}
 
+		// Scenario: desktop quick-add popover adds two entries separated by a newline
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/budget`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() =>
+					document.querySelector(
+						'button[aria-label="Quick add a transaction"]',
+					),
+				{ timeout: 60000 },
+			);
+			await page
+				.locator('button[aria-label="Quick add a transaction"]')
+				.click();
+			const textarea = page.locator('[aria-label="Describe the transaction"]');
+			await textarea.fill("250 groceries");
+			await textarea.press("Shift+Enter");
+			await textarea.pressSequentially("400 dining");
+			await page
+				.locator('[data-slot="popover-content"]')
+				.getByRole("button", { name: "Add transaction" })
+				.click();
+			await page.waitForFunction(
+				() => {
+					const text = Array.from(document.querySelectorAll("output"))
+						.map((node) => node.textContent ?? "")
+						.join(" ")
+						.toLowerCase();
+					return text.includes("groceries") && text.includes("dining");
+				},
+				undefined,
+				{ timeout: 60000 },
+			);
+			const outputs = await page.locator("output").allTextContents();
+			const addedText = outputs.join(" ");
+			const lower = addedText.toLowerCase();
+			const ok =
+				lower.includes("groceries") &&
+				lower.includes("dining") &&
+				addedText.includes("250") &&
+				addedText.includes("400");
+			await screenshot("budget-quick-add-multiline.png");
+			record(
+				"desktop quick-add popover adds two entries separated by a newline",
+				ok,
+				addedText.slice(0, 200),
+			);
+			assertNoTrackingIssues(
+				"desktop quick-add popover adds two entries separated by a newline",
+			);
+		} catch (error) {
+			await screenshot("budget-quick-add-multiline-fail.png");
+			record(
+				"desktop quick-add popover adds two entries separated by a newline",
+				false,
+				String(error),
+			);
+		}
+
 		// Scenario: delete returns to not downloaded
 		try {
 			resetTracking();
@@ -3847,6 +3909,279 @@ async function main() {
 					timeout: 10000,
 				});
 			});
+			const openMobileQuickAdd = async () => {
+				await mobilePage.goto(`${viteUrl}/budget`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await mobilePage.waitForTimeout(400);
+				await mobilePage
+					.getByRole("button", { name: "Add transaction" })
+					.click();
+				await mobilePage.waitForSelector('[data-slot="drawer-content"]', {
+					timeout: 10000,
+				});
+			};
+
+			const mobileQuickAddScenario = async (
+				name: string,
+				fn: () => Promise<{ ok: boolean; detail: string }>,
+			) => {
+				try {
+					mobilePageErrors.length = 0;
+					mobileFailedRequests.length = 0;
+					const result = await fn();
+					record(name, result.ok, result.detail);
+					assertMobileNoTrackingIssues(name);
+				} catch (error) {
+					await mobileScreenshot(
+						`mobile-quick-add-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-fail.png`,
+					).catch(() => {});
+					record(name, false, String(error));
+				}
+			};
+
+			await mobileQuickAddScenario(
+				"mobile quick-add: three entries create three transactions and balance changes by sum",
+				async () => {
+					await openMobileQuickAdd();
+					const readSpent = async () =>
+						await mobilePage.evaluate(() => {
+							const rows = Array.from(
+								document.querySelectorAll("table tbody tr"),
+							);
+							let total = 0;
+							for (const row of rows) {
+								const text = (row.textContent ?? "").toLowerCase();
+								if (
+									text.includes("groceries") ||
+									text.includes("dining") ||
+									text.includes("transport")
+								) {
+									const cells = row.querySelectorAll("td");
+									const spent =
+										cells[2]?.querySelector("a")?.textContent?.trim() ?? "";
+									const value = Number(spent.replace(/[^0-9.-]/g, ""));
+									if (!Number.isNaN(value)) total += value;
+								}
+							}
+							return total;
+						});
+					const before = await readSpent();
+					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
+					const textarea = drawer.locator(
+						'[aria-label="Describe the transaction"]',
+					);
+					await textarea.fill("250 groceries, 400 transport, 1200 dining");
+					await drawer.getByRole("button", { name: "Add transaction" }).click();
+					await mobilePage.waitForFunction(
+						() => {
+							const text = Array.from(document.querySelectorAll("output"))
+								.map((o) => o.textContent ?? "")
+								.join(" ")
+								.toLowerCase();
+							return (
+								text.includes("groceries") &&
+								text.includes("transport") &&
+								text.includes("dining")
+							);
+						},
+						undefined,
+						{ timeout: 60000 },
+					);
+					await delay(500);
+					const after = await readSpent();
+					const outputText = (
+						(await mobilePage.locator("output").first().textContent()) ?? ""
+					).toLowerCase();
+					const ok =
+						outputText.includes("groceries") &&
+						outputText.includes("transport") &&
+						outputText.includes("dining") &&
+						Math.abs(after - before) >= 1800;
+					await mobileScreenshot("mobile-quick-add-three.png");
+					return { ok, detail: `spent ${before} -> ${after}` };
+				},
+			);
+
+			await mobileQuickAddScenario(
+				"mobile quick-add: per-entry Undo removes one and Undo all removes the rest",
+				async () => {
+					await openMobileQuickAdd();
+					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
+					const textarea = drawer.locator(
+						'[aria-label="Describe the transaction"]',
+					);
+					await textarea.fill("250 groceries, 400 transport, 1200 dining");
+					await mobilePage.waitForFunction(
+						() =>
+							!(
+								document.querySelector(
+									'[data-slot="drawer-content"] button[aria-label="Add transaction"]',
+								) as HTMLButtonElement | null
+							)?.disabled,
+						undefined,
+						{ timeout: 5000 },
+					);
+					await drawer.getByRole("button", { name: "Add transaction" }).click();
+					await mobilePage.waitForFunction(
+						() => document.querySelectorAll("output button").length >= 3,
+						undefined,
+						{ timeout: 60000 },
+					);
+					const output = mobilePage.locator("output").first();
+					const undoButtons = output.getByRole("button", { name: "Undo" });
+					await undoButtons.first().click();
+					await mobilePage.waitForFunction(
+						() =>
+							(document.querySelector("output")?.textContent ?? "").includes(
+								"Undo all",
+							) &&
+							document.querySelectorAll("output button[disabled]").length === 0,
+						undefined,
+						{ timeout: 60000 },
+					);
+					await delay(300);
+					const afterOneUndo = (
+						(await output.textContent()) ?? ""
+					).toLowerCase();
+					const removedOne =
+						[
+							afterOneUndo.includes("groceries"),
+							afterOneUndo.includes("transport"),
+							afterOneUndo.includes("dining"),
+						].filter(Boolean).length === 2;
+
+					await output.getByRole("button", { name: "Undo all" }).click();
+					await mobilePage.waitForFunction(
+						() => !document.querySelector("output"),
+						undefined,
+						{ timeout: 60000 },
+					);
+					await mobileScreenshot("mobile-quick-add-undo-all.png");
+					return { ok: removedOne, detail: `removedOne=${removedOne}` };
+				},
+			);
+
+			await mobileQuickAddScenario(
+				"mobile quick-add: failing entry keeps only failed text in textarea",
+				async () => {
+					await openMobileQuickAdd();
+					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
+					const textarea = drawer.locator(
+						'[aria-label="Describe the transaction"]',
+					);
+					await textarea.fill("250 groceries, pizza, 400 dining");
+					await drawer.getByRole("button", { name: "Add transaction" }).click();
+					await mobilePage.waitForFunction(
+						() => {
+							const text = (
+								document.querySelector("output")?.textContent ?? ""
+							).toLowerCase();
+							return text.includes("groceries") && text.includes("dining");
+						},
+						undefined,
+						{ timeout: 60000 },
+					);
+					await delay(300);
+					const value = await textarea.inputValue();
+					const outputText =
+						(await mobilePage.locator("output").first().textContent()) ?? "";
+					const ok =
+						value.trim() === "pizza" &&
+						outputText.toLowerCase().includes("pizza");
+					await mobileScreenshot("mobile-quick-add-partial-fail.png");
+					return {
+						ok,
+						detail: `textarea=${JSON.stringify(value)} output=${outputText.slice(0, 120)}`,
+					};
+				},
+			);
+
+			await mobileQuickAddScenario(
+				"mobile quick-add: Enter submits and Shift+Enter adds a newline",
+				async () => {
+					await openMobileQuickAdd();
+					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
+					const textarea = drawer.locator(
+						'[aria-label="Describe the transaction"]',
+					);
+					await textarea.fill("250 groceries");
+					await textarea.press("Shift+Enter");
+					await textarea.pressSequentially("400 dining");
+					const valueAfterShiftEnter = await textarea.inputValue();
+					const hasNewline = valueAfterShiftEnter.includes("\n");
+
+					await textarea.press("Enter");
+					await mobilePage.waitForFunction(
+						() => {
+							const text = (
+								document.querySelector("output")?.textContent ?? ""
+							).toLowerCase();
+							return text.includes("groceries") && text.includes("dining");
+						},
+						undefined,
+						{ timeout: 60000 },
+					);
+					await mobileScreenshot("mobile-quick-add-enter-submit.png");
+					return { ok: hasNewline, detail: `hasNewline=${hasNewline}` };
+				},
+			);
+
+			await mobileQuickAddScenario(
+				"mobile quick-add: focus survives Undo and result stays within limit",
+				async () => {
+					await openMobileQuickAdd();
+					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
+					const textarea = drawer.locator(
+						'[aria-label="Describe the transaction"]',
+					);
+					await textarea.fill("250 groceries, 400 dining");
+					await drawer.getByRole("button", { name: "Add transaction" }).click();
+					await mobilePage.waitForFunction(
+						() =>
+							(document.querySelector("output")?.textContent ?? "").includes(
+								"Undo all",
+							),
+						undefined,
+						{ timeout: 60000 },
+					);
+					const output = mobilePage.locator("output").first();
+					await output.getByRole("button", { name: "Undo" }).first().click();
+					await mobilePage.waitForFunction(
+						() => {
+							const active = document.activeElement as HTMLElement | null;
+							return (
+								active?.getAttribute("aria-label") ===
+								"Describe the transaction"
+							);
+						},
+						undefined,
+						{ timeout: 10000 },
+					);
+					const focused = await mobilePage.evaluate(
+						() =>
+							document.activeElement?.getAttribute("aria-label") ===
+							"Describe the transaction",
+					);
+					const box = await output.boundingBox();
+					const viewport = mobilePage.viewportSize();
+					const withinLimit =
+						!!box && !!viewport ? box.height <= viewport.height / 3 + 2 : false;
+					const drawerBox = await drawer.boundingBox();
+					const drawerVisible =
+						!!drawerBox && !!viewport
+							? drawerBox.y >= 0 &&
+								drawerBox.y + drawerBox.height <= viewport.height + 2
+							: false;
+					await mobileScreenshot("mobile-quick-add-focus-undo.png");
+					return {
+						ok: focused && withinLimit && drawerVisible,
+						detail: `focused=${focused} withinLimit=${withinLimit} drawerVisible=${drawerVisible}`,
+					};
+				},
+			);
+
 			await auditSheet("add-account-sheet", async () => {
 				await mobilePage.goto(`${viteUrl}/settings`, {
 					waitUntil: "load",
