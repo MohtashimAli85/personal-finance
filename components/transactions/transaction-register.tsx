@@ -58,40 +58,46 @@ function TransactionRegisterContent({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col gap-4">
-			<PageHeader
-				title={title}
-				description={description}
-				figures={
-					<>
-						<PageFigure label="Balance">
-							<Money value={balance} />
-						</PageFigure>
-						{totals.pending > 0 && (
-							<PageFigure label="Pending review" className="text-warning">
-								{totals.pending}
+			{isMobile ? (
+				<div className="flex items-baseline justify-between gap-3">
+					<h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
+						{title}
+					</h1>
+					<div className="flex shrink-0 items-baseline gap-3 text-sm">
+						<span className="text-muted-foreground">Balance</span>
+						<Money value={balance} className="font-medium tabular-nums" />
+					</div>
+				</div>
+			) : (
+				<PageHeader
+					title={title}
+					description={description}
+					figures={
+						<>
+							<PageFigure label="Balance">
+								<Money value={balance} />
 							</PageFigure>
-						)}
-					</>
-				}
-			>
-				{!isMobile && (
-					<>
-						<ImportTransactions accountId={accountId} />
-						<ExportTransactions accountId={accountId} />
-						<AddTransactionButton />
-					</>
-				)}
-			</PageHeader>
+							{totals.pending > 0 && (
+								<PageFigure label="Pending review" className="text-warning">
+									{totals.pending}
+								</PageFigure>
+							)}
+						</>
+					}
+				>
+					<ImportTransactions accountId={accountId} />
+					<ExportTransactions accountId={accountId} />
+					<AddTransactionButton />
+				</PageHeader>
+			)}
 
 			{isMobile ? (
 				<>
-					<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
-						<TransactionMobileList
-							transactions={transactions}
-							hasMore={hasMore}
-							showAccount={showAccountCell}
-						/>
-					</div>
+					<TransactionMobileList
+						transactions={transactions}
+						hasMore={hasMore}
+						showAccount={showAccountCell}
+					/>
 					{!selectionMode && (
 						<div
 							className="fixed inset-x-0 z-20 border-t bg-background/95 px-4 py-2 text-xs text-muted-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden"

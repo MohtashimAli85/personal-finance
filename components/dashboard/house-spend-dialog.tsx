@@ -19,7 +19,7 @@ export default function HouseSpendDialog({ excluded }: { excluded: string[] }) {
 	return (
 		<Dialog>
 			<DialogTrigger asChild>
-				<Button variant="link" className="h-auto p-0 text-xs">
+				<Button variant="link" className="h-auto min-h-11 p-0 text-xs md:min-h-0">
 					Edit
 				</Button>
 			</DialogTrigger>

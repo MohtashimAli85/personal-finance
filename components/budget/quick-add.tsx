@@ -1,14 +1,7 @@
 "use client";
 
-import { ArrowUp, Bot } from "lucide-react";
-import FeedbackText from "@/components/feedback-text";
+import { Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-	InputGroup,
-	InputGroupAddon,
-	InputGroupButton,
-	InputGroupInput,
-} from "@/components/ui/input-group";
 import {
 	Popover,
 	PopoverContent,
@@ -17,17 +10,14 @@ import {
 	PopoverTitle,
 	PopoverTrigger,
 } from "@/components/ui/popover";
-import { Spinner } from "@/components/ui/spinner";
-import QuickAddResult from "./quick-add-result";
+import QuickAddInput from "./quick-add-input";
 import { useQuickAdd } from "./use-quick-add";
 
 export default function QuickAdd() {
 	const quickAdd = useQuickAdd();
-	const { open, setOpen, text, setText, error, isPending, submit, added } =
-		quickAdd;
 
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover open={quickAdd.open} onOpenChange={quickAdd.setOpen}>
 			<PopoverTrigger asChild>
 				<Button
 					size="icon-lg"
@@ -44,37 +34,7 @@ export default function QuickAdd() {
 						An amount and a category. Add a date or account if you like.
 					</PopoverDescription>
 				</PopoverHeader>
-				<form onSubmit={submit} className="flex flex-col gap-2">
-					<InputGroup>
-						<InputGroupInput
-							autoFocus
-							value={text}
-							onChange={(event) => setText(event.target.value)}
-							placeholder="3000 fast food yesterday"
-							aria-label="Describe the transaction"
-							maxLength={200}
-						/>
-						<InputGroupAddon align="inline-end">
-							<InputGroupButton
-								type="submit"
-								size="icon-xs"
-								variant="default"
-								disabled={isPending || !text.trim()}
-								aria-label="Add transaction"
-							>
-								{isPending ? <Spinner /> : <ArrowUp />}
-							</InputGroupButton>
-						</InputGroupAddon>
-					</InputGroup>
-					<FeedbackText feedback={error} />
-					{added && !error && (
-						<QuickAddResult
-							added={added}
-							onUndo={quickAdd.undoAdded}
-							isUndoing={quickAdd.isUndoing}
-						/>
-					)}
-				</form>
+				<QuickAddInput quickAdd={quickAdd} autoFocus />
 			</PopoverContent>
 		</Popover>
 	);

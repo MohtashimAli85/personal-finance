@@ -1,12 +1,8 @@
 "use client";
-import { zodResolver } from "@hookform/resolvers/zod";
+
 import { Plus } from "lucide-react";
-import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { toast } from "sonner";
-import { createAccount } from "@/app/actions/accounts/mutations";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -16,110 +12,108 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { useMutation } from "@/hooks/use-mutation";
-import { Field, FieldError, FieldGroup, FieldLabel } from "../ui/field";
+import {
+	Drawer,
+	DrawerClose,
+	DrawerContent,
+	DrawerDescription,
+	DrawerFooter,
+	DrawerHeader,
+	DrawerTitle,
+	DrawerTrigger,
+} from "@/components/ui/drawer";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { SidebarMenuButton } from "../ui/sidebar";
-import { type AccountValues, accountSchema, type SchemaInput } from "./schema";
+import { AddAccountFields } from "./add-account-fields";
+import { useAddAccount } from "./use-add-account";
 
-const initialState = {
-	message: "",
-	success: false,
-};
-const AddAccount = () => {
-	const [open, setOpen] = useState(false);
-	const [state, mutate] = useMutation<AccountValues>(
-		createAccount,
-		initialState,
-	);
-	const form = useForm<SchemaInput, unknown, AccountValues>({
-		resolver: zodResolver(accountSchema),
-		defaultValues: { name: "", initialBalance: "0", offBudget: false },
-		errors: state?.errors,
-	});
-	const onSubmit = (values: AccountValues) => {
-		mutate(values, {
-			onSuccess: () => {
-				setOpen(false);
-				toast.success(`Added ${values.name}`);
-			},
-		});
-	};
+const title = "Add account";
+const description =
+	"Enter today's balance from your bank. Off-budget accounts, like investments or loans, count toward net worth but not your budget.";
+
+function DefaultTrigger() {
 	return (
-		<Dialog
-			open={open}
-			onOpenChange={(value) => {
-				setOpen(value);
-				setTimeout(() => {
-					form.reset();
-				}, 300);
-			}}
-		>
-			<DialogTrigger asChild>
-				<SidebarMenuButton>
-					<Plus /> Add account
-				</SidebarMenuButton>
-			</DialogTrigger>
+		<SidebarMenuButton>
+			<Plus /> Add account
+		</SidebarMenuButton>
+	);
+}
+
+export default function AddAccount({
+	trigger,
+	open: controlledOpen,
+	onOpenChange: controlledOnOpenChange,
+}: {
+	trigger?: ReactNode;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
+}) {
+	const isMobile = useIsMobile();
+	const { open, onOpenChange, form, onSubmit } = useAddAccount({
+		open: controlledOpen,
+		onOpenChange: controlledOnOpenChange,
+	});
+
+	const triggerNode = trigger === null ? null : (trigger ?? <DefaultTrigger />);
+
+	if (isMobile) {
+		return (
+			<Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
+				{triggerNode ? (
+					<DrawerTrigger asChild>{triggerNode}</DrawerTrigger>
+				) : null}
+				<DrawerContent className="max-h-[90svh]">
+					<DrawerHeader>
+						<DrawerTitle>{title}</DrawerTitle>
+						<DrawerDescription>{description}</DrawerDescription>
+					</DrawerHeader>
+					<form
+						onSubmit={form.handleSubmit(onSubmit)}
+						className="flex min-h-0 flex-1 flex-col"
+					>
+						<div className="min-h-0 overflow-y-auto px-4 pb-2">
+							<AddAccountFields
+								form={form}
+								balanceClassName="h-14 text-xl font-semibold"
+							/>
+						</div>
+						<DrawerFooter className="border-t pt-4">
+							<Button type="submit" className="h-11 min-h-11 w-full">
+								Save
+							</Button>
+							<DrawerClose asChild>
+								<Button
+									type="button"
+									variant="outline"
+									className="h-11 min-h-11 w-full"
+								>
+									Cancel
+								</Button>
+							</DrawerClose>
+						</DrawerFooter>
+					</form>
+				</DrawerContent>
+			</Drawer>
+		);
+	}
+
+	return (
+		<Dialog open={open} onOpenChange={onOpenChange}>
+			{triggerNode ? (
+				<DialogTrigger asChild>{triggerNode}</DialogTrigger>
+			) : null}
 			<DialogContent>
 				<DialogHeader>
-					<DialogTitle>Add account</DialogTitle>
-					<DialogDescription>
-						Enter today's balance from your bank. Off-budget accounts, like
-						investments or loans, count toward net worth but not your budget.
-					</DialogDescription>
+					<DialogTitle>{title}</DialogTitle>
+					<DialogDescription>{description}</DialogDescription>
 				</DialogHeader>
 				<form onSubmit={form.handleSubmit(onSubmit)}>
-					<FieldGroup className="group">
-						<Controller
-							name="name"
-							control={form.control}
-							render={({ field, fieldState }) => (
-								<Field data-invalid={fieldState.invalid}>
-									<FieldLabel>Name</FieldLabel>
-									<Input {...field} aria-invalid={fieldState.invalid} />
-									<FieldError>{fieldState.error?.message}</FieldError>
-								</Field>
-							)}
-						/>
-						<Controller
-							name="initialBalance"
-							control={form.control}
-							render={({ field, fieldState }) => (
-								<Field data-invalid={fieldState.invalid}>
-									<FieldLabel>Current balance</FieldLabel>
-									<Input
-										{...field}
-										inputMode="decimal"
-										data-money
-										className="text-right tabular-nums"
-										aria-invalid={fieldState.invalid}
-									/>
-									<FieldError>{fieldState.error?.message}</FieldError>
-								</Field>
-							)}
-						/>
-						<Controller
-							name="offBudget"
-							control={form.control}
-							render={({ field }) => (
-								<Field orientation="horizontal">
-									<Checkbox
-										id="off-budget"
-										checked={field.value}
-										onCheckedChange={field.onChange}
-									/>
-									<FieldLabel htmlFor="off-budget">Off budget</FieldLabel>
-								</Field>
-							)}
-						/>
-						<DialogFooter>
-							<Button type="submit">Add account</Button>
-						</DialogFooter>
-					</FieldGroup>
+					<AddAccountFields form={form} />
+					<DialogFooter className="pt-4">
+						<Button type="submit">Add account</Button>
+					</DialogFooter>
 				</form>
 			</DialogContent>
 		</Dialog>
 	);
-};
-
-export default AddAccount;
+}

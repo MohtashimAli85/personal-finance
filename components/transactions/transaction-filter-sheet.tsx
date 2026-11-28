@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import CategoryCombobox from "@/components/categories/category-combobox";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -76,12 +76,19 @@ export default function TransactionFilterSheet({
 		setPrevOpen(open);
 		if (open) setDraft(draftFromParams(searchParams));
 	}
-	useBackClose(open, () => onOpenChange(false));
+	const navigatingRef = useRef(false);
+	useEffect(() => {
+		if (open) navigatingRef.current = false;
+	}, [open]);
+	useBackClose(open, () => onOpenChange(false), {
+		skipHistoryPop: () => navigatingRef.current,
+	});
 
 	const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
 		setDraft((current) => ({ ...current, [key]: value }));
 
 	const apply = () => {
+		navigatingRef.current = true;
 		setParams({
 			search: draft.search.trim() || undefined,
 			categoryId: draft.categoryId || undefined,
@@ -96,6 +103,7 @@ export default function TransactionFilterSheet({
 	};
 
 	const clear = () => {
+		navigatingRef.current = true;
 		setDraft(emptyDraft());
 		setParams({
 			search: undefined,

@@ -1,0 +1,87 @@
+"use client";
+
+import { ArrowUp } from "lucide-react";
+import { type KeyboardEvent, useRef } from "react";
+import FeedbackText from "@/components/feedback-text";
+import {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupButton,
+	InputGroupTextarea,
+} from "@/components/ui/input-group";
+import { Spinner } from "@/components/ui/spinner";
+import { cn } from "@/lib/tailwindcss/utils";
+import QuickAddResult from "./quick-add-result";
+import type { useQuickAdd } from "./use-quick-add";
+
+type QuickAdd = ReturnType<typeof useQuickAdd>;
+
+export default function QuickAddInput({
+	quickAdd,
+	className,
+	textareaClassName,
+	autoFocus = false,
+}: {
+	quickAdd: QuickAdd;
+	className?: string;
+	textareaClassName?: string;
+	autoFocus?: boolean;
+}) {
+	const formRef = useRef<HTMLFormElement>(null);
+
+	const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+		if (event.key === "Enter" && !event.shiftKey) {
+			event.preventDefault();
+			formRef.current?.requestSubmit();
+		}
+	};
+
+	return (
+		<form
+			ref={formRef}
+			onSubmit={quickAdd.submit}
+			className={cn("flex flex-col gap-2", className)}
+		>
+			{quickAdd.added && !quickAdd.error && (
+				<QuickAddResult
+					added={quickAdd.added}
+					onUndo={quickAdd.undoAdded}
+					isUndoing={quickAdd.isUndoing}
+				/>
+			)}
+			<InputGroup className="h-auto items-end">
+				<InputGroupTextarea
+					autoFocus={autoFocus}
+					value={quickAdd.text}
+					onChange={(event) => quickAdd.setText(event.target.value)}
+					onKeyDown={onKeyDown}
+					placeholder="3000 fast food yesterday"
+					aria-label="Describe the transaction"
+					maxLength={200}
+					enterKeyHint="send"
+					rows={1}
+					className={cn(
+						"min-h-11 max-h-[7.5rem] resize-none py-2.5 pr-12",
+						textareaClassName,
+					)}
+				/>
+				<InputGroupAddon
+					align="inline-end"
+					className="absolute right-1 bottom-1 p-0"
+				>
+					<InputGroupButton
+						type="submit"
+						size="icon-xs"
+						variant="default"
+						disabled={quickAdd.isPending || !quickAdd.text.trim()}
+						aria-label="Add transaction"
+						className="size-11 rounded-md [&>svg]:size-4"
+					>
+						{quickAdd.isPending ? <Spinner /> : <ArrowUp />}
+					</InputGroupButton>
+				</InputGroupAddon>
+			</InputGroup>
+			<FeedbackText feedback={quickAdd.error} />
+		</form>
+	);
+}

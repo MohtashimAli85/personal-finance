@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Drawer,
@@ -32,10 +33,17 @@ export default function TransactionSortSheet({
 	const { searchParams, setParams } = useQueryParams();
 	const currentSort = searchParams.get("sort") ?? "date";
 	const currentDir = searchParams.get("dir") ?? "desc";
-	useBackClose(open, () => onOpenChange(false));
+	const navigatingRef = useRef(false);
+	useEffect(() => {
+		if (open) navigatingRef.current = false;
+	}, [open]);
+	useBackClose(open, () => onOpenChange(false), {
+		skipHistoryPop: () => navigatingRef.current,
+	});
 
 	const apply = (sort: string, dir: string) => {
 		const isDefault = sort === "date" && dir === "desc";
+		navigatingRef.current = true;
 		setParams({
 			sort: isDefault ? undefined : sort,
 			dir: isDefault ? undefined : dir,

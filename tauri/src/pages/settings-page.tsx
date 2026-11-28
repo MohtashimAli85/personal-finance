@@ -15,6 +15,7 @@ import BackupRestore from "../components/data-transfer/backup-restore";
 import EraseAllData from "../components/data-transfer/erase-all-data";
 import ImportFromDesktopApp from "../components/data-transfer/import-from-desktop-app";
 import LocalModelCard from "../components/local-model-card";
+import { MobileSettingsGoTo } from "../components/mobile-settings-go-to";
 
 export async function loader() {
 	return loadSettingsPage();
@@ -27,6 +28,7 @@ export default function SettingsPage() {
 	return (
 		<PageContainer className="max-w-2xl gap-10">
 			<PageHeader title="Settings" />
+			<MobileSettingsGoTo />
 
 			<PageSection
 				title="Appearance"

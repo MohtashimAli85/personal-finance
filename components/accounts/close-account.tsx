@@ -21,8 +21,8 @@ const CloseAccount = ({ account }: { account: Account }) => {
 				<DialogTitle>Close {account.name}</DialogTitle>
 				<DialogDescription>
 					Closing archives this account. Its transactions and budget history
-					stay intact, but it disappears from the sidebar, account pickers and
-					totals.
+					stay intact, but it disappears from your account list, account pickers
+					and totals.
 					{hasBalance && (
 						<>
 							<br />

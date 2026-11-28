@@ -5,9 +5,11 @@ import {
 	CalendarDays,
 	House,
 	Landmark,
+	Plus,
 	TriangleAlert,
 	Wallet,
 } from "lucide-react";
+import AddAccount from "@/components/accounts/add-account";
 import VerifyBalanceDialog from "@/components/balance-check/verify-balance-dialog";
 import CashFlowChart from "@/components/dashboard/cash-flow-chart";
 import ChartCard from "@/components/dashboard/chart-card";
@@ -20,8 +22,10 @@ import StatCard from "@/components/dashboard/stat-card";
 import { Money } from "@/components/money";
 import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import {
 	Empty,
+	EmptyContent,
 	EmptyDescription,
 	EmptyHeader,
 	EmptyMedia,
@@ -68,11 +72,19 @@ export default function DashboardScreen({
 						</EmptyMedia>
 						<EmptyTitle>Add your first account</EmptyTitle>
 						<EmptyDescription>
-							Use Add account at the bottom of the sidebar and enter today's
-							balance. Then this page shows your net worth, spending and budget
-							at a glance.
+							Add an account with today's balance to see your net worth,
+							spending and budget at a glance.
 						</EmptyDescription>
 					</EmptyHeader>
+					<EmptyContent>
+						<AddAccount
+							trigger={
+								<Button className="h-11 min-h-11">
+									<Plus /> Add account
+								</Button>
+							}
+						/>
+					</EmptyContent>
 				</Empty>
 			</PageContainer>
 		);

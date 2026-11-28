@@ -6,13 +6,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useState } from "react";
 import { listChatsAction } from "@/app/actions/chat/mutations";
 import { Button } from "@/components/ui/button";
-import {
-	Sheet,
-	SheetContent,
-	SheetHeader,
-	SheetTitle,
-	SheetTrigger,
-} from "@/components/ui/sheet";
+import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import type { ChatSummary } from "@/lib/chat";
 import ChatList from "./chat-list";
 import { useChatHistorySheet } from "./use-chat-history-sheet";
@@ -60,22 +54,24 @@ export default function ChatShell({
 				</aside>
 				<div className="flex min-h-0 min-w-0 flex-1 flex-col">
 					<div className="md:hidden">
-						<Sheet open={history.open} onOpenChange={history.setOpen}>
-							<SheetTrigger asChild>
+						<ResponsiveSheet
+							open={history.open}
+							onOpenChange={history.setOpen}
+							title="Chats"
+							desktopSide="left"
+							contentClassName="sm:max-w-sm"
+							bodyClassName="flex flex-col gap-4 px-4 pb-4"
+							trigger={
 								<Button variant="ghost" size="sm">
 									<History /> History
 								</Button>
-							</SheetTrigger>
-							<SheetContent side="left" className="w-72 gap-4 p-4">
-								<SheetHeader className="p-0">
-									<SheetTitle>Chats</SheetTitle>
-								</SheetHeader>
-								{newChatButton}
-								<nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-									{chatList}
-								</nav>
-							</SheetContent>
-						</Sheet>
+							}
+						>
+							{newChatButton}
+							<nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+								{chatList}
+							</nav>
+						</ResponsiveSheet>
 					</div>
 					{children}
 				</div>

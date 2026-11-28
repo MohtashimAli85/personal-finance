@@ -1,23 +1,14 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { updateTransactionColumn } from "@/app/actions/transaction/mutations";
-import { Button } from "@/components/ui/button";
-import {
-	SheetDescription,
-	SheetFooter,
-	SheetHeader,
-	SheetTitle,
-} from "@/components/ui/sheet";
 import { toastOnError } from "@/lib/action-result";
 import { fromCents, toCents } from "@/lib/money";
-import TransactionSheetFields from "./transaction-sheet-fields";
 import { useDeleteTransactions } from "./use-delete-transactions";
 
 const decimal = (cents: number | null) => (cents ? fromCents(cents) : "");
 
-export default function EditForm({
+export function useTransactionEditForm({
 	tx,
 	showAccount,
 	onClose,
@@ -117,68 +108,30 @@ export default function EditForm({
 		}
 	};
 
-	return (
-		<>
-			<SheetHeader>
-				<SheetTitle>Edit transaction</SheetTitle>
-				<SheetDescription>
-					Update the transaction details and save your changes.
-				</SheetDescription>
-			</SheetHeader>
-			<div className="px-4">
-				<TransactionSheetFields
-					date={date}
-					onDateChange={setDate}
-					account={
-						showAccount
-							? {
-									value: accountId || undefined,
-									label: tx.account_name ?? undefined,
-									onChange: setAccountId,
-								}
-							: undefined
-					}
-					category={{
-						accountId: accountId || tx.account_id,
-						value: categoryId || undefined,
-						label: tx.category_name ?? undefined,
-						onChange: setCategoryId,
-					}}
-					notes={{
-						value: notes,
-						onChange: (e) => setNotes(e.target.value),
-					}}
-					payment={{
-						value: payment || undefined,
-						onChange: (value) => {
-							setPayment(value ? String(value) : "");
-							if (value) setDeposit("");
-						},
-					}}
-					deposit={{
-						value: deposit || undefined,
-						onChange: (value) => {
-							setDeposit(value ? String(value) : "");
-							if (value) setPayment("");
-						},
-					}}
-					status={{ value: status, onChange: setStatus }}
-				/>
-			</div>
-			<SheetFooter className="flex-row justify-between border-t pt-4">
-				<Button
-					variant="destructive"
-					className="h-11 min-h-11"
-					disabled={isPending || saving}
-					onClick={() => remove([tx.id], onClose)}
-				>
-					<Trash2 />
-					Delete
-				</Button>
-				<Button className="h-11 min-h-11" disabled={saving} onClick={save}>
-					Save
-				</Button>
-			</SheetFooter>
-		</>
-	);
+	return {
+		isPending,
+		remove: () => remove([tx.id], onClose),
+		date,
+		setDate,
+		accountId,
+		setAccountId,
+		categoryId,
+		setCategoryId,
+		notes,
+		setNotes,
+		payment,
+		setPayment: (value: string) => {
+			setPayment(value);
+			if (value) setDeposit("");
+		},
+		deposit,
+		setDeposit: (value: string) => {
+			setDeposit(value);
+			if (value) setPayment("");
+		},
+		status,
+		setStatus,
+		saving,
+		save,
+	};
 }

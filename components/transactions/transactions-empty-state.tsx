@@ -1,6 +1,7 @@
 "use client";
 
-import { ReceiptText, SearchX, WalletCards } from "lucide-react";
+import { Plus, ReceiptText, SearchX, WalletCards } from "lucide-react";
+import AddAccount from "@/components/accounts/add-account";
 import { Button } from "@/components/ui/button";
 import {
 	Empty,
@@ -48,10 +49,18 @@ export default function TransactionsEmptyState() {
 					</EmptyMedia>
 					<EmptyTitle>Add an account first</EmptyTitle>
 					<EmptyDescription>
-						Every transaction belongs to an account. Use Add account at the
-						bottom of the sidebar to create one.
+						Every transaction belongs to an account. Add one to get started.
 					</EmptyDescription>
 				</EmptyHeader>
+				<EmptyContent>
+					<AddAccount
+						trigger={
+							<Button className="h-11 min-h-11">
+								<Plus /> Add account
+							</Button>
+						}
+					/>
+				</EmptyContent>
 			</Empty>
 		);
 	}

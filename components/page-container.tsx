@@ -8,7 +8,7 @@ export default function PageContainer({
 	children: React.ReactNode;
 }) {
 	return (
-		<div className="-mx-4 -mb-4 min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+		<div className="-mx-4 -mb-4 min-h-0 flex-1 overflow-visible px-4 pb-4 md:overflow-y-auto">
 			<div className={cn("mx-auto flex w-full flex-col gap-6", className)}>
 				{children}
 			</div>

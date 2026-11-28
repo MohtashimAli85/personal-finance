@@ -1,13 +1,15 @@
 import {
-	Ellipsis,
 	LayoutDashboard,
 	Plus,
 	ReceiptText,
+	Settings,
 	Wallet,
 } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { cn } from "@/lib/tailwindcss/utils";
+import { loadBankTransactionsPage } from "@/lib/views/bank-transactions";
 import { useKeyboardOpen } from "../hooks/use-keyboard-open";
 
 const tabs = [
@@ -29,24 +31,39 @@ function isActive(pathname: string, href: string, exact?: boolean) {
 	return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function isMoreActive(pathname: string) {
+function isSettingsActive(pathname: string) {
 	return (
+		pathname.startsWith("/settings") ||
 		pathname.startsWith("/bank-transactions") ||
 		pathname.startsWith("/goals") ||
-		pathname.startsWith("/chat") ||
-		pathname.startsWith("/settings")
+		pathname.startsWith("/chat")
 	);
 }
 
-export function MobileTabBar({
-	onAdd,
-	onMore,
-}: {
-	onAdd: () => void;
-	onMore: () => void;
-}) {
+function usePendingBankCount(pathname: string) {
+	const [count, setCount] = useState(0);
+	useEffect(() => {
+		if (!isSettingsActive(pathname)) return;
+		let active = true;
+		void loadBankTransactionsPage()
+			.then((data) => {
+				if (active)
+					setCount(
+						data.transactions.filter((t) => t.status === "pending").length,
+					);
+			})
+			.catch(() => {});
+		return () => {
+			active = false;
+		};
+	}, [pathname]);
+	return count;
+}
+
+export function MobileTabBar({ onAdd }: { onAdd: () => void }) {
 	const { pathname } = useLocation();
 	const keyboardOpen = useKeyboardOpen();
+	const pendingCount = usePendingBankCount(pathname);
 
 	if (keyboardOpen) return null;
 
@@ -108,20 +125,24 @@ export function MobileTabBar({
 						</Link>
 					);
 				})}
-				<button
-					type="button"
-					onClick={onMore}
+				<Link
+					href="/settings"
 					className={cn(
-						"flex min-h-11 min-w-11 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-[11px]",
-						isMoreActive(pathname)
+						"relative flex min-h-11 min-w-11 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-[11px]",
+						isSettingsActive(pathname)
 							? "text-foreground"
 							: "text-muted-foreground",
 					)}
-					aria-haspopup="dialog"
+					aria-current={pathname.startsWith("/settings") ? "page" : undefined}
 				>
-					<Ellipsis className="size-5" />
-					<span>More</span>
-				</button>
+					<span className="relative">
+						<Settings className="size-5" />
+						{pendingCount > 0 && (
+							<span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-destructive" />
+						)}
+					</span>
+					<span>Settings</span>
+				</Link>
 			</div>
 		</nav>
 	);

@@ -120,3 +120,14 @@ Not covered: real Tauri IPC, SQLCipher encryption, Android WebView, native dialo
 Known gap (new): `CSV import adds rows` e2e can time out clicking `Import N new transaction(s)` in the full `pnpm tauri:e2e` run; it passes in isolation and `previewImport`/`bulkImportTransactions` are correct (2 rows added when it runs). Leading hypothesis: a Playwright re-render/`preview` timing race, not an app bug. (In addition to the pre-existing `accept one pending item…` known gap.)
 
 Known gap (M1 mobile transactions): `m1 transactions mobile scenarios` stops at step `filter sheet` with the exact failure `filter sheet: TimeoutError: page.waitForFunction: Timeout 30000ms exceeded.` after clicking Apply; the body dump stays on `/transactions/seed-0001` (Checking account) with unfiltered rows. Leading hypothesis: the same back-stack sentinel race already fixed for the account switcher — `TransactionFilterSheet` closes via `onOpenChange(false)` on Apply, and `registerBackClose`'s cleanup calls `history.back()`, which cancels or reverts the query-param navigation before it commits. The account switcher now opts out via `useBackClose(..., { skipHistoryPop })`, and the filter/sort sheets need the same treatment. Because the scenario aborts the M1 block, the later steps (`sort sheet`, `edit amount`, `swipe delete`, `swipe cleared`, `selection bulk delete`, `add transaction`, `Load more`, `back closes sheet`) have not been reached in a full-suite run and remain unverified there.
+
+## Phone UI review
+
+Mechanical mobile audit (390x844, light/dark, seeded + empty, routes + sheets). Findings: `tauri/e2e-output/ui-review.md` (git-ignored), screenshots: `tauri/e2e-output/ui/` (git-ignored).
+
+| Severity | Count |
+| --- | ---: |
+| Fail | pending (run `pnpm tauri:e2e`) |
+| Warn | pending (run `pnpm tauri:e2e`) |
+
+The audit fails the e2e run on horizontal overflow, clipped money, hidden last item, targets < 44px, and desktop-only text on phones. Thumb-zone and contrast findings are warnings.

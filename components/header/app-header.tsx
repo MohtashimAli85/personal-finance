@@ -21,7 +21,7 @@ export default function AppHeader() {
 	return (
 		<header
 			data-titlebar-drag
-			className="flex h-12 shrink-0 items-center gap-2 border-b px-3 md:grid md:grid-cols-[1fr_minmax(0,18rem)_1fr]"
+			className="hidden h-12 shrink-0 items-center gap-2 border-b px-3 md:grid md:grid-cols-[1fr_minmax(0,18rem)_1fr]"
 		>
 			<div className="flex shrink-0 items-center gap-1 md:min-w-0">
 				<SidebarOpenButton />

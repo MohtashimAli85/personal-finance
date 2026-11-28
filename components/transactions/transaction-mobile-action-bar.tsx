@@ -76,7 +76,7 @@ export default function TransactionMobileActionBar({
 					badge={filterCount > 0 ? String(filterCount) : undefined}
 				/>
 				<ActionButton label="Sort" icon={ArrowUpDown} onClick={onOpenSort} />
-				<ActionButton label="Add" icon={Plus} onClick={onAdd} primary />
+				<ActionButton label="New" icon={Plus} onClick={onAdd} />
 			</div>
 		</div>
 	);

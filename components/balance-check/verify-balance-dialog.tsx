@@ -28,7 +28,7 @@ export default function VerifyBalanceDialog({
 	return (
 		<Dialog open={check.open} onOpenChange={check.changeOpen}>
 			<DialogTrigger asChild>
-				<Button variant="link" className="h-auto p-0 text-xs">
+				<Button variant="link" className="h-auto min-h-11 p-0 text-xs md:min-h-0">
 					Verify
 				</Button>
 			</DialogTrigger>
