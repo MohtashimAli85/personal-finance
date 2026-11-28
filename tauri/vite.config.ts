@@ -107,13 +107,6 @@ export default defineConfig({
 				),
 			},
 			{
-				find: /^@\/app\/actions\/bank\/sync$/,
-				replacement: path.resolve(
-					import.meta.dirname,
-					"src/shims/bank-sync.ts",
-				),
-			},
-			{
 				find: /^@\/app\/actions\/bank\/mutations$/,
 				replacement: path.resolve(
 					import.meta.dirname,

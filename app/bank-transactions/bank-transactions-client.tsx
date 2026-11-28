@@ -40,8 +40,10 @@ export default function BankTransactionsClient({
 	email,
 	senderConfigs,
 	unparsed,
+	lastSyncAt = null,
 	mailSyncAvailable = true,
 	aiRefineAvailable = true,
+	autoSync = false,
 }: {
 	transactions: BankTransactionRow[];
 	historyLimited: boolean;
@@ -49,13 +51,23 @@ export default function BankTransactionsClient({
 	email: string | null;
 	senderConfigs: BankSenderConfig[];
 	unparsed: UnparsedEmail[];
+	lastSyncAt?: number | null;
 	mailSyncAvailable?: boolean;
 	aiRefineAvailable?: boolean;
+	autoSync?: boolean;
 }) {
-	const { isPending, isRefining, startTransition, sync } = useBankSync();
+	const activeSenders = senderConfigs.filter((c) => c.enabled).length;
+	const { isPending, isRefining, startTransition, sync } = useBankSync(
+		autoSync
+			? {
+					staleMs: 5 * 60 * 1000,
+					lastSyncAt,
+					enabled: configured && activeSenders > 0,
+				}
+			: null,
+	);
 	const monthSpent = useMonthSpent(transactions);
 	const senders = useSendersSheet();
-	const activeSenders = senderConfigs.filter((c) => c.enabled).length;
 	const accepted = transactions.filter((t) => t.status !== "pending");
 	const pendingCount = transactions.length - accepted.length;
 

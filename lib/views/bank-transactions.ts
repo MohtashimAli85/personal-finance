@@ -9,6 +9,7 @@ import {
 	getBankSenderConfigs,
 } from "@/lib/mail/bank-sender-config";
 import { getMailStatus } from "@/lib/mail/credentials";
+import { getBankSyncAt } from "@/lib/mail/sync-state";
 
 export type BankTransactionsPageData = {
 	transactions: BankTransactionRow[];
@@ -17,17 +18,18 @@ export type BankTransactionsPageData = {
 	email: string | null;
 	senderConfigs: BankSenderConfig[];
 	unparsed: Awaited<ReturnType<typeof listUnparsedBankEmailsAction>>;
+	lastSyncAt: number | null;
 };
 
 export async function loadBankTransactionsPage(): Promise<BankTransactionsPageData> {
-	const [mailStatus, transactions, senderConfigs, unparsed] = await Promise.all(
-		[
+	const [mailStatus, transactions, senderConfigs, unparsed, lastSyncAt] =
+		await Promise.all([
 			getMailStatus(),
 			getBankTransactions(),
 			getBankSenderConfigs(),
 			listUnparsedBankEmailsAction(),
-		],
-	);
+			getBankSyncAt(),
+		]);
 
 	return {
 		transactions,
@@ -36,5 +38,6 @@ export async function loadBankTransactionsPage(): Promise<BankTransactionsPageDa
 		email: mailStatus.email,
 		senderConfigs,
 		unparsed,
+		lastSyncAt,
 	};
 }

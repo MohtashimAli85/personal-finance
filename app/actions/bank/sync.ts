@@ -11,6 +11,7 @@ import {
 	upsertEmails,
 } from "@/lib/mail/gmail-store";
 import { fetchNewEmails } from "@/lib/mail/imap";
+import { recordBankSyncAt } from "@/lib/mail/sync-state";
 import { serverAction } from "@/lib/server-action";
 import { UserError } from "@/lib/user-error";
 import { id, optionalId } from "@/lib/validation";
@@ -46,6 +47,7 @@ export const syncBankTransactions = serverAction(z.void(), async () => {
 	const payload = await importEmailTransactions(await getAllEmails(), configs, {
 		repairDescriptions: true,
 	});
+	await recordBankSyncAt(Date.now());
 	return { success: true, payload };
 });
 

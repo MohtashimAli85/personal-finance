@@ -1,7 +1,7 @@
 export class SecretError extends Error {}
 
 export function hasSecretKey(): boolean {
-	return false;
+	return true;
 }
 
 export function encryptSecret(): string {

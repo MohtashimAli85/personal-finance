@@ -14,8 +14,9 @@ export default function BankTransactionsPage() {
 	return (
 		<BankTransactionsClient
 			{...data}
-			mailSyncAvailable={false}
+			mailSyncAvailable={true}
 			aiRefineAvailable={false}
+			autoSync={true}
 		/>
 	);
 }

@@ -192,7 +192,7 @@ async function main() {
 			bridge = undefined;
 		};
 
-		const startEnv = async (label: string) => {
+		const startEnv = async (label: string, opts: { empty?: boolean } = {}) => {
 			const dbDir = fs.mkdtempSync(path.join(os.tmpdir(), "pf-e2e-db-"));
 			tempDirs.push(dbDir);
 			const dbPath = path.join(dbDir, "finance.sqlite");
@@ -205,7 +205,7 @@ async function main() {
 					"tauri/dev-bridge/server.ts",
 					"--db",
 					dbPath,
-					"--seed",
+					...(opts.empty ? ["--empty"] : ["--seed"]),
 					"--port",
 					String(bridgePort),
 				],
@@ -2699,6 +2699,39 @@ async function main() {
 			await screenshot("shell-fail.png");
 			record(
 				"app shell renders in light and dark theme and at phone width (390x844)",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: fresh empty database — the app runs its own migrate + bootstrap
+		await stopEnv();
+		await startEnv("empty", { empty: true });
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() =>
+					document.body.textContent?.includes("Add your first account") ??
+					false,
+				{ timeout: 60000 },
+			);
+			await screenshot("empty-db-dashboard.png");
+			record(
+				"fresh empty database: dashboard renders Add your first account",
+				true,
+				"no migrations/bootstrap in the bridge",
+			);
+			assertNoTrackingIssues(
+				"fresh empty database: dashboard renders Add your first account",
+			);
+		} catch (error) {
+			await screenshot("empty-db-dashboard-fail.png");
+			record(
+				"fresh empty database: dashboard renders Add your first account",
 				false,
 				String(error),
 			);

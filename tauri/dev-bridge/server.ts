@@ -12,13 +12,20 @@ type Args = {
 	port: number;
 	host: string;
 	seed: boolean;
+	empty: boolean;
 };
 
 function parseArgs(argv: string[]): Args {
-	const args: Args = { port: 0, host: "127.0.0.1", seed: false };
+	const args: Args = {
+		port: 0,
+		host: "127.0.0.1",
+		seed: false,
+		empty: false,
+	};
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
 		if (arg === "--seed") args.seed = true;
+		else if (arg === "--empty") args.empty = true;
 		else if (arg === "--db") args.db = argv[++i];
 		else if (arg === "--port") args.port = Number(argv[++i]);
 		else if (arg === "--host") args.host = argv[++i] ?? args.host;
@@ -71,7 +78,10 @@ async function main() {
 	process.env.PF_DEV_BRIDGE_DB = dbPath;
 
 	const fresh = isFresh(dbPath);
-	if (fresh) {
+	if (args.empty) {
+		fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+		if (!fs.existsSync(dbPath)) fs.writeFileSync(dbPath, "");
+	} else if (fresh) {
 		fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 		runMigrations(dbPath);
 	}
@@ -87,11 +97,11 @@ async function main() {
 		sqlite,
 	} = await import("./db");
 
-	if (fresh) {
+	if (fresh && !args.empty) {
 		await bootstrapDatabase();
 	}
 
-	if (args.seed) {
+	if (args.seed && !args.empty) {
 		await seedDatabase();
 	}
 
@@ -369,6 +379,82 @@ async function main() {
 					}
 					secrets.delete(name);
 					result = null;
+					break;
+				}
+				case "mail_test_connection": {
+					const _email = String(cmdArgs?.email ?? "");
+					void _email;
+					const appPassword = String(cmdArgs?.appPassword ?? "").replace(
+						/\s/g,
+						"",
+					);
+					if (
+						appPassword.toLowerCase() === "badpassword" ||
+						appPassword.toLowerCase() === "wrongpassword" ||
+						appPassword.toLowerCase() === "badpass" ||
+						appPassword.length < 8
+					) {
+						throw new Error(
+							"auth: Gmail rejected the email or app password. Check them, or create a new app password.",
+						);
+					}
+					result = null;
+					break;
+				}
+				case "mail_fetch": {
+					const email = String(cmdArgs?.email ?? "");
+					const appPassword = String(cmdArgs?.appPassword ?? "").replace(
+						/\s/g,
+						"",
+					);
+					if (
+						appPassword.toLowerCase() === "badpassword" ||
+						appPassword.toLowerCase() === "wrongpassword" ||
+						appPassword.toLowerCase() === "badpass"
+					) {
+						throw new Error(
+							"auth: Gmail rejected the email or app password. Check them, or create a new app password.",
+						);
+					}
+					// Return fixture raw emails matching seed sender configs
+					const fixtures = [
+						{
+							from: "HBL Alerts <alerts@hbl.example>",
+							subject: "Transaction alert",
+							messageId: "<fixture-mail-1@example>",
+							date: "Wed, 10 Sep 2026 12:00:00 +0500",
+							body: "Dear Customer, your account has been debited with PKR 1,250.00. Merchant Name: CARREFOUR MALL Transaction Date: 10-Sep-2026 Available Balance: PKR 45,000.00",
+						},
+						{
+							from: "HBL Alerts <alerts@hbl.example>",
+							subject: "Transaction alert",
+							messageId: "<fixture-mail-2@example>",
+							date: "Thu, 12 Sep 2026 12:00:00 +0500",
+							body: "Dear Customer, PKR 640.00 sent from your account xxx1234 with the following details: Beneficiary Account Title: : K.SPORTS Branch : MAIN BR Transaction Date : 13-Sep-2026 Transaction Time : 17:47",
+						},
+					];
+					const rawMessages = fixtures.map((fixture, idx) => {
+						const raw =
+							`From: ${fixture.from}\r\n` +
+							`To: ${email || "you@example.com"}\r\n` +
+							`Subject: ${fixture.subject}\r\n` +
+							`Date: ${fixture.date}\r\n` +
+							`Message-ID: ${fixture.messageId}\r\n` +
+							`Content-Type: text/plain; charset=utf-8\r\n` +
+							`\r\n` +
+							fixture.body;
+						const rawBase64 = Buffer.from(raw, "utf8").toString("base64");
+						const internalDate = Date.parse(fixture.date);
+						const gmailMsgId = BigInt("1000000000000000000") + BigInt(idx + 1);
+						return {
+							uid: idx + 1,
+							internalDate: Number.isFinite(internalDate) ? internalDate : null,
+							messageId: fixture.messageId,
+							gmailMessageId: gmailMsgId.toString(),
+							rawBase64,
+						};
+					});
+					result = rawMessages;
 					break;
 				}
 				case "llm_status":

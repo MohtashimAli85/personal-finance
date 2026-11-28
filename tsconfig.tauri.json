@@ -17,7 +17,6 @@
 			"@/app/actions/settings/test-connection": [
 				"./tauri/src/shims/test-connection.ts"
 			],
-			"@/app/actions/bank/sync": ["./tauri/src/shims/bank-sync.ts"],
 			"@/app/actions/bank/mutations": ["./tauri/src/shims/bank-mutations.ts"],
 			"@/app/actions/bank/ai-refine": ["./tauri/src/shims/bank-ai-refine.ts"],
 			"@/*": ["./*"],

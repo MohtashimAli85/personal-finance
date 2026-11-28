@@ -1,5 +1,6 @@
 mod db;
 mod llm;
+mod mail;
 
 use db::{DbHandle, KeySource, Method};
 use llm::LlmState;
@@ -217,6 +218,43 @@ async fn secret_delete(name: String) -> Result<(), String> {
         .map_err(|error| error.to_string())?
 }
 
+#[tauri::command]
+async fn mail_test_connection(email: String, app_password: String) -> Result<(), mail::MailError> {
+    mail::test_connection(mail::ConnectRequest {
+        host: mail::GMAIL_HOST.to_string(),
+        port: mail::GMAIL_PORT,
+        email,
+        app_password,
+    })
+    .await
+}
+
+#[tauri::command]
+async fn mail_fetch(
+    email: String,
+    app_password: String,
+    senders: Vec<String>,
+    max_messages: Option<u32>,
+    folder: Option<String>,
+    since_date: Option<String>,
+    since_uid: Option<u32>,
+) -> Result<Vec<mail::FetchedMessage>, mail::MailError> {
+    mail::fetch(mail::FetchRequest {
+        connect: mail::ConnectRequest {
+            host: mail::GMAIL_HOST.to_string(),
+            port: mail::GMAIL_PORT,
+            email,
+            app_password,
+        },
+        senders,
+        max_messages: max_messages.unwrap_or(mail::MAX_MESSAGES),
+        folder,
+        since_date,
+        since_uid,
+    })
+    .await
+}
+
 #[cfg(target_os = "macos")]
 fn init_secure_store() -> Result<(), String> {
     let store = apple_native_keyring_store::keychain::Store::new()
@@ -316,6 +354,8 @@ pub fn run() {
         secret_get,
         secret_set,
         secret_delete,
+        mail_test_connection,
+        mail_fetch,
         llm::llm_status,
         llm::llm_download,
         llm::llm_cancel_download,
@@ -342,6 +382,8 @@ pub fn run() {
         secret_get,
         secret_set,
         secret_delete,
+        mail_test_connection,
+        mail_fetch,
         llm::llm_status,
         llm::llm_download,
         llm::llm_cancel_download,

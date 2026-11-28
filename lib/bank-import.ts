@@ -89,7 +89,12 @@ export async function importEmailTransactions(
 	configs: BankSenderConfig[],
 	{ repairDescriptions = false }: { repairDescriptions?: boolean } = {},
 	executor: Executor = db,
-): Promise<{ inserted: number; fetched: number }> {
+): Promise<{
+	inserted: number;
+	fetched: number;
+	skipped: number;
+	failedToParse: number;
+}> {
 	const known = new Map(
 		(
 			await executor
@@ -106,6 +111,8 @@ export async function importEmailTransactions(
 
 	let inserted = 0;
 	let fetched = 0;
+	let skipped = 0;
+	let failedToParse = 0;
 	const processedIds: string[] = [];
 
 	for (const email of emails) {
@@ -115,11 +122,15 @@ export async function importEmailTransactions(
 		const tx =
 			cachedAiTransaction(email.ai_parse) ??
 			parseBankEmail(toBankEmail(email)).transaction;
-		if (!tx) continue;
+		if (!tx) {
+			failedToParse += 1;
+			continue;
+		}
 		fetched += 1;
 
 		const hash = await hashEmailId(email.id);
 		if (known.has(hash)) {
+			skipped += 1;
 			processedIds.push(email.id);
 			if (repairDescriptions && known.get(hash) !== tx.description) {
 				await executor
@@ -131,6 +142,7 @@ export async function importEmailTransactions(
 			continue;
 		}
 		if (await isRejectedImport(hash, executor)) {
+			skipped += 1;
 			processedIds.push(email.id);
 			continue;
 		}
@@ -154,5 +166,5 @@ export async function importEmailTransactions(
 	}
 
 	await markEmailsProcessed(processedIds, executor);
-	return { inserted, fetched };
+	return { inserted, fetched, skipped, failedToParse };
 }
