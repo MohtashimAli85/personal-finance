@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Outlet, useLoaderData } from "react-router";
 import AppHeader from "@/components/header/app-header";
 import AppSidebar from "@/components/sidebar/app-sidebar";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -84,20 +85,26 @@ export default function AppLayout() {
 							<AppSidebar />
 							<SidebarInset className="h-full min-h-0 overflow-hidden">
 								<AppHeader />
-								<div
-									data-mobile-scroll
-									className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4 pb-[calc(10rem+env(safe-area-inset-bottom))] md:overflow-hidden md:pb-4"
-									style={
-										isMobile
-											? {
-													paddingBottom:
-														"calc(10rem + env(safe-area-inset-bottom, 0px))",
-												}
-											: undefined
-									}
-								>
-									<Outlet />
-								</div>
+								{isMobile ? (
+									<ScrollArea data-mobile-scroll className="min-h-0 flex-1">
+										<div
+											className="flex flex-col gap-2 p-4"
+											style={{
+												paddingBottom:
+													"calc(10rem + env(safe-area-inset-bottom, 0px))",
+											}}
+										>
+											<Outlet />
+										</div>
+									</ScrollArea>
+								) : (
+									<div
+										data-mobile-scroll
+										className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4 pb-4 md:overflow-hidden"
+									>
+										<Outlet />
+									</div>
+								)}
 							</SidebarInset>
 							<MobileShell />
 						</SidebarProvider>
