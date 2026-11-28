@@ -10,6 +10,7 @@ import ProfileCard from "@/components/settings/profile-card";
 import ProviderCard from "@/components/settings/provider-card";
 import { PROVIDERS } from "@/components/settings/providers";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { loadSettingsPage, type SettingsPageData } from "@/lib/views/settings";
 import BackupRestore from "../components/data-transfer/backup-restore";
 import EraseAllData from "../components/data-transfer/erase-all-data";
@@ -24,18 +25,21 @@ export async function loader() {
 export default function SettingsPage() {
 	const { status, profile, houseExcludedCategories } =
 		useLoaderData() as SettingsPageData;
+	const isMobile = useIsMobile();
 
 	return (
 		<PageContainer className="max-w-2xl gap-10">
 			<PageHeader title="Settings" />
 			<MobileSettingsGoTo />
 
-			<PageSection
-				title="Appearance"
-				description="System follows your computer's light or dark setting."
-			>
-				<AppearanceSetting />
-			</PageSection>
+			{!isMobile && (
+				<PageSection
+					title="Appearance"
+					description="System follows your computer's light or dark setting."
+				>
+					<AppearanceSetting />
+				</PageSection>
+			)}
 
 			<PageSection
 				title="Profile"

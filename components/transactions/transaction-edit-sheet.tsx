@@ -26,7 +26,7 @@ function EditForm({
 			description="Update the transaction details and save your changes."
 			desktopSide="bottom"
 			contentClassName="md:max-h-[90svh] md:rounded-t-xl"
-			bodyClassName="px-0"
+			bodyClassName="px-4"
 			footer={
 				<div className="flex w-full items-center justify-between gap-2">
 					<Button

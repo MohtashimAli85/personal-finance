@@ -147,6 +147,7 @@ export default function TransactionFilterSheet({
 						<Field>
 							<FieldLabel>Category</FieldLabel>
 							<CategoryCombobox
+								variant="default"
 								value={draft.categoryId || undefined}
 								onChange={(value) => set("categoryId", value)}
 							/>

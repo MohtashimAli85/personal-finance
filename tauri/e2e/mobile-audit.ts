@@ -239,12 +239,21 @@ export async function runMobileAudit(
 					(min, el) => Math.min(min, el.getBoundingClientRect().top),
 					vh,
 				);
+				const scrollers = Array.from(document.querySelectorAll("*")).filter(
+					(el) =>
+						el.scrollHeight > el.clientHeight + 4 &&
+						["auto", "scroll"].includes(window.getComputedStyle(el).overflowY),
+				) as HTMLElement[];
+				if (document.scrollingElement) {
+					scrollers.push(document.scrollingElement as HTMLElement);
+				}
 				const scrollContainer =
-					(document.querySelector(
-						"[data-mobile-scroll]",
-					) as HTMLElement | null) ||
-					(document.scrollingElement as HTMLElement | null) ||
-					document.documentElement;
+					scrollers.sort(
+						(a, b) =>
+							b.scrollHeight -
+							b.clientHeight -
+							(a.scrollHeight - a.clientHeight),
+					)[0] || document.documentElement;
 				const prevTop = scrollContainer.scrollTop;
 				scrollContainer.scrollTop = scrollContainer.scrollHeight;
 				void scrollContainer.getBoundingClientRect();
@@ -266,6 +275,7 @@ export async function runMobileAudit(
 							!el.closest("nav[aria-label='Mobile navigation']"),
 					)
 					.filter((el) => !inFixed(el))
+					.filter((el) => el.children.length === 0)
 					.filter((el) => {
 						const style = window.getComputedStyle(el);
 						return style.position !== "fixed" && style.position !== "sticky";

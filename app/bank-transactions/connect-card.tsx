@@ -36,7 +36,7 @@ export default function ConnectCard({
 				<p className="text-sm text-muted-foreground">
 					The app reads bank alert emails from your inbox to import transactions
 					automatically. It signs in with a Gmail app password, stored encrypted
-					in the app&apos;s database.
+					on this device.
 				</p>
 			</CardHeader>
 			<CardContent className="space-y-5">
@@ -47,7 +47,7 @@ export default function ConnectCard({
 						</AlertDescription>
 					</Alert>
 				)}
-				<ol className="space-y-2 text-sm list-decimal list-inside text-muted-foreground">
+				<ol className="mb-5 space-y-2 text-sm list-decimal list-inside text-muted-foreground">
 					<li>Turn on 2-Step Verification for your Google account.</li>
 					<li>
 						Create an app password at{" "}
@@ -64,7 +64,7 @@ export default function ConnectCard({
 					<li>Enter your Gmail address and the 16-letter password below.</li>
 				</ol>
 
-				<form className="space-y-4" onSubmit={submit}>
+				<form className="space-y-4 pt-1" onSubmit={submit}>
 					<Field>
 						<FieldLabel>Gmail address</FieldLabel>
 						<Input
@@ -91,8 +91,12 @@ export default function ConnectCard({
 							Google account.
 						</FieldDescription>
 					</Field>
-					<div className="flex items-center gap-3">
-						<Button type="submit" disabled={disabled || !email || !appPassword}>
+					<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+						<Button
+							type="submit"
+							className="h-11 w-full sm:h-9 sm:w-auto"
+							disabled={disabled || !email || !appPassword}
+						>
 							{isPending && <Spinner />}
 							Connect
 						</Button>

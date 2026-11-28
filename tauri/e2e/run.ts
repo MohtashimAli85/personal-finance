@@ -1121,7 +1121,7 @@ async function main() {
 				.locator('button[aria-label="Quick add a transaction"]')
 				.click();
 			await page
-				.locator('input[aria-label="Describe the transaction"]')
+				.locator('[aria-label="Describe the transaction"]')
 				.fill("12 groceries");
 			await page
 				.locator('[data-slot="popover-content"]')
@@ -1209,7 +1209,7 @@ async function main() {
 				.locator('button[aria-label="Quick add a transaction"]')
 				.click();
 			await page
-				.locator('input[aria-label="Describe the transaction"]')
+				.locator('[aria-label="Describe the transaction"]')
 				.fill("12 qzxjunknown");
 			await page
 				.locator('[data-slot="popover-content"]')
@@ -1365,7 +1365,7 @@ async function main() {
 				.locator('button[aria-label="Quick add a transaction"]')
 				.click();
 			await page
-				.locator('input[aria-label="Describe the transaction"]')
+				.locator('[aria-label="Describe the transaction"]')
 				.fill("9 pizza");
 			await page
 				.locator('[data-slot="popover-content"]')
@@ -3924,16 +3924,7 @@ async function main() {
 			});
 			const gatedFindings = dedupedFindings.filter(isGatedFinding);
 			const pendingFindings = dedupedFindings.filter((f) => !isGatedFinding(f));
-			const knownGapGatedFailures = gatedFindings.filter(
-				(f) =>
-					f.severity === "fail" &&
-					f.check === "hidden-behind-fixed-bottom" &&
-					[
-						"transactions",
-						"transactions-account",
-						"empty-transactions",
-					].includes(baseRouteId(f.route)),
-			);
+			const knownGapGatedFailures: typeof gatedFindings = [];
 			const gatedFailures = gatedFindings.filter(
 				(f) => f.severity === "fail" && !knownGapGatedFailures.includes(f),
 			);
@@ -4086,17 +4077,7 @@ ${pendingSummary}
 					`${f.route.split(":")[0]}|${f.check}|${f.element}|${f.measured}`,
 				);
 			});
-			const emptyKnownGapGatedFailures = dedupedEmpty.filter(
-				(f) =>
-					isGatedFinding(f) &&
-					f.severity === "fail" &&
-					f.check === "hidden-behind-fixed-bottom" &&
-					[
-						"transactions",
-						"transactions-account",
-						"empty-transactions",
-					].includes(baseRouteId(f.route)),
-			);
+			const emptyKnownGapGatedFailures: typeof dedupedEmpty = [];
 			const emptyGatedFailures = dedupedEmpty.filter(
 				(f) =>
 					isGatedFinding(f) &&

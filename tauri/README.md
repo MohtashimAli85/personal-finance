@@ -138,18 +138,14 @@ Gated screens: mobile-shell, transactions, transactions-account, quick-add-drawe
 
 ### Known gaps (temporary)
 
-- light:transactions hidden-behind-fixed-bottom: lastBottom 844 > fixedTop 779 (div "TransactionsBalance104,193.75TodayToggle")
-- light:transactions-account hidden-behind-fixed-bottom: lastBottom 844 > fixedTop 779 (div "CheckingBalance6,754.41TodayToggle clear")
-- dark:transactions hidden-behind-fixed-bottom: lastBottom 844 > fixedTop 779 (div "TransactionsBalance104,193.75TodayToggle")
-- dark:transactions-account hidden-behind-fixed-bottom: lastBottom 844 > fixedTop 779 (div "CheckingBalance6,754.41TodayToggle clear")
+- none
 
 ### Pending (does not fail)
 
 | route | fail | warn |
 |---|---:|---:|
-| bank-transactions | 4 | 0 |
-| budget | 64 | 22 |
-| chat | 2 | 0 |
+| bank-transactions | 2 | 0 |
+| budget | 62 | 22 |
 | dashboard | 6 | 16 |
-| goals | 6 | 8 |
-| settings | 10 | 0 |
+| goals | 4 | 8 |
+| settings | 2 | 0 |
