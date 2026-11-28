@@ -20,6 +20,7 @@ import RecentTransactions from "@/components/dashboard/recent-transactions";
 import SpendingByGroupChart from "@/components/dashboard/spending-by-group-chart";
 import StatCard from "@/components/dashboard/stat-card";
 import { Money } from "@/components/money";
+import PageCollapsibleSection from "@/components/page-collapsible-section";
 import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "@/components/ui/empty";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { getHouseSpend } from "@/lib/dashboard";
 import type { DashboardPageData } from "@/lib/views/dashboard";
 
@@ -57,6 +59,7 @@ export default function DashboardScreen({
 	netWorthTrend,
 	spendingByGroup,
 }: DashboardPageData) {
+	const isMobile = useIsMobile();
 	const header = (
 		<PageHeader title="Dashboard" description={`Your money in ${monthYear}`} />
 	);
@@ -93,30 +96,32 @@ export default function DashboardScreen({
 	return (
 		<PageContainer className="gap-4">
 			{header}
-			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-				<StatCard
-					label="Net worth"
-					value={onBudget + offBudget}
-					icon={Landmark}
-					footer={
-						<div className="space-y-1">
-							<div>
-								On budget <Money value={onBudget} /> · Off budget{" "}
-								<Money value={offBudget} />
+			<div className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
+				<div className="col-span-2 sm:col-span-1">
+					<StatCard
+						label="Net worth"
+						value={onBudget + offBudget}
+						icon={Landmark}
+						footer={
+							<div className="space-y-1">
+								<div>
+									On budget <Money value={onBudget} /> · Off budget{" "}
+									<Money value={offBudget} />
+								</div>
+								<div className="flex items-center gap-1">
+									{verifiedAt
+										? `Verified ${formatDistanceToNow(new Date(verifiedAt), { addSuffix: true })}`
+										: "Never verified"}{" "}
+									·
+									<VerifyBalanceDialog
+										appTotal={onBudget + offBudget}
+										pendingTotal={pendingTotal}
+									/>
+								</div>
 							</div>
-							<div className="flex items-center gap-1">
-								{verifiedAt
-									? `Verified ${formatDistanceToNow(new Date(verifiedAt), { addSuffix: true })}`
-									: "Never verified"}{" "}
-								·
-								<VerifyBalanceDialog
-									appTotal={onBudget + offBudget}
-									pendingTotal={pendingTotal}
-								/>
-							</div>
-						</div>
-					}
-				/>
+						}
+					/>
+				</div>
 				<StatCard
 					label="To budget"
 					value={budget.toBudget}
@@ -156,7 +161,7 @@ export default function DashboardScreen({
 							: "No income yet this month"
 					}
 				/>
-				<div className="sm:col-span-2">
+				<div className="col-span-2 sm:col-span-2">
 					<StatCard
 						label={`House spend · ${monthName}`}
 						value={getHouseSpend(budget, houseExcluded)}
@@ -205,23 +210,54 @@ export default function DashboardScreen({
 				/>
 			</div>
 
-			<div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-				<ChartCard
-					title="Cash flow"
-					description="Income vs spent, last 6 months"
+			{isMobile ? (
+				<PageCollapsibleSection
+					title="Charts"
+					description="Cash flow, net worth and spending by group"
 				>
-					<CashFlowChart data={cashFlow} />
-				</ChartCard>
-				<ChartCard title="Net worth" description="All accounts, last 12 months">
-					<NetWorthChart data={netWorthTrend} />
-				</ChartCard>
-				<ChartCard
-					title="Spending by group"
-					description={`Where your money went in ${monthName}`}
-				>
-					<SpendingByGroupChart data={spendingByGroup} />
-				</ChartCard>
-			</div>
+					<div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+						<ChartCard
+							title="Cash flow"
+							description="Income vs spent, last 6 months"
+						>
+							<CashFlowChart data={cashFlow} />
+						</ChartCard>
+						<ChartCard
+							title="Net worth"
+							description="All accounts, last 12 months"
+						>
+							<NetWorthChart data={netWorthTrend} />
+						</ChartCard>
+						<ChartCard
+							title="Spending by group"
+							description={`Where your money went in ${monthName}`}
+						>
+							<SpendingByGroupChart data={spendingByGroup} />
+						</ChartCard>
+					</div>
+				</PageCollapsibleSection>
+			) : (
+				<div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+					<ChartCard
+						title="Cash flow"
+						description="Income vs spent, last 6 months"
+					>
+						<CashFlowChart data={cashFlow} />
+					</ChartCard>
+					<ChartCard
+						title="Net worth"
+						description="All accounts, last 12 months"
+					>
+						<NetWorthChart data={netWorthTrend} />
+					</ChartCard>
+					<ChartCard
+						title="Spending by group"
+						description={`Where your money went in ${monthName}`}
+					>
+						<SpendingByGroupChart data={spendingByGroup} />
+					</ChartCard>
+				</div>
+			)}
 
 			<RecentTransactions transactions={recentTransactions} />
 

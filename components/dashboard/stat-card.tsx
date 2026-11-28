@@ -29,7 +29,7 @@ export default function StatCard({
 	const card = (
 		<Card
 			className={cn(
-				"h-full gap-2",
+				"h-full gap-1 py-3 md:gap-2 md:py-4",
 				href && "transition-colors hover:bg-muted/40",
 			)}
 		>
@@ -37,12 +37,15 @@ export default function StatCard({
 				<CardDescription>{label}</CardDescription>
 				<CardTitle
 					data-money
-					className={cn("text-2xl font-semibold tabular-nums", valueClassName)}
+					className={cn(
+						"text-xl font-semibold tabular-nums md:text-2xl",
+						valueClassName,
+					)}
 				>
 					{formatCurrency(value)}
 				</CardTitle>
 				<CardAction>
-					<Icon className="size-4 text-muted-foreground" />
+					<Icon className="hidden size-4 text-muted-foreground md:block" />
 				</CardAction>
 			</CardHeader>
 			<CardContent className="text-xs text-muted-foreground">
