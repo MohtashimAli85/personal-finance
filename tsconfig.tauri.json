@@ -5,6 +5,7 @@
 			"@/lib/db": ["./tauri/src/db/index.ts"],
 			"@/lib/server-action": ["./tauri/src/shims/server-action.ts"],
 			"@/lib/quick-add/pick-category": ["./tauri/src/shims/pick-category.ts"],
+			"@/lib/ai/http-fetch": ["./tauri/src/shims/http-fetch.ts"],
 			"@/lib/secret-store": ["./tauri/src/shims/secret-store.ts"],
 			"@/lib/secrets": ["./tauri/src/shims/secrets.ts"],
 			"@/lib/mail/imap": ["./tauri/src/shims/mail-imap.ts"],

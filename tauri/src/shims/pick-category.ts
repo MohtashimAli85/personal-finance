@@ -5,6 +5,7 @@ import {
 	quickAddCategoryPrompt,
 	quickAddCategorySchema,
 } from "@/lib/quick-add/category-prompt";
+import { pickCloudCategory } from "@/lib/quick-add/pick-category-cloud";
 import { UserError } from "@/lib/user-error";
 
 type ModelState =
@@ -45,6 +46,8 @@ export async function pickCategory(
 	text: string,
 	names: [string, ...string[]],
 ): Promise<string | null> {
+	const cloud = await pickCloudCategory(text, names);
+	if (cloud !== undefined) return cloud;
 	const modelId = await readyModelId();
 	let raw: string;
 	try {

@@ -3,6 +3,7 @@ import { createGoogle } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
 import { createOpenAI } from "@ai-sdk/openai";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
+import { providerFetch } from "@/lib/ai/http-fetch";
 import { type AiProvider, getApiKey } from "@/lib/settings";
 
 export interface ModelEntry {
@@ -26,13 +27,13 @@ export interface ResolvedModel extends ModelEntry {
 function createModel(entry: ModelEntry, apiKey: string): LanguageModelV4 {
 	switch (entry.provider) {
 		case "groq":
-			return createGroq({ apiKey })(entry.model);
+			return createGroq({ apiKey, fetch: providerFetch })(entry.model);
 		case "gemini":
-			return createGoogle({ apiKey })(entry.model);
+			return createGoogle({ apiKey, fetch: providerFetch })(entry.model);
 		case "anthropic":
-			return createAnthropic({ apiKey })(entry.model);
+			return createAnthropic({ apiKey, fetch: providerFetch })(entry.model);
 		case "openai":
-			return createOpenAI({ apiKey })(entry.model);
+			return createOpenAI({ apiKey, fetch: providerFetch })(entry.model);
 	}
 }
 

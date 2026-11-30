@@ -93,6 +93,13 @@ export default defineConfig({
 				),
 			},
 			{
+				find: /^@\/lib\/ai\/http-fetch$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/http-fetch.ts",
+				),
+			},
+			{
 				find: /^@\/lib\/secret-store$/,
 				replacement: path.resolve(
 					import.meta.dirname,
