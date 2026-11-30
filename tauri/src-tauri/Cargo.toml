@@ -35,7 +35,7 @@ base64 = "0.22"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
-llama-cpp-2 = { version = "0.1.161", default-features = false, features = ["common", "metal"] }
+llama-cpp-2 = { version = "0.1.161", default-features = false, features = ["common"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-native-keyring-store = "1.0.0"
