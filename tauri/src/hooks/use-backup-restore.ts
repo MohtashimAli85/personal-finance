@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { withLocalDestination, withLocalSource } from "../lib/content-uri";
 import { revalidate } from "../lib/revalidate";
 
 export type BackupRestorePlan = {
@@ -15,6 +16,7 @@ export type BackupRestoreResult = {
 };
 
 const MIN_PASSPHRASE_LENGTH = 8;
+const BACKUP_EXTENSION = "pfbackup";
 
 export function useBackupRestore() {
 	const [backingUp, setBackingUp] = useState(false);
@@ -28,7 +30,9 @@ export function useBackupRestore() {
 		}
 		setBackingUp(true);
 		try {
-			await invoke("db_backup", { destPath, passphrase });
+			await withLocalDestination(destPath, BACKUP_EXTENSION, (localPath) =>
+				invoke("db_backup", { destPath: localPath, passphrase }),
+			);
 			toast.success("Backup written.");
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : String(error));
@@ -48,10 +52,12 @@ export function useBackupRestore() {
 					`Passphrase must be at least ${MIN_PASSPHRASE_LENGTH} characters.`,
 				);
 			}
-			return invoke<BackupRestorePlan>("db_restore_plan", {
-				sourcePath,
-				passphrase,
-			});
+			return withLocalSource(sourcePath, BACKUP_EXTENSION, (localPath) =>
+				invoke<BackupRestorePlan>("db_restore_plan", {
+					sourcePath: localPath,
+					passphrase,
+				}),
+			);
 		},
 		[],
 	);
@@ -65,10 +71,15 @@ export function useBackupRestore() {
 			}
 			setRestoring(true);
 			try {
-				const result = await invoke<BackupRestoreResult>("db_restore", {
+				const result = await withLocalSource(
 					sourcePath,
-					passphrase,
-				});
+					BACKUP_EXTENSION,
+					(localPath) =>
+						invoke<BackupRestoreResult>("db_restore", {
+							sourcePath: localPath,
+							passphrase,
+						}),
+				);
 				await revalidate();
 				toast.success("Restore finished.");
 				return result;

@@ -76,7 +76,9 @@ export default function PassphraseDialog({
 					<p className="text-xs text-muted-foreground">
 						At least {BACKUP_MIN_PASSPHRASE_LENGTH} characters. Not stored.
 					</p>
-					{error && <p className="text-sm text-destructive">{error}</p>}
+					{error && (
+						<p className="text-sm text-destructive wrap-anywhere">{error}</p>
+					)}
 				</div>
 				{extra}
 				<DialogFooter>

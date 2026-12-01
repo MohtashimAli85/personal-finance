@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
-import { appCacheDir, join } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
-import { mkdir, readFile, remove, writeFile } from "@tauri-apps/plugin-fs";
+import { remove } from "@tauri-apps/plugin-fs";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { copyContentUriToCache, isContentUri } from "../lib/content-uri";
 import { revalidate } from "../lib/revalidate";
 
 export type ImportTableCount = {
@@ -20,20 +20,6 @@ export type ImportResult = {
 	tables: ImportTableCount[];
 	skipped_secret_keys: string[];
 };
-
-function isContentUri(path: string): boolean {
-	return path.startsWith("content://");
-}
-
-async function copyContentUriToCache(uri: string): Promise<string> {
-	const cacheDir = await appCacheDir();
-	await mkdir(cacheDir, { recursive: true }).catch(() => undefined);
-	const name = `pf-import-${Date.now()}-${Math.floor(Math.random() * 1e9)}.sqlite`;
-	const destination = await join(cacheDir, name);
-	const bytes = await readFile(uri);
-	await writeFile(destination, bytes);
-	return destination;
-}
 
 export function useImportData() {
 	const [sourcePath, setSourcePath] = useState<string | null>(null);
@@ -68,7 +54,7 @@ export function useImportData() {
 			if (typeof selected !== "string") return;
 			let effectivePath = selected;
 			if (isContentUri(selected)) {
-				effectivePath = await copyContentUriToCache(selected);
+				effectivePath = await copyContentUriToCache(selected, "sqlite");
 				tempCopyRef.current = effectivePath;
 			}
 			setSourcePath(selected);
@@ -94,7 +80,7 @@ export function useImportData() {
 			let effectivePath = sourcePath;
 			if (isContentUri(sourcePath)) {
 				if (!tempCopyRef.current) {
-					effectivePath = await copyContentUriToCache(sourcePath);
+					effectivePath = await copyContentUriToCache(sourcePath, "sqlite");
 					tempCopyRef.current = effectivePath;
 				} else {
 					effectivePath = tempCopyRef.current;

@@ -90,7 +90,9 @@ export default function RestoreButton() {
 				onSubmit={(value) => void requestPlan(value)}
 				pending={restoring}
 				extra={
-					error ? <p className="text-sm text-destructive">{error}</p> : null
+					error ? (
+						<p className="text-sm text-destructive wrap-anywhere">{error}</p>
+					) : null
 				}
 			/>
 			<Dialog

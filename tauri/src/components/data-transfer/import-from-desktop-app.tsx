@@ -131,7 +131,7 @@ export default function ImportFromDesktopApp() {
 						<p className="text-sm text-muted-foreground">Import finished.</p>
 					)}
 					{error && (
-						<p className="text-sm text-destructive break-words">{error}</p>
+						<p className="text-sm text-destructive wrap-anywhere">{error}</p>
 					)}
 				</CardContent>
 			</Card>
