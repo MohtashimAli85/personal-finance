@@ -1,19 +1,15 @@
 import { eq } from "drizzle-orm";
-import { createFallbackModel } from "@/lib/ai/fallback";
-import { availableModels } from "@/lib/ai/models";
-import type { BankEmail, ParsedBankTransaction } from "@/lib/bank-email-parse";
+import { chooseExtractor, type Extractor } from "@/lib/bank-ai-extractor";
+import type { ParsedBankTransaction } from "@/lib/bank-email-parse";
 import {
 	hashEmailId,
 	resolveAccountId,
 	toBankEmail,
 	transactionFields,
 } from "@/lib/bank-import";
-import { extractWithAi } from "@/lib/bank-parsers/ai";
 import { isRejectedImport } from "@/lib/bank-review";
 import { type Executor, withTransaction } from "@/lib/db";
 import { type gmail_messages, transactions } from "@/lib/db/schema";
-import { extractWithLocalModel } from "@/lib/local-ai/extract";
-import { installedLocalModel, localModelPath } from "@/lib/local-ai/model-file";
 import {
 	type BankSenderConfig,
 	getEnabledBankSenderConfigs,
@@ -24,29 +20,6 @@ import { getEmailsMissingAiParse, saveAiParse } from "@/lib/mail/gmail-store";
 const BATCH_SIZE = 50;
 
 type StoredEmail = typeof gmail_messages.$inferSelect;
-
-interface Extractor {
-	extract: (email: BankEmail) => Promise<ParsedBankTransaction | null>;
-	concurrency: number;
-}
-
-// A cloud key gives the best answers; without one, the on-device model reads
-// the mail on this computer, one email at a time.
-async function chooseExtractor(): Promise<Extractor | null> {
-	const models = await availableModels();
-	if (models.length > 0) {
-		const model = createFallbackModel(models);
-		return { extract: (email) => extractWithAi(email, model), concurrency: 4 };
-	}
-	const local = installedLocalModel();
-	if (local) {
-		return {
-			extract: (email) => extractWithLocalModel(email, localModelPath(local)),
-			concurrency: 1,
-		};
-	}
-	return null;
-}
 
 /**
  * Asks an AI model to read bank emails the regex pass has not refined yet.

@@ -114,10 +114,10 @@ export default defineConfig({
 				),
 			},
 			{
-				find: /^@\/app\/actions\/bank\/ai-refine$/,
+				find: /^@\/lib\/bank-ai-extractor$/,
 				replacement: path.resolve(
 					import.meta.dirname,
-					"src/shims/bank-ai-refine.ts",
+					"src/shims/bank-ai-extractor.ts",
 				),
 			},
 			{

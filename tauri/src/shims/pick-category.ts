@@ -7,40 +7,10 @@ import {
 } from "@/lib/quick-add/category-prompt";
 import { pickCloudCategory } from "@/lib/quick-add/pick-category-cloud";
 import { UserError } from "@/lib/user-error";
-
-type ModelState =
-	| { status: "not_downloaded" }
-	| { status: "downloading"; bytesDownloaded: number; totalBytes: number }
-	| { status: "ready" }
-	| { status: "loaded" };
-
-type ModelStatus = {
-	id: string;
-	state: ModelState;
-};
-
-type LlmStatus = {
-	models: ModelStatus[];
-};
+import { readyLocalModelId } from "../lib/local-model";
 
 const NOT_DOWNLOADED_MESSAGE =
 	"Download the on-device model in Settings to match categories automatically.";
-
-function isReady(state: ModelState) {
-	return state.status === "ready" || state.status === "loaded";
-}
-
-async function readyModelId() {
-	let status: LlmStatus;
-	try {
-		status = await invoke<LlmStatus>("llm_status");
-	} catch {
-		throw new UserError(NOT_DOWNLOADED_MESSAGE);
-	}
-	const model = status.models.find((m) => isReady(m.state));
-	if (model) return model.id;
-	throw new UserError(NOT_DOWNLOADED_MESSAGE);
-}
 
 export async function pickCategory(
 	text: string,
@@ -48,7 +18,8 @@ export async function pickCategory(
 ): Promise<string | null> {
 	const cloud = await pickCloudCategory(text, names);
 	if (cloud !== undefined) return cloud;
-	const modelId = await readyModelId();
+	const modelId = await readyLocalModelId();
+	if (!modelId) throw new UserError(NOT_DOWNLOADED_MESSAGE);
 	let raw: string;
 	try {
 		raw = await invoke<string>("llm_complete_json", {

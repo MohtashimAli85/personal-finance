@@ -42,7 +42,6 @@ export default function BankTransactionsClient({
 	unparsed,
 	lastSyncAt = null,
 	mailSyncAvailable = true,
-	aiRefineAvailable = true,
 	autoSync = false,
 }: {
 	transactions: BankTransactionRow[];
@@ -53,7 +52,6 @@ export default function BankTransactionsClient({
 	unparsed: UnparsedEmail[];
 	lastSyncAt?: number | null;
 	mailSyncAvailable?: boolean;
-	aiRefineAvailable?: boolean;
 	autoSync?: boolean;
 }) {
 	const activeSenders = senderConfigs.filter((c) => c.enabled).length;
@@ -111,11 +109,6 @@ export default function BankTransactionsClient({
 					open={senders.open}
 					onOpenChange={senders.setOpen}
 				/>
-				{!aiRefineAvailable && (
-					<Button variant="outline" disabled>
-						Refine with AI
-					</Button>
-				)}
 				<Button
 					onClick={sync}
 					disabled={!mailSyncAvailable || isPending || activeSenders === 0}
@@ -135,13 +128,6 @@ export default function BankTransactionsClient({
 				<Alert>
 					<AlertDescription>
 						<p>Mail sync isn&apos;t available in this app yet.</p>
-					</AlertDescription>
-				</Alert>
-			)}
-			{!aiRefineAvailable && (
-				<Alert>
-					<AlertDescription>
-						<p>AI refine isn&apos;t available in this app yet.</p>
 					</AlertDescription>
 				</Alert>
 			)}
