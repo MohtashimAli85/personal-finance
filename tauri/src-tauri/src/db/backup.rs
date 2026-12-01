@@ -6,7 +6,7 @@ use rusqlite::Connection;
 pub const PASSPHRASE_MIN_LEN: usize = 8;
 
 pub const WRONG_PASSPHRASE_MESSAGE: &str =
-    "wrong passphrase or this is not a personal-finance backup";
+    "Wrong passphrase, or this file isn't a Personal Finance backup.";
 
 fn random_suffix() -> Result<String, String> {
     let mut random = [0u8; 8];
@@ -213,13 +213,13 @@ mod tests {
             true,
         )
         .unwrap_err();
-        assert!(!err.is_empty());
+        assert_eq!(err, WRONG_PASSPHRASE_MESSAGE);
         assert_eq!(count(&target, "SELECT count(*) FROM transactions"), 2);
 
         let err =
             crate::db::import::build_plan(&target, &backup_file, Some("wrong password entirely"))
                 .unwrap_err();
-        assert!(!err.is_empty());
+        assert_eq!(err, WRONG_PASSPHRASE_MESSAGE);
     }
 
     #[test]

@@ -283,7 +283,12 @@ fn attach_source(
     };
     connection
         .execute_batch(&format!("ATTACH DATABASE '{path}' AS old KEY {key}"))
-        .map_err(|error| format!("failed to attach source database: {error}"))
+        .map_err(|error| match error.sqlite_error_code() {
+            Some(rusqlite::ErrorCode::NotADatabase) if source_key.is_some() => {
+                crate::db::backup::WRONG_PASSPHRASE_MESSAGE.to_string()
+            }
+            _ => format!("failed to attach source database: {error}"),
+        })
 }
 
 fn verify_source_readable(connection: &Connection, keyed: bool) -> Result<(), String> {
