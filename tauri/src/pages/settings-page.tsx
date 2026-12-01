@@ -76,7 +76,6 @@ export default function SettingsPage() {
 							key={provider.id}
 							provider={provider}
 							source={status.providers[provider.id]}
-							canTest={false}
 						/>
 					))}
 					<LocalModelCard />

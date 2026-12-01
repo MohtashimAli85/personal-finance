@@ -15,9 +15,6 @@
 			"@/components/transactions/use-export-transactions": [
 				"./tauri/src/shims/use-export-transactions.ts"
 			],
-			"@/app/actions/settings/test-connection": [
-				"./tauri/src/shims/test-connection.ts"
-			],
 			"@/app/actions/bank/mutations": ["./tauri/src/shims/bank-mutations.ts"],
 			"@/app/actions/bank/ai-refine": ["./tauri/src/shims/bank-ai-refine.ts"],
 			"@/*": ["./*"],

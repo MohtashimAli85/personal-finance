@@ -12,11 +12,9 @@ import { useProviderKey } from "./use-provider-key";
 export default function ProviderCard({
 	provider,
 	source,
-	canTest = true,
 }: {
 	provider: ProviderInfo;
 	source: ApiKeySource;
-	canTest?: boolean;
 }) {
 	const { feedback, isPending, test, remove } = useProviderKey(provider.id);
 	const badge = SOURCE_BADGE[source];
@@ -51,7 +49,7 @@ export default function ProviderCard({
 					<Button
 						variant="outline"
 						size="sm"
-						disabled={!canTest || !hasUsableKey || isPending}
+						disabled={!hasUsableKey || isPending}
 						onClick={test}
 					>
 						{isPending && <Spinner />}
@@ -79,11 +77,6 @@ export default function ProviderCard({
 						Get a key
 					</a>
 				</div>
-				{!canTest && (
-					<p className="text-sm text-muted-foreground">
-						Testing connections isn&apos;t available in this app yet.
-					</p>
-				)}
 
 				<FeedbackText feedback={feedback} />
 			</CardContent>

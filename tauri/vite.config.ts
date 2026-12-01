@@ -107,13 +107,6 @@ export default defineConfig({
 				),
 			},
 			{
-				find: /^@\/app\/actions\/settings\/test-connection$/,
-				replacement: path.resolve(
-					import.meta.dirname,
-					"src/shims/test-connection.ts",
-				),
-			},
-			{
 				find: /^@\/app\/actions\/bank\/mutations$/,
 				replacement: path.resolve(
 					import.meta.dirname,
