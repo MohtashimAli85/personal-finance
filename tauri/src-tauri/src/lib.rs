@@ -271,7 +271,29 @@ fn init_secure_store() -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "android")))]
+#[cfg(target_os = "windows")]
+fn init_secure_store() -> Result<(), String> {
+    let store = windows_native_keyring_store::Store::new()
+        .map_err(|error| format!("failed to initialize Windows Credential Manager: {error}"))?;
+    keyring_core::set_default_store(store);
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn init_secure_store() -> Result<(), String> {
+    match zbus_secret_service_keyring_store::Store::new() {
+        Ok(store) => keyring_core::set_default_store(store),
+        Err(error) => eprintln!("Secret Service unavailable, API keys cannot be saved: {error}"),
+    }
+    Ok(())
+}
+
+#[cfg(not(any(
+    target_os = "macos",
+    target_os = "android",
+    target_os = "windows",
+    target_os = "linux"
+)))]
 fn init_secure_store() -> Result<(), String> {
     Ok(())
 }
