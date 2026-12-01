@@ -113,10 +113,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
       - name: Install the Android NDK
         run: |
-          sdkmanager "ndk;27.3.13750724"
+          sdkmanager="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "ndk;27.3.13750724" > /dev/null
           ndk="$ANDROID_SDK_ROOT/ndk/27.3.13750724"
           bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
           mkdir -p "$RUNNER_TEMP/ndk-shims"
