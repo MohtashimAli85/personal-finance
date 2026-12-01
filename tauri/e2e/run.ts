@@ -1569,6 +1569,31 @@ async function main() {
 			);
 		}
 
+		// Scenario: AI Coach opens with its chat shell and composer
+		try {
+			resetTracking();
+			await page.goto(`${viteUrl}/chat`, { waitUntil: "load", timeout: 60000 });
+			await page
+				.getByRole("link", { name: /New chat/ })
+				.first()
+				.waitFor({
+					timeout: 60000,
+				});
+			await page.getByRole("textbox").first().waitFor({ timeout: 60000 });
+			const issues = trackingIssues();
+			record(
+				"AI Coach opens with its chat shell and composer",
+				issues.length === 0,
+				issues.join("; ") || undefined,
+			);
+		} catch (error) {
+			record(
+				"AI Coach opens with its chat shell and composer",
+				false,
+				String(error),
+			);
+		}
+
 		// Scenario: goals list, create a goal, add a contribution
 		try {
 			resetTracking();
