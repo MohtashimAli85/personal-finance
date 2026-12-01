@@ -1,8 +1,7 @@
 {
 	"name": "personal-finance",
-	"version": "0.2.9",
+	"version": "0.3.0",
 	"private": true,
-	"main": "dist-electron/main.js",
 	"scripts": {
 		"dev": "next dev",
 		"build": "next build",
@@ -13,12 +12,6 @@
 		"db:push": "drizzle-kit push",
 		"db:studio": "drizzle-kit studio",
 		"db:reset": "tsx --conditions=react-server scripts/reset-db.ts",
-		"electron:compile": "tsc --project electron/tsconfig.json",
-		"electron:dev": "cross-env NODE_ENV=development electron .",
-		"electron:build": "npx tsx scripts/electron-build.ts",
-		"electron:build:mac": "npx tsx scripts/electron-build.ts --mac",
-		"electron:build:win": "npx tsx scripts/electron-build.ts --win",
-		"electron:build:linux": "npx tsx scripts/electron-build.ts --linux",
 		"typecheck": "tsc --noEmit",
 		"typecheck:tauri": "tsc --noEmit -p tsconfig.tauri.json",
 		"test": "vitest run",
@@ -79,7 +72,6 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.14",
-		"@electron/rebuild": "^4.2.0",
 		"@tailwindcss/postcss": "^4",
 		"@tailwindcss/vite": "4.3.5",
 		"@tauri-apps/cli": "2.12.6",
@@ -90,11 +82,8 @@
 		"@types/react-dom": "19.3.0",
 		"@vitejs/plugin-react": "5.2.0",
 		"babel-plugin-react-compiler": "^1.0.0",
-		"concurrently": "^9.2.1",
 		"cross-env": "^10.1.0",
 		"drizzle-kit": "^0.31.10",
-		"electron": "^40.6.1",
-		"electron-builder": "^26.8.1",
 		"jsdom": "26.1.0",
 		"oxlint": "^1.91.0",
 		"playwright-core": "1.65.1",
@@ -103,7 +92,6 @@
 		"tsx": "^4.21.0",
 		"typescript": "^5",
 		"vite": "8.3.8",
-		"vitest": "^5.0.1",
-		"wait-on": "^9.0.4"
+		"vitest": "^5.0.1"
 	}
 }

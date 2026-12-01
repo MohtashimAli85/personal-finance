@@ -25,7 +25,7 @@ export default defineConfig({
 		environment: "node",
 		include: ["**/*.test.ts"],
 		setupFiles: ["./test/setup.ts"],
-		exclude: ["node_modules", ".next", "dist-electron", "release"],
+		exclude: ["node_modules", ".next", "release"],
 		// Each test file gets its own temp SQLite DB via lib/db test-utils
 		// (see test/db-test-utils.ts) - no shared state, no network, no mocks
 		// of the actual database layer.

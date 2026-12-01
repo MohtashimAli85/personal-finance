@@ -111,13 +111,4 @@ declare global {
 		data: T[];
 		hasMore: boolean;
 	}
-
-	interface ElectronAPI {
-		platform: string;
-		isElectron: boolean;
-	}
-
-	interface Window {
-		electronAPI?: ElectronAPI;
-	}
 }

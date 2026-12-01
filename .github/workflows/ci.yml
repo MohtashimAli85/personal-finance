@@ -19,6 +19,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - run: pnpm typecheck:tauri
       - run: pnpm lint
       - run: pnpm check
       - run: pnpm test
+      - run: pnpm test:proxy
+      - run: pnpm exec vite build --config tauri/vite.config.ts

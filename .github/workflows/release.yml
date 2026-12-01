@@ -9,36 +9,27 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  desktop:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            name: linux
-            platform: linux
-            artifacts: |
-              release/*.AppImage
-              release/*.deb
-          - os: windows-latest
-            name: win
-            platform: win
-            artifacts: |
-              release/*.exe
           - os: macos-15
             name: mac-arm64
-            platform: mac
-            args: --arm64
-            artifacts: |
-              release/*.dmg
-              release/*.zip
+            target: aarch64-apple-darwin
+            bundles: dmg
           - os: macos-15-intel
             name: mac-x64
-            platform: mac
-            args: --x64
-            artifacts: |
-              release/*.dmg
-              release/*.zip
+            target: x86_64-apple-darwin
+            bundles: dmg
+          - os: windows-latest
+            name: windows-x64
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+          - os: ubuntu-22.04
+            name: linux-x64
+            target: x86_64-unknown-linux-gnu
+            bundles: deb,appimage
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -49,6 +40,18 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: tauri/src-tauri
+          key: ${{ matrix.target }}
+      - name: Install Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev
       - run: pnpm install --frozen-lockfile
       - name: Check tag matches package version
         if: startsWith(github.ref, 'refs/tags/')
@@ -59,83 +62,111 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match package.json version v$version"
             exit 1
           fi
-      - run: pnpm electron:build:${{ matrix.platform }} ${{ matrix.args }}
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
-      - name: Build macOS DMG
-        if: matrix.platform == 'mac'
+      - name: Link the clang runtime on macOS
+        if: runner.os == 'macOS'
+        run: |
+          rt="$(xcrun clang -print-resource-dir)/lib/darwin/libclang_rt.osx.a"
+          if [ -f "$rt" ]; then echo "RUSTFLAGS=-C link-arg=$rt" >> "$GITHUB_ENV"; fi
+      - run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+      - name: Collect packages
         shell: bash
         run: |
-          zip=$(ls release/*-mac.zip)
-          dmg="${zip%-mac.zip}.dmg"
-          rm -rf /tmp/dmg-stage && mkdir /tmp/dmg-stage
-          ditto -x -k "$zip" /tmp/dmg-stage
-          ln -s /Applications /tmp/dmg-stage/Applications
-          hdiutil create -volname "Personal Finance" -srcfolder /tmp/dmg-stage -fs APFS -format UDZO -ov "$dmg"
-      - name: Verify macOS packages
-        if: matrix.platform == 'mac'
-        shell: bash
+          version=$(node -p "require('./package.json').version")
+          bundle=tauri/src-tauri/target/${{ matrix.target }}/release/bundle
+          mkdir out
+          case "${{ matrix.name }}" in
+            mac-*) cp "$bundle"/dmg/*.dmg "out/Personal-Finance-$version-${{ matrix.name }}.dmg" ;;
+            windows-x64) cp "$bundle"/nsis/*.exe "out/Personal-Finance-$version-windows-x64-setup.exe" ;;
+            linux-x64)
+              cp "$bundle"/appimage/*.AppImage "out/Personal-Finance-$version-linux-x64.AppImage"
+              cp "$bundle"/deb/*.deb "out/Personal-Finance-$version-linux-amd64.deb"
+              ;;
+          esac
+          ls -la out
+      - name: Verify macOS DMG
+        if: runner.os == 'macOS'
         run: |
-          for f in release/*.zip; do ditto -x -k "$f" /tmp/zip-check; done
-          for f in release/*.dmg; do
+          for f in out/*.dmg; do
             hdiutil verify "$f"
             hdiutil attach "$f" -readonly -nobrowse -mountpoint /tmp/dmg-mnt
             find /tmp/dmg-mnt -maxdepth 1 -name "*.app" | grep .
             hdiutil detach /tmp/dmg-mnt
           done
-      - name: Verify Linux packages
-        if: matrix.platform == 'linux'
-        shell: bash
-        run: |
-          for f in release/*.deb; do
-            dpkg-deb --info "$f"
-            dpkg-deb --contents "$f" | grep -E "\.node$"
-          done
-          for f in release/*.AppImage; do
-            chmod +x "$f"
-            "$f" --appimage-extract > /dev/null
-            find squashfs-root -name "*.node" | grep .
-          done
-      - name: Verify Windows packages
-        if: matrix.platform == 'win'
-        shell: bash
-        run: |
-          for f in release/*.exe; do 7z t "$f"; done
-      - name: Smoke test packaged server
-        shell: bash
-        run: |
-          case "${{ matrix.platform }}" in
-            mac) root=/tmp/zip-check ;;
-            linux) root=squashfs-root ;;
-            win)
-              root="$RUNNER_TEMP/nsis"
-              7z x -y -o"$root" release/*Setup*.exe > /dev/null || true
-              find "$root" -name "app-*.7z" -exec 7z x -y -o"$root" {} \; > /dev/null
-              ;;
-          esac
-          find "$root" -path "*@node-llama-cpp*" -name "*.node" | grep -q . || { echo "node-llama-cpp binary missing"; exit 1; }
-          if find "$root" -path "*standalone/node_modules/.pnpm/electron@*" -o -path "*@node-llama-cpp+*-cuda*" -o -path "*@node-llama-cpp+*-vulkan*" | grep -q .; then echo "Electron or GPU llama binaries should not be in standalone"; exit 1; fi
-          server=$(find "$root" -path "*standalone/server.js" -not -path "*/node_modules/*" | head -1)
-          if [ -z "$server" ]; then echo "standalone/server.js not found in $root"; exit 1; fi
-          cd "$(dirname "$server")"
-          PORT=39123 HOSTNAME=127.0.0.1 NODE_ENV=production \
-            APP_DB_PATH="$RUNNER_TEMP/smoke.sqlite" APP_MIGRATIONS_PATH="$PWD/drizzle" \
-            node server.js > "$RUNNER_TEMP/server.log" 2>&1 &
-          pid=$!
-          for i in $(seq 30); do
-            if curl -sfL -o /dev/null http://127.0.0.1:39123/; then kill $pid; exit 0; fi
-            sleep 2
-          done
-          cat "$RUNNER_TEMP/server.log"
-          exit 1
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
-          path: ${{ matrix.artifacts }}
+          path: out/*
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Install the Android NDK
+        run: |
+          sdkmanager "ndk;27.3.13750724"
+          ndk="$ANDROID_SDK_ROOT/ndk/27.3.13750724"
+          bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p "$RUNNER_TEMP/ndk-shims"
+          ln -sf "$bin/llvm-ar" "$RUNNER_TEMP/ndk-shims/aarch64-linux-android-ar"
+          ln -sf "$bin/llvm-ranlib" "$RUNNER_TEMP/ndk-shims/aarch64-linux-android-ranlib"
+          {
+            echo "NDK_HOME=$ndk"
+            echo "AR_aarch64_linux_android=$bin/llvm-ar"
+            echo "RANLIB_aarch64_linux_android=$bin/llvm-ranlib"
+          } >> "$GITHUB_ENV"
+          echo "$bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/ndk-shims" >> "$GITHUB_PATH"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: tauri/src-tauri
+          key: android
+      - run: pnpm install --frozen-lockfile
+      - name: Write the signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then echo "ANDROID_KEYSTORE secret is not set"; exit 1; fi
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          cat > tauri/src-tauri/gen/android/keystore.properties <<EOF
+          storeFile=$RUNNER_TEMP/release.jks
+          password=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          EOF
+      - run: pnpm tauri android build --apk --target aarch64
+      - name: Collect the APK
+        run: |
+          version=$(node -p "require('./package.json').version")
+          mkdir out
+          apk=$(find tauri/src-tauri/gen/android/app/build/outputs/apk -name "*release*.apk" | head -1)
+          apksigner=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/apksigner | tail -1)
+          "$apksigner" verify "$apk"
+          cp "$apk" "out/Personal-Finance-$version-android-arm64.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-arm64
+          path: out/*
           if-no-files-found: error
 
   release:
-    needs: build
+    needs: [desktop, android]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:

@@ -27,15 +27,16 @@ cat <<NOTES
 
 | Platform | File |
 | --- | --- |
-| Windows (installer) | \`Personal.Finance.Setup.${tag#v}.exe\` |
-| Windows (portable) | \`Personal.Finance.${tag#v}.exe\` |
-| macOS Apple Silicon | \`Personal.Finance-${tag#v}-arm64.dmg\` |
-| macOS Intel | \`Personal.Finance-${tag#v}.dmg\` |
-| Linux | \`Personal.Finance-${tag#v}.AppImage\` or \`personal-finance_${tag#v}_amd64.deb\` |
+| macOS Apple Silicon | \`Personal-Finance-${tag#v}-mac-arm64.dmg\` |
+| macOS Intel | \`Personal-Finance-${tag#v}-mac-x64.dmg\` |
+| Windows | \`Personal-Finance-${tag#v}-windows-x64-setup.exe\` |
+| Linux | \`Personal-Finance-${tag#v}-linux-x64.AppImage\` or \`Personal-Finance-${tag#v}-linux-amd64.deb\` |
+| Android | \`Personal-Finance-${tag#v}-android-arm64.apk\` |
 
 The app is not code-signed yet:
 - **Windows:** on the SmartScreen prompt, click **More info → Run anyway**.
 - **macOS:** after moving the app to Applications, run \`xattr -cr "/Applications/Personal Finance.app"\`.
+- **Android:** allow installing from your browser or file manager when asked.
 
 NOTES
 if [ -n "$prev" ]; then

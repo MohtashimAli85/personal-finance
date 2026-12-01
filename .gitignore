@@ -9,7 +9,6 @@ db.sqlite-wal
 .env.production
 .agents
 
-dist-electron
 release
 .codegraph
 .env.local

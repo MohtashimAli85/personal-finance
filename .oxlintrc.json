@@ -8,7 +8,6 @@
 		"build/**",
 		"next-env.d.ts",
 		"release/**",
-		"dist-electron/**",
 		"backups/**",
 		"tauri/dist/**",
 		"tauri/src-tauri/target/**",

@@ -4,9 +4,9 @@
 [![CI](https://github.com/MohtashimAli85/personal-finance/actions/workflows/ci.yml/badge.svg)](https://github.com/MohtashimAli85/personal-finance/actions/workflows/ci.yml)
 [![Release build](https://github.com/MohtashimAli85/personal-finance/actions/workflows/release.yml/badge.svg)](https://github.com/MohtashimAli85/personal-finance/actions/workflows/release.yml)
 
-A local-first, envelope-budgeting personal finance app for macOS, Windows and
-Linux. Your data lives in a SQLite file on your own machine - no account, no
-cloud sync, no server to trust.
+A local-first, envelope-budgeting personal finance app for macOS, Windows,
+Linux and Android. Your data lives in an encrypted SQLite file on your own
+device - no account, no cloud sync, no server to trust.
 
 ## Features
 
@@ -23,6 +23,8 @@ cloud sync, no server to trust.
 - **AI coach**: chat about your own budget; it can propose goal and budget
   changes that apply only after you confirm them.
 - **Import from Actual Budget**, plus backup and restore from Settings.
+- **Quick add**: type "3000 fast food" and it becomes a transaction, with an
+  on-device model or your own AI key picking the category.
 - **Privacy mode** to blur amounts when someone is looking over your shoulder.
 
 ## Download
@@ -32,10 +34,11 @@ Get the latest version from the
 
 | Platform | File |
 | --- | --- |
-| Windows | `Personal.Finance.Setup.<version>.exe` (installer) or `Personal.Finance.<version>.exe` (portable) |
-| macOS (Apple Silicon: M1 and later) | `Personal.Finance-<version>-arm64.dmg` |
-| macOS (Intel) | `Personal.Finance-<version>.dmg` |
-| Linux | `Personal.Finance-<version>.AppImage` or `personal-finance_<version>_amd64.deb` |
+| macOS (Apple Silicon: M1 and later) | `Personal-Finance-<version>-mac-arm64.dmg` |
+| macOS (Intel) | `Personal-Finance-<version>-mac-x64.dmg` |
+| Windows | `Personal-Finance-<version>-windows-x64-setup.exe` |
+| Linux | `Personal-Finance-<version>-linux-x64.AppImage` or `Personal-Finance-<version>-linux-amd64.deb` |
+| Android | `Personal-Finance-<version>-android-arm64.apk` |
 
 ### Installing
 
@@ -60,52 +63,71 @@ If you opened it first and macOS said it *"could not verify"* the app, go to
 **Open Anyway**. If the app then shows no window at all, run
 `sudo killall syspolicyd` and open it again.
 
-**Linux** - make the AppImage executable (`chmod +x Personal.Finance-*.AppImage`)
-and run it, or install the `.deb` with `sudo apt install ./personal-finance_*_amd64.deb`.
+**Linux** - make the AppImage executable (`chmod +x Personal-Finance-*.AppImage`)
+and run it, or install the `.deb` with `sudo apt install ./Personal-Finance-*-linux-amd64.deb`.
+
+**Android** - open the `.apk` on the phone and allow installing from your
+browser or file manager when asked.
 
 ### Updating
 
-Quit the app, install the new version over the old one (on macOS, replace the
-app in Applications and run the `xattr` command again), then open it. Your data
-is kept outside the app, so updating never touches it:
+Install the new version over the old one (on macOS, replace the app in
+Applications and run the `xattr` command again). Your data is kept outside the
+app, so updating never touches it:
 
 | OS | Data folder |
 | --- | --- |
-| macOS | `~/Library/Application Support/personal-finance` |
-| Windows | `%APPDATA%\personal-finance` |
-| Linux | `~/.config/personal-finance` |
+| macOS | `~/Library/Application Support/com.personal-finance.app` |
+| Windows | `%APPDATA%\com.personal-finance.app` |
+| Linux | `~/.local/share/com.personal-finance.app` |
 
-Database migrations run automatically on the first launch of a new version.
-Settings → Backup lets you export a copy before upgrading if you want one.
+The database is encrypted with SQLCipher. Its key and your API keys live in the
+OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service,
+Android Keystore). Migrations run automatically on the first launch of a new
+version, and Settings → Backup exports a copy whenever you want one.
+
+### Moving over from the old Electron app
+
+Versions up to 0.2.9 were an Electron app that kept a plain `db.sqlite` in
+`~/Library/Application Support/personal-finance` (macOS),
+`%APPDATA%\personal-finance` (Windows) or `~/.config/personal-finance` (Linux).
+Open Settings → Import in the new app and choose that file; it is copied into
+the encrypted database. API keys and the Gmail app password are not carried
+over, so add them again in Settings.
 
 ## Development
 
-Requires Node.js 24+ and pnpm.
+Requires Node.js 24+, pnpm and Rust. Android builds also need the Android SDK,
+NDK 27 and Java 17 (see `tauri/env.sh`).
 
 ```bash
 pnpm install
-pnpm dev            # web app at http://localhost:3000
-pnpm electron:dev   # the desktop app, running against the dev server
+pnpm tauri:dev      # the app (Vite + Tauri)
+pnpm dev            # the Next.js web app at http://localhost:3000
 ```
 
-A fresh database is created and migrated on first run (`db.sqlite` in the
-project root during development).
+The app keeps its own encrypted database in the data folder above. The Next.js
+web app uses `db.sqlite` in the project root during development. More on the
+app in [tauri/README.md](tauri/README.md).
 
 | Command | What it does |
 |---|---|
+| `pnpm tauri:dev` | Run the app with hot reload |
+| `pnpm tauri build` | Build the desktop app into `tauri/src-tauri/target/release/bundle` |
+| `pnpm tauri android build --apk --target aarch64` | Build the Android APK |
+| `pnpm tauri:e2e` | Browser end-to-end tests of the app |
 | `pnpm dev` | Start the Next.js dev server |
-| `pnpm build` | Production build |
-| `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm build` | Next.js production build |
+| `pnpm typecheck` / `pnpm typecheck:tauri` | `tsc --noEmit` for the web app / the Tauri app |
 | `pnpm lint` | Lint (oxlint) |
 | `pnpm check` | Lint/format check (Biome) |
 | `pnpm format` | Lint/format, applying fixes |
 | `pnpm test` | Run the test suite (Vitest) |
+| `pnpm test:proxy` | Run the data tests through the same proxy driver the app uses |
 | `pnpm test:watch` | Run tests in watch mode |
 | `pnpm db:generate` | Generate a Drizzle migration from a schema change |
 | `pnpm db:studio` | Open Drizzle Studio against the local database |
 | `pnpm db:reset` | Wipe and recreate the local database |
-| `pnpm electron:dev` | Run the Electron shell against the dev server |
-| `pnpm electron:build[:mac\|:win\|:linux]` | Build the packaged desktop app into `release/` |
 
 ### Architecture
 
@@ -186,8 +208,7 @@ category's budget, but only after you click **Confirm** on the proposed change.
 - **API keys**: add them on the **Settings** page. They're encrypted
   (AES-256-GCM) before being saved to the database and are never sent back to
   the browser. The encryption key is not stored in the database:
-  - the desktop app generates one on first launch and keeps it in the OS
-    keychain (Electron `safeStorage`);
+  - the Tauri app keeps API keys in the OS keychain instead;
   - a self-hosted/web deployment must set `APP_SECRET_KEY`
     (`openssl rand -hex 32`); without it, keys can't be saved from Settings.
   - `GROQ_API_KEY` / `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`
@@ -234,19 +255,21 @@ Releases are built and published by GitHub Actions
 2. Push `main`, then tag and push the tag:
 
    ```bash
-   git tag v0.2.6 && git push origin v0.2.6
+   git tag v0.3.0 && git push origin v0.3.0
    ```
 
-The tag must match the `package.json` version or the build fails. For each
-platform the workflow then:
+The tag must match the `package.json` version or the build fails (the Tauri
+app reads its version from `package.json`). The workflow then:
 
-- builds the app (Windows `.exe` installer and portable, Linux `.AppImage` and
-  `.deb`, macOS `.dmg` and `.zip` for Apple Silicon and Intel);
-- checks every package opens (`hdiutil verify`, `dpkg-deb`, AppImage extraction,
-  `7z t`);
-- unpacks the package and starts the bundled server, failing the release unless
-  it answers HTTP 200;
+- builds the app with Tauri: macOS `.dmg` for Apple Silicon and Intel, Windows
+  installer, Linux `.AppImage` and `.deb`, and a signed Android `.apk`;
+- checks each macOS `.dmg` opens and contains the app, and verifies the APK
+  signature;
 - publishes a GitHub Release with all files attached.
+
+The Android build signs with the key in the `ANDROID_KEYSTORE` (base64 `.jks`),
+`ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` repository secrets. Keep the
+same key for every release, or phones can't update the app in place.
 
 Release notes are written by
 [`.github/scripts/release-notes.sh`](.github/scripts/release-notes.sh) from the
@@ -258,11 +281,3 @@ want them to read in the notes; `chore(release)` commits are left out.
 
 To build the packages without publishing (for example to test a branch), run
 the **Release** workflow manually from the Actions tab.
-
-### Packaging safety
-
-`scripts/verify-no-secrets.cjs` runs as an `electron-builder` `beforePack` hook
-and refuses to package the app if a `.env` file or a local `db.sqlite` is present
-in the build output, since the standalone build can otherwise contain a
-developer's own secrets and data. If you've ever run the standalone server
-directly (`node .next/standalone/server.js`), delete `.next/` before packaging.
