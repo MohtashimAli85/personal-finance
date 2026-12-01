@@ -10,6 +10,7 @@ import { useRef, useState } from "react";
 import { AUTO_MODEL } from "@/lib/ai/labels";
 import type { CoachUIMessage } from "@/lib/ai/message-types";
 import type { ModelEntry } from "@/lib/ai/models";
+import { chatFetch } from "./chat-fetch";
 import { useChatShell } from "./chat-shell";
 
 const createModelStore = () => {
@@ -25,6 +26,7 @@ const createModelStore = () => {
 const createTransport = (getModel: () => string) =>
 	new DefaultChatTransport({
 		api: "/api/chat",
+		fetch: chatFetch,
 		prepareSendMessagesRequest: ({ id, messages, body }) => {
 			const model = getModel();
 			return {
@@ -89,7 +91,7 @@ export function useCoachChat({
 		const trimmed = text.trim();
 		if (!trimmed || busy || !hasKey) return;
 		if (!urlIsSet.current) {
-			window.history.replaceState(null, "", `/chat/${id}`);
+			window.history.replaceState(window.history.state, "", `/chat/${id}`);
 			urlIsSet.current = true;
 		}
 		clearError();

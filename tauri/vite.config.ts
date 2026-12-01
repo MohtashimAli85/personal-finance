@@ -114,6 +114,20 @@ export default defineConfig({
 				),
 			},
 			{
+				find: /^@\/lib\/ai\/approval-secret$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/approval-secret.ts",
+				),
+			},
+			{
+				find: /^@\/components\/chat\/chat-fetch$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/chat-fetch.ts",
+				),
+			},
+			{
 				find: /^@\/lib\/bank-ai-extractor$/,
 				replacement: path.resolve(
 					import.meta.dirname,

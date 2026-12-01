@@ -17,6 +17,8 @@
 			],
 			"@/app/actions/bank/mutations": ["./tauri/src/shims/bank-mutations.ts"],
 			"@/lib/bank-ai-extractor": ["./tauri/src/shims/bank-ai-extractor.ts"],
+			"@/lib/ai/approval-secret": ["./tauri/src/shims/approval-secret.ts"],
+			"@/components/chat/chat-fetch": ["./tauri/src/shims/chat-fetch.ts"],
 			"@/*": ["./*"],
 			"@/components/*": ["./components/*"]
 		}

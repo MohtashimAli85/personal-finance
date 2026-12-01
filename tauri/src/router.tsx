@@ -2,7 +2,6 @@ import { createBrowserRouter } from "react-router";
 import AppLayout, { loader as appLayoutLoader } from "./app-layout";
 import { setRevalidator } from "./lib/revalidate";
 import NotFoundPage from "./pages/not-found-page";
-import PlaceholderPage from "./pages/placeholder-page";
 
 const devRoutes =
 	import.meta.env.DEV || import.meta.env.TAURI_ENV_DEBUG === "true"
@@ -86,8 +85,32 @@ export function createAppRouter() {
 							loader: module.loader,
 						})),
 				},
-				{ path: "chat", element: <PlaceholderPage title="AI Coach" /> },
-				{ path: "chat/:id", element: <PlaceholderPage title="AI Coach" /> },
+				{
+					path: "chat",
+					lazy: () =>
+						import("./pages/chat-layout-page").then((module) => ({
+							Component: module.default,
+							loader: module.loader,
+						})),
+					children: [
+						{
+							index: true,
+							lazy: () =>
+								import("./pages/new-chat-page").then((module) => ({
+									Component: module.default,
+									loader: module.loader,
+								})),
+						},
+						{
+							path: ":id",
+							lazy: () =>
+								import("./pages/chat-page").then((module) => ({
+									Component: module.default,
+									loader: module.loader,
+								})),
+						},
+					],
+				},
 				{
 					path: "settings",
 					lazy: () =>

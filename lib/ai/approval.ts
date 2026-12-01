@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db, type Executor } from "@/lib/db";
 import { monthly_budgets } from "@/lib/db/schema";
@@ -6,17 +5,6 @@ import { getGoals } from "@/lib/goal";
 import { fromCents } from "@/lib/money";
 import { resolveCategory } from "./finance-data";
 import type { WriteToolName } from "./tool-names";
-
-const processSecret = crypto.randomBytes(32);
-
-export function toolApprovalSecret(): Uint8Array {
-	const appSecret = process.env.APP_SECRET_KEY;
-	if (!appSecret) return processSecret;
-	return crypto
-		.createHmac("sha256", appSecret)
-		.update("tool-approval")
-		.digest();
-}
 
 const rupees = (cents: number) =>
 	`PKR ${Math.round(fromCents(cents)).toLocaleString("en-US")}`;
