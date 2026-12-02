@@ -7,10 +7,10 @@ import {
 	lastAssistantMessageIsCompleteWithApprovalResponses,
 } from "ai";
 import { useRef, useState } from "react";
+import { chatFetch } from "@/components/chat/chat-fetch";
 import { AUTO_MODEL } from "@/lib/ai/labels";
 import type { CoachUIMessage } from "@/lib/ai/message-types";
 import type { ModelEntry } from "@/lib/ai/models";
-import { chatFetch } from "./chat-fetch";
 import { useChatShell } from "./chat-shell";
 
 const createModelStore = () => {

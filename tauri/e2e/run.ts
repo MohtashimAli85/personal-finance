@@ -1609,6 +1609,104 @@ async function main() {
 			);
 		}
 
+		// Scenario: AI Coach sends a message and shows the streamed reply
+		{
+			const invokeUrl = `${bridgeInfo.url}/invoke`;
+			const completionChunk = (delta: object, finish: string | null = null) =>
+				`data: ${JSON.stringify({
+					id: "e2e",
+					object: "chat.completion.chunk",
+					created: 1,
+					model: "openai/gpt-oss-120b",
+					choices: [{ index: 0, delta, finish_reason: finish }],
+				})}\n\n`;
+			const replyStream = `${completionChunk({ role: "assistant", content: "" })}${completionChunk({ content: "Set aside 15,000 a month for the car." })}${completionChunk({}, "stop")}data: [DONE]\n\n`;
+			const titleReply = JSON.stringify({
+				id: "e2e-title",
+				object: "chat.completion",
+				created: 1,
+				model: "openai/gpt-oss-120b",
+				choices: [
+					{
+						index: 0,
+						message: { role: "assistant", content: "Car allocation" },
+						finish_reason: "stop",
+					},
+				],
+				usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+			});
+			const httpBodies = new Map<number, number[][]>();
+			let httpRequests = 0;
+			try {
+				resetTracking();
+				await page.route(invokeUrl, async (route) => {
+					const { cmd, args } = JSON.parse(route.request().postData() ?? "{}");
+					const ok = (result: unknown) =>
+						route.fulfill({
+							contentType: "application/json",
+							body: JSON.stringify({ ok: true, result }),
+						});
+					if (cmd === "secret_get" && args?.name === "groq_api_key") {
+						return ok("gsk_e2e");
+					}
+					if (cmd === "plugin:http|fetch") {
+						const request = Buffer.from(
+							Object.values(args ?? {}) as number[],
+						).toString("utf8");
+						const rid = ++httpRequests;
+						const payload = Buffer.from(
+							request.includes('"stream":true') ? replyStream : titleReply,
+						);
+						httpBodies.set(rid, [[...payload, 0], [1]]);
+						return ok(rid);
+					}
+					if (cmd === "plugin:http|fetch_send") {
+						return ok({
+							status: 200,
+							statusText: "OK",
+							url: "https://api.groq.com/openai/v1/chat/completions",
+							headers: [["content-type", "text/event-stream"]],
+							rid: args.rid,
+						});
+					}
+					if (cmd === "plugin:http|fetch_read_body") {
+						return ok(httpBodies.get(args.rid)?.shift() ?? [1]);
+					}
+					if (typeof cmd === "string" && cmd.startsWith("plugin:http|")) {
+						return ok(null);
+					}
+					return route.continue();
+				});
+				await page.goto(`${viteUrl}/chat`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				const composer = page.getByRole("textbox").first();
+				await composer.waitFor({ timeout: 60000 });
+				await composer.fill("How much should I set aside for a car?");
+				await composer.press("Enter");
+				await page
+					.getByText("Set aside 15,000 a month for the car.")
+					.waitFor({ timeout: 60000 });
+				await screenshot("chat-reply.png");
+				const issues = trackingIssues();
+				record(
+					"AI Coach sends a message and shows the streamed reply",
+					httpRequests > 0 && issues.length === 0,
+					`providerRequests=${httpRequests}${issues.length ? `; ${issues.join("; ")}` : ""}`,
+				);
+			} catch (error) {
+				await screenshot("chat-reply-fail.png");
+				record(
+					"AI Coach sends a message and shows the streamed reply",
+					false,
+					`providerRequests=${httpRequests}; ${String(error)}`,
+				);
+			} finally {
+				await page.unroute(invokeUrl);
+			}
+		}
+
 		// Scenario: goals list, create a goal, add a contribution
 		try {
 			resetTracking();
