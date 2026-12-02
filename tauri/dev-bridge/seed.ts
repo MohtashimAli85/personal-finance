@@ -14,6 +14,7 @@ import {
 	rejected_bank_imports,
 	transactions,
 } from "@/lib/db/schema";
+import { SEED_NOW } from "./seed-date";
 
 const uid = (n: number) => `seed-${n.toString().padStart(4, "0")}`;
 
@@ -27,7 +28,7 @@ export async function seedDevBridgeFixture() {
 	const existing = await db.select({ id: accounts.id }).from(accounts).all();
 	if (existing.length > 0) return;
 
-	const now = new Date("2026-11-28T12:00:00Z");
+	const now = new Date(SEED_NOW);
 	const accountRows = [
 		{ id: uid(1), name: "Checking", account_type: "on_budget" as const },
 		{ id: uid(2), name: "Savings", account_type: "on_budget" as const },

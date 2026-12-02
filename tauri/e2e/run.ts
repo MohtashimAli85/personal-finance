@@ -9,6 +9,7 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { chromium } from "playwright-core";
+import { SEED_NOW } from "../dev-bridge/seed-date";
 import {
 	type AuditFinding,
 	collectSmallTargets,
@@ -26,6 +27,18 @@ type ScenarioResult = {
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
+const shiftDateToSeed = `(() => {
+	const RealDate = Date;
+	const offset = RealDate.parse(${JSON.stringify(SEED_NOW)}) - RealDate.now();
+	globalThis.Date = new Proxy(RealDate, {
+		construct: (target, args, newTarget) =>
+			Reflect.construct(target, args.length ? args : [RealDate.now() + offset], newTarget),
+		get: (target, key, receiver) =>
+			key === "now" ? () => RealDate.now() + offset : Reflect.get(target, key, receiver),
+	});
+})();`;
+
 const repoRoot = path.resolve(here, "../..");
 const outputDir = path.resolve(here, "../e2e-output");
 
@@ -315,6 +328,7 @@ async function main() {
 				viewport: { width: 1280, height: 800 },
 				args: ["--headless=new"],
 			});
+			await context.addInitScript({ content: shiftDateToSeed });
 			page = context.pages()[0] ?? (await context.newPage());
 			resetTracking();
 			attachTracking(page);
@@ -2965,6 +2979,7 @@ async function main() {
 					args: ["--headless=new"],
 				},
 			);
+			await mobileContext.addInitScript({ content: shiftDateToSeed });
 			await mobileContext.addInitScript(() => {
 				(window as unknown as { __name: (t: unknown) => unknown }).__name = (
 					target: unknown,
