@@ -1515,12 +1515,13 @@ async function main() {
 			for (const theme of ["light", "dark"] as const) {
 				await page.setViewportSize({ width: 390, height: 844 });
 				await page.evaluate((t) => localStorage.setItem("theme", t), theme);
-				await page.goto(`${viteUrl}/settings`, {
+				await page.goto(`${viteUrl}/settings/ai`, {
 					waitUntil: "load",
 					timeout: 60000,
 				});
 				await page.waitForFunction(
 					() => (document.body.textContent ?? "").includes("On-device AI"),
+					undefined,
 					{ timeout: 60000 },
 				);
 				await delay(500);
