@@ -108,7 +108,7 @@ jobs:
             hdiutil attach "$f" -readonly -nobrowse -mountpoint /tmp/dmg-mnt
             find /tmp/dmg-mnt -maxdepth 1 -name "*.app" | grep .
             codesign --verify --deep --strict /tmp/dmg-mnt/*.app
-            codesign -dv /tmp/dmg-mnt/*.app 2>&1 | grep "Authority=Personal Finance Self-Signed"
+            codesign -dvv /tmp/dmg-mnt/*.app 2>&1 | grep "Authority=Personal Finance Self-Signed"
             hdiutil detach /tmp/dmg-mnt
           done
       - uses: actions/upload-artifact@v7
