@@ -67,6 +67,23 @@ jobs:
         run: |
           rt="$(xcrun clang -print-resource-dir)/lib/darwin/libclang_rt.osx.a"
           if [ -f "$rt" ]; then echo "RUSTFLAGS=-C link-arg=$rt" >> "$GITHUB_ENV"; fi
+      - name: Load the macOS signing certificate
+        if: runner.os == 'macOS'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -hex 16)
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/signing.p12"
+          echo "APPLE_SIGNING_IDENTITY=Personal Finance Self-Signed" >> "$GITHUB_ENV"
       - run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
       - name: Collect packages
         shell: bash
@@ -90,6 +107,8 @@ jobs:
             hdiutil verify "$f"
             hdiutil attach "$f" -readonly -nobrowse -mountpoint /tmp/dmg-mnt
             find /tmp/dmg-mnt -maxdepth 1 -name "*.app" | grep .
+            codesign --verify --deep --strict /tmp/dmg-mnt/*.app
+            codesign -dv /tmp/dmg-mnt/*.app 2>&1 | grep "Authority=Personal Finance Self-Signed"
             hdiutil detach /tmp/dmg-mnt
           done
       - uses: actions/upload-artifact@v7
