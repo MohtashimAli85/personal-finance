@@ -169,3 +169,7 @@ The Android APK is signed with the key in the `ANDROID_KEYSTORE`,
 `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` secrets. Use the same key
 for every release, or phones can't update in place. To build packages without
 publishing, run the **Release** workflow manually from the Actions tab.
+
+## License
+
+[MIT](LICENSE)
