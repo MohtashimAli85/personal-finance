@@ -2522,6 +2522,55 @@ async function main() {
 			);
 		}
 
+		// Scenario: desktop sidebar Add account creates an account
+		try {
+			resetTracking();
+			await page.setViewportSize({ width: 1280, height: 800 });
+			await page.goto(`${viteUrl}/transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => document.body.textContent?.includes("Checking"),
+				{ timeout: 60000 },
+			);
+			await page
+				.locator('[data-sidebar="footer"]')
+				.getByRole("button", { name: "Add account" })
+				.click();
+			const dialog = page.getByRole("dialog");
+			await dialog.waitFor({ state: "visible", timeout: 10000 });
+			await dialog.getByRole("textbox").nth(0).fill("E2E Savings");
+			await dialog.getByRole("textbox").nth(1).fill("250");
+			await dialog.getByRole("button", { name: "Add account" }).click();
+			await dialog.waitFor({ state: "hidden", timeout: 10000 });
+			await page.waitForFunction(
+				() =>
+					document
+						.querySelector('[data-slot="sidebar"]')
+						?.textContent?.includes("E2E Savings"),
+				{ timeout: 30000 },
+			);
+			const rows = await dbQuery(
+				"SELECT t.deposit FROM transactions t JOIN accounts a ON a.id = t.account_id WHERE a.name = 'E2E Savings'",
+			);
+			const amounts = rows.map((row) => Number(row[0]));
+			await screenshot("sidebar-add-account.png");
+			record(
+				"desktop sidebar Add account creates an account",
+				amounts.length === 1 && amounts[0] === 25000,
+				`amounts=${JSON.stringify(amounts)}`,
+			);
+			assertNoTrackingIssues("desktop sidebar Add account creates an account");
+		} catch (error) {
+			await screenshot("sidebar-add-account-fail.png");
+			record(
+				"desktop sidebar Add account creates an account",
+				false,
+				String(error),
+			);
+		}
+
 		await stopEnv();
 		await startEnv("bank");
 

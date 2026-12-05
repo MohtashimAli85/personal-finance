@@ -31,13 +31,11 @@ const title = "Add account";
 const description =
 	"Enter today's balance from your bank. Off-budget accounts, like investments or loans, count toward net worth but not your budget.";
 
-function DefaultTrigger() {
-	return (
-		<SidebarMenuButton>
-			<Plus /> Add account
-		</SidebarMenuButton>
-	);
-}
+const defaultTrigger = (
+	<SidebarMenuButton>
+		<Plus /> Add account
+	</SidebarMenuButton>
+);
 
 export default function AddAccount({
 	trigger,
@@ -54,7 +52,7 @@ export default function AddAccount({
 		onOpenChange: controlledOnOpenChange,
 	});
 
-	const triggerNode = trigger === null ? null : (trigger ?? <DefaultTrigger />);
+	const triggerNode = trigger === null ? null : (trigger ?? defaultTrigger);
 
 	if (isMobile) {
 		return (
