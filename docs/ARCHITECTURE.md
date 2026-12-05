@@ -1,14 +1,18 @@
 # Codebase patterns
 
-This documents the actual pattern in use, since an earlier plan doc (deleted)
-described an API-route-based architecture the code never ended up using.
+The same `lib/` code runs in two places: the Next.js web version at the repo
+root, and the Tauri app in `tauri/`, which swaps a few modules for browser
+versions through Vite aliases (see [tauri/README.md](../tauri/README.md)). The
+patterns below hold for both.
 
-## Reads: direct DB calls in server components
+## Reads: direct DB calls
 
-Server components call synchronous read functions in `lib/*.ts` directly -
-`getAccounts()`, `getTransactions()`, `getBudgetView()`, `getSummary()`,
+Pages call async read functions in `lib/*.ts` directly - `getAccounts()`,
+`getTransactions()`, `getBudgetView()`, `getSummary()`,
 `getGroupedCategories()`, `getBankTransactions()`. Each wraps a Drizzle query
-against `lib/db`, most wrapped in React's `cache()` for per-request dedup.
+against `lib/db`, most wrapped in React's `cache()` for per-request dedup. In
+Next.js they are called from server components; in the Tauri app from React
+Router loaders, where `lib/db` is a proxy driver that sends SQL to Rust.
 
 There is **no API-route layer for reads** and no `lib/services.ts`/`fetchData`
 indirection - a page or component that needs data imports the `lib/*.ts`
@@ -22,8 +26,9 @@ Every write lives in a `lib/*.ts` domain function (`lib/transaction-mutations.ts
 `lib/account-mutations.ts`, `lib/budget-mutations.ts`, `lib/budget-structure.ts`,
 `lib/goal.ts`, `lib/bank-review.ts`, ...). A domain function:
 
-1. Wraps multi-table writes in `db.transaction(() => { ... })` so they can't
-   partially apply.
+1. Wraps multi-table writes in `withTransaction(async (tx) => { ... })`
+   (`lib/db`) so they can't partially apply. Inside the callback, only await
+   queries on `tx`; transactions are queued, so anything else waits behind it.
 2. Takes cents and `YYYY-MM-DD` dates, and throws `UserError`
    (`lib/user-error.ts`) for an expected failure the user should see. Any
    other throw is a bug.
@@ -37,7 +42,8 @@ thin wrapper built with `serverAction(schema, run)` (`lib/server-action.ts`):
 2. It calls the domain function.
 3. It returns `ActionState` - a `UserError` or invalid input becomes
    `{ success: false, message, errors }` instead of a throw - and calls
-   `refresh()` on success. Nothing is server-cached (SQLite is state outside
+   `refresh()` on success (the Tauri shim revalidates the active React Router
+   loaders instead). Nothing is server-cached (SQLite is state outside
    the cache), so a refresh is all a write needs. Backup restore and Actual
    import also `revalidatePath("/", "layout")` before redirecting.
 
@@ -119,7 +125,7 @@ rules; the numbers were checked against a real Actual export.
    data, copy `db.sqlite` elsewhere first and run migrations against the
    copy, asserting row counts and cent-for-cent balance totals match.
 3. Add the read function to the relevant `lib/*.ts` file.
-4. Add the write as a domain function in `lib/`, in a `db.transaction`,
+4. Add the write as a domain function in `lib/`, in a `withTransaction`,
    throwing `UserError` for expected failures. Expose it with
    `serverAction(schema, run)` in `app/actions/**/mutations.ts`.
 5. Add a test in `test/*.test.ts` - for DB-backed logic, use

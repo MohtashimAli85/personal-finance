@@ -31,9 +31,10 @@
 - One component or hook per file; split large files into smaller ones.
 
 ## Data and money
-- Reads: synchronous functions in `lib/*.ts` called from server components.
-  Writes: server actions in `app/actions/**/mutations.ts` with
-  `db.transaction` + `revalidatePath`. See `docs/ARCHITECTURE.md`.
+- Reads: async functions in `lib/*.ts`, called from server components (web)
+  or React Router loaders (Tauri). Writes: domain functions in `lib/` using
+  `withTransaction`, exposed via `serverAction` in
+  `app/actions/**/mutations.ts`. See `docs/ARCHITECTURE.md`.
 - Money is integer cents (`lib/money.ts`); dates are `YYYY-MM-DD` strings.
 - Tests use `createTestDb()` and must import app modules dynamically after it,
   never touching the real `db.sqlite`.
