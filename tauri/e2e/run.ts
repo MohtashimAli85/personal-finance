@@ -5266,39 +5266,6 @@ async function main() {
 				path.join(outputDir, "ui-review.md"),
 				`# Phone UI review\n\n## Gated\nFailures: ${gatedFailures.length}\nWarnings: ${gatedWarnings.length}\n\n${formatAuditTable(gatedFindings)}\n\n## Known gaps (temporary)\n${knownGapLines || "- none"}\n\n## Pending (does not fail)\n\n| route | fail | warn |\n|---|---:|---:|\n${pendingSummary}\n\n${formatAuditTable(pendingFindings)}\n`,
 			);
-			const readmePath = path.resolve(repoRoot, "tauri/README.md");
-			const readme = fs.readFileSync(readmePath, "utf8");
-			const phoneSection = `## Phone UI review
-
-Mechanical mobile audit (390x844, light/dark, seeded routes/sheets). Findings: \`tauri/e2e-output/ui-review.md\` (git-ignored), screenshots: \`tauri/e2e-output/ui/\` (git-ignored).
-
-A phase is finished only when its screens are in GATED.
-
-Gated screens: ${GATED.join(", ")}.
-
-### Gated
-
-| Severity | Count |
-| --- | ---: |
-| Fail | ${gatedFailures.length} |
-| Warn | ${gatedWarnings.length} |
-
-### Known gaps (temporary)
-
-${knownGapLines || "- none"}
-
-### Pending (does not fail)
-
-| route | fail | warn |
-|---|---:|---:|
-${pendingSummary}
-`;
-			const nextReadme = readme.replace(
-				/## Phone UI review[\s\S]*$/,
-				phoneSection,
-			);
-			fs.writeFileSync(readmePath, nextReadme);
-
 			record(
 				"mobile UI audit has no failing findings on gated screens",
 				gatedFailures.length === 0,
