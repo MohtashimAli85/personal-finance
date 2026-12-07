@@ -3,6 +3,7 @@ import {
 	addBankSenderConfigAction,
 	type BankSenderConfig,
 	removeBankSenderConfigAction,
+	type SenderSuggestion,
 	setBankSenderConfigEnabledAction,
 } from "@/app/actions/bank/sender-config";
 import { actionError, toastOnError } from "@/lib/action-result";
@@ -32,6 +33,12 @@ export function useSenderConfig() {
 		});
 	};
 
+	const pickSuggestion = (suggestion: SenderSuggestion) => {
+		setError(null);
+		setSenderEmail(suggestion.email);
+		setAccountName(suggestion.accountName);
+	};
+
 	const handleToggle = (id: string, enabled: boolean) => {
 		startTransition(async () => {
 			await toastOnError(setBankSenderConfigEnabledAction({ id, enabled }));
@@ -57,6 +64,7 @@ export function useSenderConfig() {
 		pendingDelete,
 		setPendingDelete,
 		handleAdd,
+		pickSuggestion,
 		handleToggle,
 		handleRemove,
 	};

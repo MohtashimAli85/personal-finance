@@ -5,12 +5,15 @@ import type { MailCredentials } from "./credentials";
 import {
 	MailAuthError,
 	type ProcessedEmail,
+	SENDER_CANDIDATE_LIMIT,
+	SENDER_CANDIDATE_QUERY,
+	type SenderCandidate,
 	stripHtml,
 	toGmailId,
 } from "./processed-email";
 
 export { MailAuthError };
-export type { ProcessedEmail };
+export type { ProcessedEmail, SenderCandidate };
 
 const MAX_PER_SENDER = 250;
 
@@ -100,5 +103,32 @@ export function fetchNewEmails(
 			{ uid: true },
 		);
 		return Promise.all(messages.map(toProcessedEmail));
+	});
+}
+
+// The sender of each recent message that reads like a transaction alert.
+// Only envelopes are fetched, never bodies.
+export function fetchSenderCandidates(
+	credentials: MailCredentials,
+): Promise<SenderCandidate[]> {
+	return withMailbox(credentials, async (client) => {
+		const found = await client.search(
+			{ gmraw: SENDER_CANDIDATE_QUERY },
+			{ uid: true },
+		);
+		const uids = (found || []).slice(-SENDER_CANDIDATE_LIMIT);
+		if (uids.length === 0) return [];
+
+		const messages = await client.fetchAll(
+			uids,
+			{ uid: true, envelope: true },
+			{ uid: true },
+		);
+		return messages.flatMap((message) => {
+			const from = message.envelope?.from?.[0];
+			return from?.address
+				? [{ name: from.name || null, address: from.address }]
+				: [];
+		});
 	});
 }

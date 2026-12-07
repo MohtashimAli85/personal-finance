@@ -38,3 +38,15 @@ export function stripHtml(html: string): string {
 // hex, and imported transactions are de-duplicated by that hex id.
 export const toGmailId = (id: string | undefined) =>
 	id && /^\d+$/.test(id) ? BigInt(id).toString(16) : (id ?? "");
+
+export interface SenderCandidate {
+	name: string | null;
+	address: string;
+}
+
+export const SENDER_CANDIDATE_LIMIT = 250;
+
+// Gmail search syntax: braces mean OR. Recent mail that reads like a
+// transaction alert, skipping the promotions and social tabs.
+export const SENDER_CANDIDATE_QUERY =
+	"newer_than:1y -category:promotions -category:social {debited credited debit transaction IBFT withdrawal}";

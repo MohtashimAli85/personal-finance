@@ -18,6 +18,7 @@ pub const GMAIL_PORT: u16 = 993;
 pub const MAX_MESSAGES: u32 = 250;
 
 const FETCH_QUERY: &str = "(UID RFC822 INTERNALDATE X-GM-MSGID)";
+const HEADER_QUERY: &str = "(UID RFC822.HEADER)";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 const OPERATION_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -154,6 +155,20 @@ pub struct FetchedMessage {
     pub raw_base64: String,
 }
 
+#[derive(Debug, Clone)]
+pub struct CandidatesRequest {
+    pub connect: ConnectRequest,
+    /// A Gmail search (X-GM-RAW) for messages that read like bank alerts.
+    pub query: String,
+    pub max_messages: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct SenderCandidate {
+    pub name: Option<String>,
+    pub address: String,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Timeouts {
     pub connect: Duration,
@@ -192,6 +207,14 @@ pub async fn fetch(request: FetchRequest) -> Result<Vec<FetchedMessage>, MailErr
     fetch_with_client(Client::new(stream), &request, timeouts).await
 }
 
+pub async fn sender_candidates(
+    request: CandidatesRequest,
+) -> Result<Vec<SenderCandidate>, MailError> {
+    let timeouts = Timeouts::default();
+    let stream = connect_tls(&request.connect.host, request.connect.port, timeouts).await?;
+    sender_candidates_with_client(Client::new(stream), &request, timeouts).await
+}
+
 pub(crate) async fn test_with_client<S>(
     client: Client<S>,
     email: &str,
@@ -222,6 +245,35 @@ where
     )
     .await?;
     fetch_with_session(session, request, timeouts).await
+}
+
+pub(crate) async fn sender_candidates_with_client<S>(
+    client: Client<S>,
+    request: &CandidatesRequest,
+    timeouts: Timeouts,
+) -> Result<Vec<SenderCandidate>, MailError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    let mut session = login(
+        client,
+        &request.connect.email,
+        &request.connect.app_password,
+        timeouts,
+    )
+    .await?;
+    open_folder(&mut session, None, timeouts).await?;
+
+    let mut uids = match quotable(&request.query) {
+        Some(query) => search(&mut session, &format!("X-GM-RAW \"{query}\""), timeouts).await?,
+        None => Vec::new(),
+    };
+    uids.reverse();
+    uids.truncate(effective_max(request.max_messages) as usize);
+
+    let messages = fetch_uids(&mut session, &uids, HEADER_QUERY, timeouts).await?;
+    let _ = timeout(timeouts.operation, session.logout()).await;
+    Ok(messages.iter().filter_map(to_sender_candidate).collect())
 }
 
 async fn connect_tls(host: &str, port: u16, timeouts: Timeouts) -> Result<TlsStream, MailError> {
@@ -303,31 +355,14 @@ async fn fetch_with_session<S>(
 where
     S: AsyncRead + AsyncWrite + Unpin + Debug + Send,
 {
-    let folder = match &request.folder {
-        Some(folder) => folder.clone(),
-        None => all_mail_or_inbox(&mut session, timeouts).await?,
-    };
-
-    timeout(timeouts.operation, session.select(&folder))
-        .await
-        .map_err(|_| MailError::timeout())?
-        .map_err(|error| match error {
-            async_imap::error::Error::No(_) => MailError::folder_missing(),
-            other => map_command_error(other),
-        })?;
+    open_folder(&mut session, request.folder.as_deref(), timeouts).await?;
 
     let mut uids = Vec::new();
     for sender in &request.senders {
-        let Some(sender) = sanitize_sender(sender) else {
+        let Some(sender) = quotable(sender) else {
             continue;
         };
-        let query = search_query(&sender, request);
-        let found = timeout(timeouts.operation, session.uid_search(&query))
-            .await
-            .map_err(|_| MailError::timeout())?
-            .map_err(map_command_error)?;
-        let mut found: Vec<u32> = found.into_iter().collect();
-        found.sort_unstable();
+        let found = search(&mut session, &search_query(&sender, request), timeouts).await?;
         let keep = found.len().saturating_sub(MAX_MESSAGES as usize);
         uids.extend_from_slice(&found[keep..]);
     }
@@ -337,26 +372,77 @@ where
     uids.reverse();
     let cap = effective_max(request.max_messages);
     uids.truncate(cap as usize);
+
+    let messages = fetch_uids(&mut session, &uids, FETCH_QUERY, timeouts).await?;
+    let _ = timeout(timeouts.operation, session.logout()).await;
+    Ok(messages.iter().map(to_fetched_message).collect())
+}
+
+async fn open_folder<S>(
+    session: &mut Session<S>,
+    folder: Option<&str>,
+    timeouts: Timeouts,
+) -> Result<(), MailError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    let folder = match folder {
+        Some(folder) => folder.to_string(),
+        None => all_mail_or_inbox(session, timeouts).await?,
+    };
+
+    timeout(timeouts.operation, session.select(&folder))
+        .await
+        .map_err(|_| MailError::timeout())?
+        .map_err(|error| match error {
+            async_imap::error::Error::No(_) => MailError::folder_missing(),
+            other => map_command_error(other),
+        })?;
+    Ok(())
+}
+
+/// UIDs matching `query`, oldest first.
+async fn search<S>(
+    session: &mut Session<S>,
+    query: &str,
+    timeouts: Timeouts,
+) -> Result<Vec<u32>, MailError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
+    let found = timeout(timeouts.operation, session.uid_search(query))
+        .await
+        .map_err(|_| MailError::timeout())?
+        .map_err(map_command_error)?;
+    let mut found: Vec<u32> = found.into_iter().collect();
+    found.sort_unstable();
+    Ok(found)
+}
+
+async fn fetch_uids<S>(
+    session: &mut Session<S>,
+    uids: &[u32],
+    query: &str,
+    timeouts: Timeouts,
+) -> Result<Vec<Fetch>, MailError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Debug + Send,
+{
     if uids.is_empty() {
-        let _ = timeout(timeouts.operation, session.logout()).await;
         return Ok(Vec::new());
     }
-
     let set = uids
         .iter()
         .map(u32::to_string)
         .collect::<Vec<_>>()
         .join(",");
-    let messages: Vec<Fetch> = timeout(timeouts.operation, async {
-        let stream = session.uid_fetch(&set, FETCH_QUERY).await?;
+    timeout(timeouts.operation, async {
+        let stream = session.uid_fetch(&set, query).await?;
         stream.try_collect().await
     })
     .await
     .map_err(|_| MailError::timeout())?
-    .map_err(map_command_error)?;
-
-    let _ = timeout(timeouts.operation, session.logout()).await;
-    Ok(messages.iter().map(to_fetched_message).collect())
+    .map_err(map_command_error)
 }
 
 async fn all_mail_or_inbox<S>(
@@ -388,16 +474,16 @@ fn effective_max(requested: u32) -> u32 {
     }
 }
 
-/// Gmail's search syntax takes the address as a quoted string. Reject anything
-/// that could break out of the quotes instead of escaping it by hand.
-fn sanitize_sender(sender: &str) -> Option<String> {
-    let sender = sender.trim();
-    let valid = !sender.is_empty()
-        && sender.len() <= 320
-        && !sender
+/// IMAP search takes these values as quoted strings. Reject anything that
+/// could break out of the quotes instead of escaping it by hand.
+fn quotable(value: &str) -> Option<String> {
+    let value = value.trim();
+    let valid = !value.is_empty()
+        && value.len() <= 320
+        && !value
             .chars()
             .any(|c| c == '"' || c == '\\' || c.is_control());
-    valid.then(|| sender.to_string())
+    valid.then(|| value.to_string())
 }
 
 fn search_query(sender: &str, request: &FetchRequest) -> String {
@@ -439,6 +525,18 @@ fn to_fetched_message(message: &Fetch) -> FetchedMessage {
         gmail_message_id: message.gmail_msg_id().map(u64::to_string),
         raw_base64: base64::engine::general_purpose::STANDARD.encode(raw),
     }
+}
+
+fn to_sender_candidate(message: &Fetch) -> Option<SenderCandidate> {
+    let parsed = mail_parser::MessageParser::new().parse_headers(message.header()?)?;
+    let from = parsed.from()?.first()?;
+    Some(SenderCandidate {
+        name: from
+            .name()
+            .filter(|name| !name.is_empty())
+            .map(str::to_string),
+        address: from.address()?.to_string(),
+    })
 }
 
 #[cfg(test)]

@@ -4,13 +4,16 @@ import type { MailCredentials } from "@/lib/mail/credentials";
 import {
 	MailAuthError,
 	type ProcessedEmail,
+	SENDER_CANDIDATE_LIMIT,
+	SENDER_CANDIDATE_QUERY,
+	type SenderCandidate,
 	stripHtml,
 	toGmailId,
 } from "@/lib/mail/processed-email";
 import { getBankSyncAt } from "@/lib/mail/sync-state";
 
 export { MailAuthError };
-export type { ProcessedEmail };
+export type { ProcessedEmail, SenderCandidate };
 
 interface FetchedMessage {
 	uid: number;
@@ -133,4 +136,19 @@ export async function fetchNewEmails(
 		return !id || !knownIds.has(id);
 	});
 	return Promise.all(fresh.map(toProcessedEmail));
+}
+
+export async function fetchSenderCandidates(
+	credentials: MailCredentials,
+): Promise<SenderCandidate[]> {
+	try {
+		return await invoke<SenderCandidate[]>("mail_sender_candidates", {
+			email: credentials.email,
+			appPassword: credentials.appPassword,
+			query: SENDER_CANDIDATE_QUERY,
+			maxMessages: SENDER_CANDIDATE_LIMIT,
+		});
+	} catch (error) {
+		throw mailError(error);
+	}
 }

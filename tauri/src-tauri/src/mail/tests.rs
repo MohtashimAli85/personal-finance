@@ -9,7 +9,8 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
 use super::{
-    fetch_with_client, test_with_client, ConnectRequest, FetchRequest, MailErrorKind, Timeouts,
+    fetch_with_client, sender_candidates_with_client, test_with_client, CandidatesRequest,
+    ConnectRequest, FetchRequest, MailErrorKind, SenderCandidate, Timeouts,
 };
 
 const RAW_MESSAGE: &str = "From: HBL Alerts <alerts@hbl.example>\r\n\
@@ -99,9 +100,23 @@ impl Script {
                             .split(',')
                             .filter_map(|value| value.parse().ok())
                             .collect();
+                        let headers_only = argument.contains("RFC822.HEADER");
                         let mut out = Vec::new();
                         for (seq, (uid, raw)) in self.messages.iter().enumerate() {
                             if !set.contains(uid) {
+                                continue;
+                            }
+                            if headers_only {
+                                let header =
+                                    &raw[..raw.find("\r\n\r\n").map_or(raw.len(), |end| end + 4)];
+                                out.extend_from_slice(
+                                    format!(
+                                        "* {} FETCH (UID {uid} RFC822.HEADER {{{}}}\r\n{header})\r\n",
+                                        seq + 1,
+                                        header.len()
+                                    )
+                                    .as_bytes(),
+                                );
                                 continue;
                             }
                             out.extend_from_slice(
@@ -174,14 +189,18 @@ async fn spawn(script: Script) -> FakeServer {
     FakeServer { addr, task }
 }
 
+fn connect() -> ConnectRequest {
+    ConnectRequest {
+        host: "127.0.0.1".to_string(),
+        port: 0,
+        email: "you@example.com".to_string(),
+        app_password: "abcdefghijklmnop".to_string(),
+    }
+}
+
 fn request(senders: &[&str], max_messages: u32, folder: Option<&str>) -> FetchRequest {
     FetchRequest {
-        connect: ConnectRequest {
-            host: "127.0.0.1".to_string(),
-            port: 0,
-            email: "you@example.com".to_string(),
-            app_password: "abcdefghijklmnop".to_string(),
-        },
+        connect: connect(),
         senders: senders.iter().map(|value| value.to_string()).collect(),
         max_messages,
         folder: folder.map(str::to_string),
@@ -349,4 +368,44 @@ async fn sender_with_quotes_is_ignored() {
     .await
     .expect("fetch");
     assert!(messages.is_empty());
+}
+
+#[tokio::test]
+async fn sender_candidates_reads_from_headers() {
+    let server = spawn(Script::default()).await;
+    let candidates = sender_candidates_with_client(
+        client_for(&server).await,
+        &CandidatesRequest {
+            connect: connect(),
+            query: "newer_than:1y debited".to_string(),
+            max_messages: 0,
+        },
+        timeouts(),
+    )
+    .await
+    .expect("candidates");
+    assert_eq!(
+        candidates,
+        vec![SenderCandidate {
+            name: Some("HBL Alerts".to_string()),
+            address: "alerts@hbl.example".to_string(),
+        }]
+    );
+}
+
+#[tokio::test]
+async fn sender_candidates_rejects_a_query_with_quotes() {
+    let server = spawn(Script::default()).await;
+    let candidates = sender_candidates_with_client(
+        client_for(&server).await,
+        &CandidatesRequest {
+            connect: connect(),
+            query: "debited\" OR ALL".to_string(),
+            max_messages: 0,
+        },
+        timeouts(),
+    )
+    .await
+    .expect("candidates");
+    assert!(candidates.is_empty());
 }

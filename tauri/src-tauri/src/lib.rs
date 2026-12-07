@@ -255,6 +255,26 @@ async fn mail_fetch(
     .await
 }
 
+#[tauri::command]
+async fn mail_sender_candidates(
+    email: String,
+    app_password: String,
+    query: String,
+    max_messages: Option<u32>,
+) -> Result<Vec<mail::SenderCandidate>, mail::MailError> {
+    mail::sender_candidates(mail::CandidatesRequest {
+        connect: mail::ConnectRequest {
+            host: mail::GMAIL_HOST.to_string(),
+            port: mail::GMAIL_PORT,
+            email,
+            app_password,
+        },
+        query,
+        max_messages: max_messages.unwrap_or(mail::MAX_MESSAGES),
+    })
+    .await
+}
+
 #[cfg(target_os = "macos")]
 fn init_secure_store() -> Result<(), String> {
     let store = apple_native_keyring_store::keychain::Store::new()
@@ -379,6 +399,7 @@ pub fn run() {
         secret_delete,
         mail_test_connection,
         mail_fetch,
+        mail_sender_candidates,
         llm::llm_status,
         llm::llm_download,
         llm::llm_cancel_download,
@@ -407,6 +428,7 @@ pub fn run() {
         secret_delete,
         mail_test_connection,
         mail_fetch,
+        mail_sender_candidates,
         llm::llm_status,
         llm::llm_download,
         llm::llm_cancel_download,

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/tailwindcss/utils";
+import SenderSuggestions from "./sender-suggestions";
 import { useSenderConfig } from "./use-sender-config";
 
 export default function SenderConfig({
@@ -22,6 +23,7 @@ export default function SenderConfig({
 		pendingDelete,
 		setPendingDelete,
 		handleAdd,
+		pickSuggestion,
 		handleToggle,
 		handleRemove,
 	} = useSenderConfig();
@@ -64,6 +66,12 @@ export default function SenderConfig({
 					))}
 				</ul>
 			)}
+
+			<SenderSuggestions
+				configs={configs}
+				onPick={pickSuggestion}
+				disabled={isPending}
+			/>
 
 			<form
 				className="flex flex-col gap-2"

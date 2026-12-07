@@ -11,11 +11,16 @@ import {
 	setBankSenderConfigEnabled,
 } from "@/lib/mail/bank-sender-config";
 import { getAllEmails } from "@/lib/mail/gmail-store";
+import {
+	dismissSenderSuggestion,
+	getSenderSuggestions,
+	type SenderSuggestion,
+} from "@/lib/mail/sender-suggestions";
 import { serverAction } from "@/lib/server-action";
 import { UserError } from "@/lib/user-error";
 import { id, requiredText } from "@/lib/validation";
 
-export type { BankSenderConfig };
+export type { BankSenderConfig, SenderSuggestion };
 
 export interface UnparsedEmail {
 	id: string;
@@ -66,6 +71,24 @@ export async function listBankSenderConfigsAction(): Promise<
 > {
 	return await getBankSenderConfigs();
 }
+
+export async function listBankSenderSuggestionsAction(): Promise<
+	SenderSuggestion[]
+> {
+	try {
+		return await getSenderSuggestions();
+	} catch (error) {
+		console.error("Sender suggestions failed:", error);
+		return [];
+	}
+}
+
+export const dismissBankSenderSuggestionAction = serverAction(
+	z.email(),
+	async (email) => {
+		await dismissSenderSuggestion(email);
+	},
+);
 
 export const addBankSenderConfigAction = serverAction(
 	z.object({

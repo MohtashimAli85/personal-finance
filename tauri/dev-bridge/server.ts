@@ -457,6 +457,14 @@ async function main() {
 					result = rawMessages;
 					break;
 				}
+				case "mail_sender_candidates": {
+					result = [
+						{ name: "HBL Alerts", address: "alerts@hbl.example" },
+						{ name: "HBL Alerts", address: "alerts@hbl.example" },
+						{ name: "Meezan Bank", address: "noreply@meezan.example" },
+					];
+					break;
+				}
 				case "llm_status":
 					result = llmStatus();
 					break;
