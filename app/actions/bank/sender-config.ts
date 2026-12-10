@@ -13,7 +13,8 @@ import {
 import { getAllEmails } from "@/lib/mail/gmail-store";
 import {
 	dismissSenderSuggestion,
-	getSenderSuggestions,
+	getCachedSenderSuggestions,
+	refreshSenderSuggestions,
 	type SenderSuggestion,
 } from "@/lib/mail/sender-suggestions";
 import { serverAction } from "@/lib/server-action";
@@ -72,14 +73,23 @@ export async function listBankSenderConfigsAction(): Promise<
 	return await getBankSenderConfigs();
 }
 
-export async function listBankSenderSuggestionsAction(): Promise<
-	SenderSuggestion[]
+export async function getCachedBankSenderSuggestionsAction() {
+	try {
+		return await getCachedSenderSuggestions();
+	} catch (error) {
+		console.error("Sender suggestions cache failed:", error);
+		return null;
+	}
+}
+
+export async function refreshBankSenderSuggestionsAction(): Promise<
+	SenderSuggestion[] | null
 > {
 	try {
-		return await getSenderSuggestions();
+		return await refreshSenderSuggestions();
 	} catch (error) {
 		console.error("Sender suggestions failed:", error);
-		return [];
+		return null;
 	}
 }
 

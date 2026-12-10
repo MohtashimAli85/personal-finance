@@ -5,7 +5,15 @@ import { getSetting, setSetting } from "@/lib/settings-store";
 import { getBankSenderConfigs } from "./bank-sender-config";
 import { getMailCredentials } from "./credentials";
 
+interface SenderCache {
+	email: string;
+	fetchedAt: number;
+	candidates: SenderCandidate[];
+}
+
 const DISMISSED_KEY = "bank_sender_suggestions_dismissed";
+const CACHE_KEY = "bank_sender_suggestions_cache";
+const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const LIMIT = 5;
 const GENERIC_WORDS =
 	/\b(alerts?|notifications?|no-?reply|services?|e-?statements?|team)\b/gi;
@@ -62,20 +70,55 @@ export async function dismissSenderSuggestion(email: string): Promise<void> {
 	});
 }
 
-export async function getSenderSuggestions(): Promise<SenderSuggestion[]> {
-	const credentials = await getMailCredentials();
-	if (!credentials) return [];
-	const [configs, dismissed, candidates] = await Promise.all([
+async function rankForAccount(
+	email: string,
+	candidates: SenderCandidate[],
+): Promise<SenderSuggestion[]> {
+	const [configs, dismissed] = await Promise.all([
 		getBankSenderConfigs(),
 		getDismissedSenders(),
-		fetchSenderCandidates(credentials),
 	]);
 	return rankSenderSuggestions(
 		candidates,
 		new Set([
-			credentials.email.toLowerCase(),
+			email.toLowerCase(),
 			...dismissed,
 			...configs.map((config) => config.senderEmail),
 		]),
 	);
+}
+
+function readCache(raw: string | null): SenderCache | null {
+	if (!raw) return null;
+	try {
+		return JSON.parse(raw) as SenderCache;
+	} catch {
+		return null;
+	}
+}
+
+export async function getCachedSenderSuggestions(
+	now = Date.now(),
+): Promise<{ suggestions: SenderSuggestion[]; stale: boolean } | null> {
+	const credentials = await getMailCredentials();
+	if (!credentials) return null;
+	const cache = readCache(await getSetting(CACHE_KEY));
+	if (!cache || cache.email !== credentials.email) return null;
+	return {
+		suggestions: await rankForAccount(cache.email, cache.candidates),
+		stale: now - cache.fetchedAt > CACHE_MAX_AGE_MS,
+	};
+}
+
+export async function refreshSenderSuggestions(): Promise<SenderSuggestion[]> {
+	const credentials = await getMailCredentials();
+	if (!credentials) return [];
+	const candidates = await fetchSenderCandidates(credentials);
+	const cache: SenderCache = {
+		email: credentials.email,
+		fetchedAt: Date.now(),
+		candidates,
+	};
+	await setSetting(CACHE_KEY, JSON.stringify(cache));
+	return rankForAccount(credentials.email, candidates);
 }
