@@ -12,7 +12,7 @@ import {
 	ItemGroup,
 	ItemTitle,
 } from "@/components/ui/item";
-import { Skeleton } from "@/components/ui/skeleton";
+import SenderSuggestionsSkeleton from "./sender-suggestions-skeleton";
 import { useSenderSuggestions } from "./use-sender-suggestions";
 
 export default function SenderSuggestions({
@@ -30,12 +30,17 @@ export default function SenderSuggestions({
 
 	return (
 		<div className="flex flex-col gap-2">
-			<p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-				<Sparkles className="size-3.5" />
+			<p
+				aria-live="polite"
+				className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+			>
+				<Sparkles
+					className={isLoading ? "size-3.5 animate-pulse" : "size-3.5"}
+				/>
 				{isLoading ? "Looking for bank senders in your Gmail…" : "Suggested"}
 			</p>
 			{isLoading ? (
-				<Skeleton className="h-14 w-full" />
+				<SenderSuggestionsSkeleton />
 			) : (
 				<ItemGroup className="gap-2">
 					{suggestions.map((suggestion) => (
