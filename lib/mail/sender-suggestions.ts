@@ -1,9 +1,9 @@
 import "server-only";
 import { db, type Executor, withTransaction } from "@/lib/db";
+import { fetchSenderCandidates, type SenderCandidate } from "@/lib/mail/imap";
 import { getSetting, setSetting } from "@/lib/settings-store";
 import { getBankSenderConfigs } from "./bank-sender-config";
 import { getMailCredentials } from "./credentials";
-import { fetchSenderCandidates, type SenderCandidate } from "./imap";
 
 const DISMISSED_KEY = "bank_sender_suggestions_dismissed";
 const LIMIT = 5;
