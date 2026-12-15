@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
 import "./app.css";
+import "./tour.css";
 import "./fonts.css";
 import { bootstrapDatabase } from "@/lib/db/bootstrap-shared";
 import { migrate } from "./db/migrate";

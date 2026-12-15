@@ -4,13 +4,13 @@ import { getBudgetView } from "@/lib/budget";
 import { getMonthKey, getMonthRange } from "@/lib/date";
 import { getGoals } from "@/lib/goal";
 import { fromCents } from "@/lib/money";
+import { DEFAULT_CURRENCY } from "@/lib/region";
+import { getRegionSettings } from "@/lib/settings";
 import {
 	addMonths,
 	getCategorySpending,
 	getMonthlyTotals,
 } from "./finance-data";
-
-export const CURRENCY = "PKR";
 
 const money = (cents: number) =>
 	Math.round(fromCents(cents)).toLocaleString("en-US");
@@ -20,9 +20,10 @@ export async function buildFinanceSnapshot(
 ): Promise<string> {
 	const month = getMonthKey(now);
 	const lines: string[] = [];
+	const { currency } = await getRegionSettings();
 
 	lines.push(
-		`Today: ${format(now, "yyyy-MM-dd (EEEE)")}. Current month: ${month}. Currency: ${CURRENCY}.`,
+		`Today: ${format(now, "yyyy-MM-dd (EEEE)")}. Current month: ${month}. Currency: ${currency ?? DEFAULT_CURRENCY}.`,
 	);
 
 	const accounts = await getAccounts();
@@ -39,7 +40,7 @@ export async function buildFinanceSnapshot(
 	lines.push(
 		"",
 		`BUDGET ${month}:`,
-		`To budget (unassigned cash): ${money(budget.toBudget)}`,
+		`Left to plan (unassigned money): ${money(budget.toBudget)}`,
 		`= available funds ${money(budget.availableFunds)} (income ${money(budget.income)} + left from last month ${money(budget.fromLastMonth)}) - overspent last month ${money(-budget.lastMonthOverspent)} - budgeted ${money(budget.budgeted)} - held for next month ${money(budget.buffered)}`,
 	);
 	if (budget.uncategorizedActivity) {

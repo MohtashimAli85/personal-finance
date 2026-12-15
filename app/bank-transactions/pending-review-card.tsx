@@ -37,7 +37,7 @@ export default function PendingReviewCard({
 	return (
 		<TransactionSelectionProvider transactions={pendingTransactions}>
 			<Card className="gap-0 border-warning/40 pb-0">
-				<CardHeader className="pb-3">
+				<CardHeader className="pb-3" data-tour="bank-review">
 					<CardTitle>
 						Review {plural(pendingTransactions.length, "transaction")}
 					</CardTitle>

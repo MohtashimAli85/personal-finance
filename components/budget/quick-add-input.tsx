@@ -66,7 +66,7 @@ export default function QuickAddInput({
 					value={quickAdd.text}
 					onChange={(event) => quickAdd.setText(event.target.value)}
 					onKeyDown={onKeyDown}
-					placeholder="3000 fast food yesterday"
+					placeholder={quickAdd.placeholder}
 					aria-label="Describe the transaction"
 					maxLength={2000}
 					enterKeyHint="send"

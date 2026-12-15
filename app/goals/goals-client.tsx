@@ -47,7 +47,7 @@ export default function GoalsClient({
 		<GoalDialog
 			linkableCategories={linkableCategories}
 			trigger={
-				<Button>
+				<Button data-tour="goals-new">
 					<Plus /> New goal
 				</Button>
 			}

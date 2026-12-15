@@ -67,17 +67,24 @@ export default function TransactionMobileActionBar({
 			<div className="grid grid-cols-4 gap-2">
 				<ActionButton
 					label={accountId ? "Account" : "All accounts"}
+					tourId="transactions-account"
 					icon={Wallet}
 					onClick={onOpenAccountSwitcher}
 				/>
 				<ActionButton
 					label="Filter"
+					tourId="transactions-filter"
 					icon={Filter}
 					onClick={onOpenFilter}
 					badge={filterCount > 0 ? String(filterCount) : undefined}
 				/>
 				<ActionButton label="Sort" icon={ArrowUpDown} onClick={onOpenSort} />
-				<ActionButton label="New" icon={Plus} onClick={onAdd} />
+				<ActionButton
+					label="New"
+					tourId="transactions-new"
+					icon={Plus}
+					onClick={onAdd}
+				/>
 			</div>
 		</div>
 	);
@@ -89,15 +96,18 @@ function ActionButton({
 	onClick,
 	badge,
 	primary,
+	tourId,
 }: {
 	label: string;
 	icon: typeof Plus;
 	onClick: () => void;
 	badge?: string;
 	primary?: boolean;
+	tourId?: string;
 }) {
 	return (
 		<Button
+			data-tour={tourId}
 			variant={primary ? "default" : "outline"}
 			className="relative h-11 min-h-11 flex-col gap-0.5 px-1 text-[11px]"
 			onClick={onClick}

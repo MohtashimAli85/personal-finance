@@ -1,5 +1,13 @@
 import crypto from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+} from "vitest";
 import { createTestDb } from "./db-test-utils";
 
 let ctx: Awaited<ReturnType<typeof createTestDb>>;
@@ -112,6 +120,67 @@ describe("profile", () => {
 			.map((row) => row.key)
 			.sort();
 		expect(keys).toEqual(["profile_about", "profile_style"]);
+	});
+});
+
+describe("region and onboarding", () => {
+	let region: typeof import("@/lib/region");
+	let money: typeof import("@/lib/money");
+
+	beforeAll(async () => {
+		region = await import("@/lib/region");
+		money = await import("@/lib/money");
+	});
+
+	afterEach(() => money.setMoneyLocale("en-US"));
+
+	it("defaults to no region and not onboarded", async () => {
+		expect(await settings.getRegionSettings()).toEqual({
+			region: null,
+			currency: null,
+			onboardingDone: false,
+		});
+	});
+
+	it("stores the region, currency and onboarding date", async () => {
+		await settings.storeOnboarding({ region: "pk", currency: "PKR" });
+		expect(await settings.getRegionSettings()).toEqual({
+			region: "pk",
+			currency: "PKR",
+			onboardingDone: true,
+		});
+		expect(money.formatMoney(1234567850)).toBe("1,23,45,678.5");
+	});
+
+	it("records a skipped onboarding without a region", async () => {
+		await settings.storeOnboarding({ region: null, currency: null });
+		expect(await settings.getRegionSettings()).toEqual({
+			region: null,
+			currency: null,
+			onboardingDone: true,
+		});
+		expect(money.formatMoney(1234567850)).toBe("12,345,678.5");
+	});
+
+	it("validates the onboarding choice", () => {
+		const parse = (input: unknown) => region.onboardingSchema.safeParse(input);
+		expect(parse({ region: "pk", currency: "USD" })).toMatchObject({
+			success: true,
+			data: { region: "pk", currency: "PKR" },
+		});
+		expect(parse({ region: "intl" })).toMatchObject({
+			success: false,
+			error: { issues: [{ message: "Choose a currency." }] },
+		});
+		expect(parse({ region: "intl", currency: "usd" })).toMatchObject({
+			success: true,
+			data: { region: "intl", currency: "USD" },
+		});
+		expect(parse({ region: "intl", currency: "XXX1" }).success).toBe(false);
+		expect(parse({})).toMatchObject({
+			success: true,
+			data: { region: null, currency: null },
+		});
 	});
 });
 

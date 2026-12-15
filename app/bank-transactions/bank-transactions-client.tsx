@@ -110,6 +110,7 @@ export default function BankTransactionsClient({
 					onOpenChange={senders.setOpen}
 				/>
 				<Button
+					data-tour="bank-sync"
 					onClick={sync}
 					disabled={!mailSyncAvailable || isPending || activeSenders === 0}
 				>

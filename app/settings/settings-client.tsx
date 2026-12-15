@@ -12,6 +12,7 @@ import EraseDataCard from "@/components/settings/erase-data-card";
 import ProfileCard from "@/components/settings/profile-card";
 import ProviderCard from "@/components/settings/provider-card";
 import { PROVIDERS } from "@/components/settings/providers";
+import RegionSetting from "@/components/settings/region-setting";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { LocalModelStatus } from "@/lib/local-ai/download";
 import type { Profile } from "@/lib/profile-schema";
@@ -36,6 +37,13 @@ export default function SettingsClient({
 				description="System follows your computer's light or dark setting."
 			>
 				<AppearanceSetting />
+			</PageSection>
+
+			<PageSection
+				title="Region and currency"
+				description="Sets the currency and how numbers are grouped."
+			>
+				<RegionSetting />
 			</PageSection>
 
 			<PageSection

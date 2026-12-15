@@ -27,7 +27,7 @@ export default function ConnectCard({
 	const disabled = !available || isPending;
 
 	return (
-		<Card className="max-w-xl w-full mx-auto">
+		<Card className="max-w-xl w-full mx-auto" data-tour="bank-connect">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-lg">
 					<Mail className="size-5" />

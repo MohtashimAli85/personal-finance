@@ -86,6 +86,7 @@ export default function TransactionMobileRow({
 		<div
 			className="relative overflow-hidden border-b"
 			data-transaction-id={tx.id}
+			data-tour="transaction-row"
 		>
 			<div className="absolute inset-0 flex items-stretch">
 				<div

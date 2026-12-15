@@ -8,6 +8,7 @@ export default function DashboardMobileRow({
 	href,
 	action,
 	labelClassName = "text-sm text-muted-foreground",
+	tourId,
 }: {
 	label: string;
 	value: ReactNode;
@@ -15,6 +16,7 @@ export default function DashboardMobileRow({
 	href?: string;
 	action?: ReactNode;
 	labelClassName?: string;
+	tourId?: string;
 }) {
 	const content = (
 		<>
@@ -31,10 +33,12 @@ export default function DashboardMobileRow({
 	const className =
 		"flex min-h-14 items-center justify-between gap-3 px-4 py-2";
 	return href ? (
-		<Link href={href} className={className}>
+		<Link href={href} className={className} data-tour={tourId}>
 			{content}
 		</Link>
 	) : (
-		<div className={className}>{content}</div>
+		<div className={className} data-tour={tourId}>
+			{content}
+		</div>
 	);
 }

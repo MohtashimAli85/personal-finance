@@ -18,21 +18,28 @@ export function fromCents(cents: unknown): number {
 	return num / 100;
 }
 
+let moneyLocale = "en-US";
+
+export function setMoneyLocale(locale: string) {
+	moneyLocale = locale;
+}
+
 export function formatMoney(
 	cents: unknown,
 	options?: { currency?: string; locale?: string },
 ): string {
 	const value = fromCents(cents);
 	if (value === 0) return "0";
+	const locale = options?.locale ?? moneyLocale;
 	try {
 		if (options?.currency) {
-			return new Intl.NumberFormat(options.locale ?? "en-US", {
+			return new Intl.NumberFormat(locale, {
 				style: "currency",
 				currency: options.currency,
 				maximumFractionDigits: 0,
 			}).format(value);
 		}
-		return new Intl.NumberFormat(options?.locale ?? "en-US", {
+		return new Intl.NumberFormat(locale, {
 			maximumFractionDigits: 2,
 			minimumFractionDigits: 0,
 		}).format(value);
@@ -47,7 +54,7 @@ export function sumCents(values: (number | null | undefined)[]): number {
 }
 
 export function formatCompactMoney(value: number): string {
-	return new Intl.NumberFormat("en-US", {
+	return new Intl.NumberFormat(moneyLocale, {
 		notation: "compact",
 		maximumFractionDigits: 1,
 	}).format(value);

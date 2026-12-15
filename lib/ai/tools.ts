@@ -31,7 +31,10 @@ const dateKey = z
 	.string()
 	.regex(/^\d{4}-\d{2}-\d{2}$/)
 	.describe("Date as YYYY-MM-DD");
-const amount = z.number().positive().describe("Amount in PKR (not paisa)");
+const amount = z
+	.number()
+	.positive()
+	.describe("Amount in the app's currency (not cents)");
 
 // Tools run in the chat route handler, where refresh() isn't available.
 const revalidateAll = () => revalidatePath("/", "layout");
@@ -57,7 +60,7 @@ const goalSummary = (goal: Awaited<ReturnType<typeof getGoals>>[number]) => ({
 export const readTools = {
 	getBudgetMonth: tool({
 		description:
-			"Budget for one month: each category's budgeted amount, spending and balance (rolled over from earlier months), plus how To Budget is made up.",
+			"Budget for one month: each category's budgeted amount, spending and balance (rolled over from earlier months), plus how Left to plan is made up.",
 		inputSchema: z.object({ month: monthKey }),
 		execute: async ({ month }) => {
 			const view = await getBudgetView(month);
@@ -329,7 +332,7 @@ export const writeTools = {
 			amount: z
 				.number()
 				.min(0)
-				.describe("New budgeted amount in PKR for that month"),
+				.describe("New budgeted amount for that month, in the app's currency"),
 		}),
 		execute: async ({ category, month, amount: value }) => {
 			const ref = await resolveCategory(category);

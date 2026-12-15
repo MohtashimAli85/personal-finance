@@ -12,17 +12,23 @@ import StoreProvider from "@/context/store-context";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { getAccounts } from "@/lib/account";
 import { getGroupedCategories } from "@/lib/category";
+import { applyMoneyLocale } from "@/lib/region";
+import { getRegionSettings } from "@/lib/settings";
 import { MobileShell } from "./components/mobile-shell";
+import TauriOnboarding from "./components/tauri-onboarding";
+import { TourProvider } from "./components/tour-provider";
 import { useMobileBackHandler } from "./hooks/use-mobile-back-handler";
 import { useScrollFocusedInputIntoView } from "./hooks/use-scroll-focused-input-into-view";
 import { getSidebarOpen } from "./lib/sidebar-state";
 
 export async function loader() {
-	const [accounts, groupedCategories] = await Promise.all([
+	const [accounts, groupedCategories, region] = await Promise.all([
 		getAccounts(),
 		getGroupedCategories(),
+		getRegionSettings(),
 	]);
-	return { accounts, groupedCategories };
+	applyMoneyLocale(region.currency);
+	return { accounts, groupedCategories, region };
 }
 
 function useUnloadLlmOnHide() {
@@ -78,37 +84,40 @@ export default function AppLayout() {
 			<StoreProvider initialData={data}>
 				<TooltipProvider>
 					<div className="app-shell bg-background">
-						<SidebarProvider
-							defaultOpen={getSidebarOpen()}
-							className="h-full min-h-0"
-						>
-							<AppSidebar />
-							<SidebarInset className="h-full min-h-0 overflow-hidden">
-								<AppHeader />
-								{isMobile ? (
-									<ScrollArea data-mobile-scroll className="min-h-0 flex-1">
+						<TourProvider>
+							<SidebarProvider
+								defaultOpen={getSidebarOpen()}
+								className="h-full min-h-0"
+							>
+								<AppSidebar />
+								<SidebarInset className="h-full min-h-0 overflow-hidden">
+									<AppHeader />
+									{isMobile ? (
+										<ScrollArea data-mobile-scroll className="min-h-0 flex-1">
+											<div
+												className="flex flex-col gap-2 p-4"
+												style={{
+													paddingBottom:
+														"calc(10rem + env(safe-area-inset-bottom, 0px))",
+												}}
+											>
+												<Outlet />
+											</div>
+										</ScrollArea>
+									) : (
 										<div
-											className="flex flex-col gap-2 p-4"
-											style={{
-												paddingBottom:
-													"calc(10rem + env(safe-area-inset-bottom, 0px))",
-											}}
+											data-mobile-scroll
+											className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4 pb-4 md:overflow-hidden"
 										>
 											<Outlet />
 										</div>
-									</ScrollArea>
-								) : (
-									<div
-										data-mobile-scroll
-										className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4 pb-4 md:overflow-hidden"
-									>
-										<Outlet />
-									</div>
-								)}
-							</SidebarInset>
-							<MobileShell />
-						</SidebarProvider>
+									)}
+								</SidebarInset>
+								<MobileShell />
+							</SidebarProvider>
+						</TourProvider>
 					</div>
+					<TauriOnboarding />
 				</TooltipProvider>
 				<Toaster
 					position={isMobile ? "bottom-center" : "bottom-right"}

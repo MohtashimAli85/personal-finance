@@ -5,8 +5,10 @@ import {
 	bulkDeleteTransactions,
 	quickAddTransaction,
 } from "@/app/actions/transaction/mutations";
+import { useStore } from "@/context/store-context";
 import type { Feedback } from "@/hooks/use-action-feedback";
 import { splitQuickAddEntries } from "@/lib/quick-add/split";
+import { REGION_EXAMPLES } from "@/lib/region";
 
 export interface QuickAdded {
 	id: string;
@@ -37,6 +39,8 @@ export function useQuickAdd(options?: {
 	const [undoingAll, setUndoingAll] = useState(false);
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
 	const submitIdRef = useRef(0);
+	const region = useStore((state) => state.region.region);
+	const placeholder = `${REGION_EXAMPLES[region ?? "pk"].quickAdd} yesterday`;
 
 	const focusTextarea = () => {
 		requestAnimationFrame(() => textareaRef.current?.focus());
@@ -155,6 +159,7 @@ export function useQuickAdd(options?: {
 		open,
 		setOpen: changeOpen,
 		text,
+		placeholder,
 		setText: changeText,
 		inputRef: textareaRef as RefObject<HTMLTextAreaElement | null>,
 		error: feedback?.tone === "error" ? feedback : null,

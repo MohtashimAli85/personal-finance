@@ -56,7 +56,7 @@ export default function DashboardMobileScreen({
 				description={`Your money in ${monthYear}`}
 			/>
 
-			<Card className="gap-2 py-4">
+			<Card className="gap-2 py-4" data-tour="net-worth">
 				<CardHeader className="gap-1">
 					<CardDescription>Net worth</CardDescription>
 					<CardTitle data-money className="text-3xl font-semibold tabular-nums">
@@ -82,9 +82,9 @@ export default function DashboardMobileScreen({
 			</Card>
 
 			<div className="grid grid-cols-2 gap-2">
-				<Card className="gap-1 py-3">
+				<Card className="gap-1 py-3" data-tour="left-to-plan">
 					<CardHeader className="gap-1 px-3">
-						<CardDescription>To budget</CardDescription>
+						<CardDescription>Left to plan</CardDescription>
 						<CardTitle
 							data-money
 							className={`text-lg font-semibold tabular-nums ${budget.toBudget < 0 ? "text-destructive" : "text-positive"}`}
@@ -98,7 +98,7 @@ export default function DashboardMobileScreen({
 							: `Budgeted ${monthName}`}
 					</CardFooter>
 				</Card>
-				<Card className="gap-1 py-3">
+				<Card className="gap-1 py-3" data-tour="spent">
 					<CardHeader className="gap-1 px-3">
 						<CardDescription>Spent · {monthName}</CardDescription>
 						<CardTitle

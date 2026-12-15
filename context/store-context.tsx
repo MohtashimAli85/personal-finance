@@ -1,9 +1,11 @@
 "use client";
 import { createContext, type ReactNode, useContext } from "react";
+import { applyMoneyLocale, type RegionSettings } from "@/lib/region";
 
 export type StoreData = {
 	accounts: Account[];
 	groupedCategories: GroupedCategory[];
+	region: RegionSettings;
 };
 
 const StoreContext = createContext<StoreData | undefined>(undefined);
@@ -21,6 +23,7 @@ export default function StoreProvider({
 	children: ReactNode;
 	initialData: StoreData;
 }) {
+	applyMoneyLocale(initialData.region.currency);
 	return (
 		<StoreContext.Provider value={initialData}>
 			{children}

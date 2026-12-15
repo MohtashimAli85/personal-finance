@@ -1,4 +1,4 @@
-import { monthText, rupees, type ToolInput } from "./tool-format";
+import { amount, monthText, type ToolInput } from "./tool-format";
 
 type Row = { label: string; value: string; money?: boolean };
 
@@ -16,7 +16,7 @@ export function proposalRows(name: string, input: ToolInput): Row[] {
 		case "createSavingsGoal":
 			return [
 				{ label: "Goal", value: String(input.name ?? "-") },
-				{ label: "Target", value: rupees(input.targetAmount), money: true },
+				{ label: "Target", value: amount(input.targetAmount), money: true },
 				{
 					label: "By",
 					value: input.targetMonth
@@ -42,7 +42,7 @@ export function proposalRows(name: string, input: ToolInput): Row[] {
 				}),
 				...optional(input.targetAmount !== undefined, {
 					label: "Target",
-					value: rupees(input.targetAmount),
+					value: amount(input.targetAmount),
 					money: true,
 				}),
 				...optional(input.targetMonth, {
@@ -60,7 +60,7 @@ export function proposalRows(name: string, input: ToolInput): Row[] {
 				{ label: "Month", value: monthText(input.month) },
 				{
 					label: "Budgeted amount",
-					value: rupees(input.amount),
+					value: amount(input.amount),
 					money: true,
 				},
 			];

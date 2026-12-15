@@ -244,7 +244,13 @@ async function seedBankTransactions() {
 
 	await db
 		.insert(app_settings)
-		.values({ key: "mail_email", value: "you@example.com" })
+		.values([
+			{ key: "mail_email", value: "you@example.com" },
+			{
+				key: "onboarding_completed_at",
+				value: "2026-01-01T00:00:00.000Z",
+			},
+		])
 		.onConflictDoNothing()
 		.run();
 

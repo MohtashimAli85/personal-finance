@@ -54,6 +54,7 @@ export default function ChatComposer({
 }) {
 	return (
 		<form
+			data-tour="chat-composer"
 			className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-2 pt-2"
 			onSubmit={onSubmit}
 		>

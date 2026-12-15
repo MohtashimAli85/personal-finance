@@ -4,6 +4,12 @@ import { db, type Executor, withTransaction } from "@/lib/db";
 import { app_settings } from "@/lib/db/schema";
 import type { Profile } from "@/lib/profile-schema";
 import {
+	applyMoneyLocale,
+	REGIONS,
+	type Region,
+	type RegionSettings,
+} from "@/lib/region";
+import {
 	canStoreSecrets,
 	deleteSecret,
 	getSecret,
@@ -120,4 +126,41 @@ export async function storeProfile(profile: Profile) {
 			await setSetting(key, value, tx);
 		}
 	});
+}
+
+const REGION_KEY = "region";
+const CURRENCY_KEY = "currency";
+const ONBOARDING_KEY = "onboarding_completed_at";
+
+export async function getRegionSettings(
+	executor: Executor = db,
+): Promise<RegionSettings> {
+	const rows = await executor
+		.select({ key: app_settings.key, value: app_settings.value })
+		.from(app_settings)
+		.where(
+			inArray(app_settings.key, [REGION_KEY, CURRENCY_KEY, ONBOARDING_KEY]),
+		)
+		.all();
+	const values = new Map(rows.map((row) => [row.key, row.value]));
+	return {
+		region: REGIONS.find((value) => value === values.get(REGION_KEY)) ?? null,
+		currency: values.get(CURRENCY_KEY) ?? null,
+		onboardingDone: values.has(ONBOARDING_KEY),
+	};
+}
+
+export async function storeOnboarding(input: {
+	region: Region | null;
+	currency: string | null;
+}) {
+	const { region, currency } = input;
+	await withTransaction(async (tx) => {
+		if (region && currency) {
+			await setSetting(REGION_KEY, region, tx);
+			await setSetting(CURRENCY_KEY, currency, tx);
+		}
+		await setSetting(ONBOARDING_KEY, new Date().toISOString(), tx);
+	});
+	if (currency) applyMoneyLocale(currency);
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useState } from "react";
 import { listChatsAction } from "@/app/actions/chat/mutations";
+import { TourHelpButton } from "@/components/tour/tour-help-button";
 import { Button } from "@/components/ui/button";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import type { ChatSummary } from "@/lib/chat";
@@ -53,7 +54,7 @@ export default function ChatShell({
 					</nav>
 				</aside>
 				<div className="flex min-h-0 min-w-0 flex-1 flex-col">
-					<div className="md:hidden">
+					<div className="flex items-center justify-between gap-1 md:hidden">
 						<ResponsiveSheet
 							open={history.open}
 							onOpenChange={history.setOpen}
@@ -62,7 +63,7 @@ export default function ChatShell({
 							contentClassName="sm:max-w-sm"
 							bodyClassName="flex flex-col gap-4 px-4 pb-4"
 							trigger={
-								<Button variant="ghost" size="sm">
+								<Button variant="ghost" size="sm" data-tour="chat-history">
 									<History /> History
 								</Button>
 							}
@@ -72,6 +73,7 @@ export default function ChatShell({
 								{chatList}
 							</nav>
 						</ResponsiveSheet>
+						<TourHelpButton />
 					</div>
 					{children}
 				</div>

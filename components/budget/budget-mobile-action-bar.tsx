@@ -49,6 +49,7 @@ export default function BudgetMobileActionBar({
 						variant="outline"
 						className="h-11 min-h-11 min-w-0 px-2 font-semibold"
 						aria-label="Choose month"
+						data-tour="budget-month"
 						onClick={() => setMonthOpen(true)}
 					>
 						<span className="truncate">
@@ -71,6 +72,7 @@ export default function BudgetMobileActionBar({
 						size="icon"
 						className="size-11 min-h-11 min-w-11"
 						aria-label="Budget menu"
+						data-tour="budget-menu"
 						onClick={() => setMenuOpen(true)}
 					>
 						<Menu className="size-4" />

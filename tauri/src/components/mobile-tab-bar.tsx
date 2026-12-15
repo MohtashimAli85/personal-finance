@@ -1,8 +1,8 @@
 import {
+	Ellipsis,
 	LayoutDashboard,
 	Plus,
 	ReceiptText,
-	Settings,
 	Wallet,
 } from "lucide-react";
 import Link from "next/link";
@@ -101,6 +101,7 @@ export function MobileTabBar({ onAdd }: { onAdd: () => void }) {
 					onClick={onAdd}
 					className="flex min-h-11 min-w-11 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-[11px] text-muted-foreground"
 					aria-label="Add transaction"
+					data-tour="quick-add"
 				>
 					<span className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
 						<Plus className="size-5" />
@@ -127,6 +128,7 @@ export function MobileTabBar({ onAdd }: { onAdd: () => void }) {
 				})}
 				<Link
 					href="/settings"
+					data-tour="more-tab"
 					className={cn(
 						"relative flex min-h-11 min-w-11 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-[11px]",
 						isSettingsActive(pathname)
@@ -136,12 +138,12 @@ export function MobileTabBar({ onAdd }: { onAdd: () => void }) {
 					aria-current={pathname.startsWith("/settings") ? "page" : undefined}
 				>
 					<span className="relative">
-						<Settings className="size-5" />
+						<Ellipsis className="size-5" />
 						{pendingCount > 0 && (
 							<span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-destructive" />
 						)}
 					</span>
-					<span>Settings</span>
+					<span>More</span>
 				</Link>
 			</div>
 		</nav>

@@ -1,6 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import { createTestDb } from "./db-test-utils";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, refresh: () => {} }));
@@ -99,6 +107,21 @@ describe("finance snapshot", () => {
 		expect(snapshot).toContain("- Groceries Test: 40,000");
 		expect(snapshot).toContain("SAVINGS GOALS:\nNone yet.");
 		expect(snapshot).not.toMatch(/\d{7,}/);
+	});
+});
+
+describe("currency", () => {
+	afterEach(async () => {
+		const money = await import("@/lib/money");
+		money.setMoneyLocale("en-US");
+	});
+
+	it("uses PKR until a currency is saved, then the saved one", async () => {
+		expect(await context.buildFinanceSnapshot()).toContain("Currency: PKR.");
+		const settings = await import("@/lib/settings");
+		await settings.storeOnboarding({ region: "intl", currency: "USD" });
+		expect(await context.buildFinanceSnapshot()).toContain("Currency: USD.");
+		await ctx.db.delete(ctx.schema.app_settings).run();
 	});
 });
 

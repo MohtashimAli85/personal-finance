@@ -19,6 +19,7 @@ export default function BudgetMobileToBudget({ view }: { view: BudgetView }) {
 			<button
 				type="button"
 				onClick={() => setOpen(true)}
+				data-tour="left-to-plan-banner"
 				className={cn(
 					"flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left",
 					over && "border-destructive/40 bg-destructive/10",
@@ -26,7 +27,7 @@ export default function BudgetMobileToBudget({ view }: { view: BudgetView }) {
 				)}
 			>
 				<span className="text-sm text-muted-foreground">
-					{over ? "Overbudgeted" : "Ready to assign"}
+					{over ? "Planned too much" : "Left to plan"}
 				</span>
 				<Money
 					value={view.toBudget}
@@ -39,13 +40,13 @@ export default function BudgetMobileToBudget({ view }: { view: BudgetView }) {
 			<ResponsiveSheet
 				open={open}
 				onOpenChange={setOpen}
-				title={over ? "Overbudgeted" : "Ready to assign"}
-				description="How much is available to budget this month."
+				title={over ? "Planned too much" : "Left to plan"}
+				description="Money you haven't given a job yet this month."
 			>
 				<div className="space-y-4 py-2">
 					<div className="flex items-baseline justify-between gap-3">
 						<span className="text-sm text-muted-foreground">
-							{over ? "Overbudgeted" : "To budget"}
+							{over ? "Planned too much" : "Left to plan"}
 						</span>
 						<Money
 							value={view.toBudget}

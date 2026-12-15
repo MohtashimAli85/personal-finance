@@ -15,6 +15,8 @@ import AppearanceSetting from "@/components/settings/appearance-setting";
 import ProfileCard from "@/components/settings/profile-card";
 import ProviderCard from "@/components/settings/provider-card";
 import { PROVIDERS } from "@/components/settings/providers";
+import RegionSetting from "@/components/settings/region-setting";
+import { ResetTipsButton } from "@/components/settings/reset-tips-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -36,6 +38,12 @@ export default function SettingsPage() {
 	const isMobile = useIsMobile();
 
 	const sections = [
+		{
+			id: "region",
+			title: "Region and currency",
+			description: "Sets the currency and how numbers are grouped.",
+			content: <RegionSetting />,
+		},
 		{
 			id: "profile",
 			title: "Profile",
@@ -101,6 +109,16 @@ export default function SettingsPage() {
 			description: "Wipe everything and start fresh.",
 			content: <EraseAllData />,
 		},
+		...(isMobile
+			? [
+					{
+						id: "tips",
+						title: "Tips",
+						description: "See the guided tips on each screen again.",
+						content: <ResetTipsButton />,
+					},
+				]
+			: []),
 	];
 
 	const laterStep = (
@@ -150,7 +168,7 @@ export default function SettingsPage() {
 					className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground"
 				>
 					<ArrowLeft className="size-4" />
-					Settings
+					More
 				</Link>
 				<PageHeader title={active.title} description={active.description} />
 				{active.content}
@@ -160,8 +178,11 @@ export default function SettingsPage() {
 
 	return (
 		<PageContainer className="gap-3">
-			<PageHeader title="Settings" />
+			<PageHeader title="More" />
 			<MobileSettingsGoTo />
+			<h2 className="px-1 pt-2 text-sm font-medium tracking-wide text-muted-foreground uppercase">
+				Settings
+			</h2>
 			<Card className="gap-0 py-1">
 				{sections.map((item) => (
 					<DashboardMobileRow
@@ -170,6 +191,7 @@ export default function SettingsPage() {
 						labelClassName="text-base font-medium text-foreground"
 						value={null}
 						href={`/settings/${item.id}`}
+						tourId={`settings-${item.id}`}
 						action={<ChevronRight className="size-4 text-muted-foreground" />}
 					/>
 				))}

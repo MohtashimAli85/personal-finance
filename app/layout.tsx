@@ -3,6 +3,7 @@ import { Figtree, Geist, Geist_Mono, Raleway } from "next/font/google";
 import { cookies } from "next/headers";
 import { ThemeProvider } from "next-themes";
 import AppHeader from "@/components/header/app-header";
+import Onboarding from "@/components/onboarding/onboarding";
 import AppSidebar from "@/components/sidebar/app-sidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
@@ -10,6 +11,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import StoreProvider from "@/context/store-context";
 import { getAccounts } from "@/lib/account";
 import { getGroupedCategories } from "@/lib/category";
+import { getRegionSettings } from "@/lib/settings";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -45,6 +47,7 @@ export default async function RootLayout({
 	const sidebarOpen = (await cookies()).get("sidebar_state")?.value !== "false";
 	const accounts = await getAccounts();
 	const groupedCategories = await getGroupedCategories();
+	const region = await getRegionSettings();
 	return (
 		<html
 			lang="en"
@@ -66,7 +69,7 @@ export default async function RootLayout({
 					enableSystem
 					disableTransitionOnChange
 				>
-					<StoreProvider initialData={{ accounts, groupedCategories }}>
+					<StoreProvider initialData={{ accounts, groupedCategories, region }}>
 						<TooltipProvider>
 							<SidebarProvider defaultOpen={sidebarOpen}>
 								<AppSidebar />
@@ -77,6 +80,7 @@ export default async function RootLayout({
 									</div>
 								</SidebarInset>
 							</SidebarProvider>
+							<Onboarding />
 						</TooltipProvider>
 						<Toaster position="bottom-right" />
 					</StoreProvider>

@@ -122,7 +122,7 @@ export default function DashboardScreen({
 					/>
 				</div>
 				<StatCard
-					label="To budget"
+					label="Left to plan"
 					value={budget.toBudget}
 					icon={Wallet}
 					href="/budget"
@@ -131,7 +131,7 @@ export default function DashboardScreen({
 					}
 					footer={
 						budget.toBudget < 0 ? (
-							"Overbudgeted, move money to cover it"
+							"Planned too much, move money to cover it"
 						) : (
 							<>
 								Budgeted <Money value={budget.budgeted} /> in {monthName}

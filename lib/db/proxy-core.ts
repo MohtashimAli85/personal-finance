@@ -6,10 +6,16 @@ type Method = "run" | "all" | "get" | "values";
 
 export type ProxyExecResult = { rows: unknown };
 
-export function createProxyDriver(sqlite: Database.Database) {
+export function createProxyDriver(
+	sqlite: Database.Database,
+	{ txTimeoutMs = 30_000 }: { txTimeoutMs?: number } = {},
+) {
 	let activeTx: number | null = null;
 	let nextTxId = 1;
 	let idleWaiters: Array<() => void> = [];
+	let txTimer: ReturnType<typeof setTimeout> | null = null;
+	let firstSql: string | null = null;
+	let lastSql: string | null = null;
 
 	function whenIdle(): Promise<void> {
 		if (activeTx === null) return Promise.resolve();
@@ -22,6 +28,39 @@ export function createProxyDriver(sqlite: Database.Database) {
 		const waiters = idleWaiters;
 		idleWaiters = [];
 		for (const waiter of waiters) waiter();
+	}
+
+	function clearTxTimer() {
+		if (txTimer !== null) clearTimeout(txTimer);
+		txTimer = null;
+	}
+
+	function resetTxSql() {
+		firstSql = null;
+		lastSql = null;
+	}
+
+	function touchTx(txId: number) {
+		clearTxTimer();
+		const timer = setTimeout(() => expireTx(txId), txTimeoutMs);
+		timer.unref?.();
+		txTimer = timer;
+	}
+
+	function expireTx(txId: number) {
+		if (txId !== activeTx) return;
+		const first = firstSql;
+		const last = lastSql;
+		try {
+			sqlite.exec("ROLLBACK");
+		} catch {}
+		activeTx = null;
+		txTimer = null;
+		resetTxSql();
+		flushIdle();
+		console.warn(
+			`[db] rolled back transaction ${txId} after ${txTimeoutMs}ms without activity; first: ${first?.slice(0, 160) ?? "none"}; last: ${last?.slice(0, 160) ?? "none"}`,
+		);
 	}
 
 	function bind(params: unknown[]) {
@@ -58,6 +97,9 @@ export function createProxyDriver(sqlite: Database.Database) {
 	): Promise<{ rows: never }> {
 		if (txId !== undefined) {
 			if (txId !== activeTx) throw new Error(`unknown transaction ${txId}`);
+			touchTx(txId);
+			firstSql ??= sql;
+			lastSql = sql;
 			return runStatement(sql, params, method) as { rows: never };
 		}
 		await whenIdle();
@@ -69,13 +111,17 @@ export function createProxyDriver(sqlite: Database.Database) {
 		sqlite.exec("BEGIN IMMEDIATE");
 		const id = nextTxId++;
 		activeTx = id;
+		resetTxSql();
+		touchTx(id);
 		return id;
 	}
 
 	function commit(txId: number) {
 		if (txId !== activeTx) throw new Error(`unknown transaction ${txId}`);
 		sqlite.exec("COMMIT");
+		clearTxTimer();
 		activeTx = null;
+		resetTxSql();
 		flushIdle();
 	}
 
@@ -84,7 +130,9 @@ export function createProxyDriver(sqlite: Database.Database) {
 		try {
 			sqlite.exec("ROLLBACK");
 		} catch {}
+		clearTxTimer();
 		activeTx = null;
+		resetTxSql();
 		flushIdle();
 	}
 

@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { formatMoney, fromCents, sumCents, toCents } from "@/lib/money";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+	formatCompactMoney,
+	formatMoney,
+	fromCents,
+	setMoneyLocale,
+	sumCents,
+	toCents,
+} from "@/lib/money";
 
 describe("toCents", () => {
 	it("converts a decimal rupee value to integer cents", () => {
@@ -63,5 +70,21 @@ describe("formatMoney", () => {
 		expect(formatMoney(15050, { currency: "USD", locale: "en-US" })).toBe(
 			"$151",
 		);
+	});
+});
+
+describe("money locale", () => {
+	afterEach(() => setMoneyLocale("en-US"));
+
+	it("groups lakh and crore with en-IN", () => {
+		setMoneyLocale("en-IN");
+		expect(formatMoney(1234567850)).toBe("1,23,45,678.5");
+		expect(formatCompactMoney(23456789)).toBe("2.3Cr");
+	});
+
+	it("groups thousands and millions with en-US by default", () => {
+		setMoneyLocale("en-US");
+		expect(formatMoney(1234567850)).toBe("12,345,678.5");
+		expect(formatCompactMoney(23456789)).toBe("23.5M");
 	});
 });

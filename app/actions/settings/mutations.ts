@@ -23,10 +23,17 @@ import { serverAction } from "@/lib/server-action";
 import { UserError } from "@/lib/user-error";
 
 import { clearApiKey, saveApiKey } from "./key-mutations";
+import { completeOnboarding } from "./onboarding-mutations";
 import { saveProfile } from "./profile-mutations";
 import { testAiConnection } from "./test-connection";
 
-export { clearApiKey, saveApiKey, saveProfile, testAiConnection };
+export {
+	clearApiKey,
+	completeOnboarding,
+	saveApiKey,
+	saveProfile,
+	testAiConnection,
+};
 
 export type ActualPreviewResult =
 	| { success: true; preview: ActualPreview }

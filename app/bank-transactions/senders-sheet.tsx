@@ -32,7 +32,7 @@ export default function SendersSheet({
 			contentClassName="sm:max-w-md"
 			bodyClassName="px-4 pb-6"
 			trigger={
-				<Button variant="outline">
+				<Button variant="outline" data-tour="bank-senders">
 					<Settings2 />
 					<span className="max-sm:sr-only">Senders</span>
 				</Button>

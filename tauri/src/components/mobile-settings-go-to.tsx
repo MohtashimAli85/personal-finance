@@ -61,7 +61,7 @@ export function MobileSettingsGoTo() {
 			data-mobile-settings-go-to
 			className="overflow-hidden rounded-xl border bg-card"
 		>
-			<div className="divide-y">
+			<div className="divide-y" data-tour="more-go-to">
 				{destinations.map((item) => (
 					<Row
 						key={item.href}
@@ -71,7 +71,10 @@ export function MobileSettingsGoTo() {
 					/>
 				))}
 			</div>
-			<div className="border-t px-4 pt-4 pb-2 text-sm font-medium tracking-wide text-muted-foreground uppercase md:text-xs">
+			<div
+				data-tour="more-accounts"
+				className="border-t px-4 pt-4 pb-2 text-sm font-medium tracking-wide text-muted-foreground uppercase md:text-xs"
+			>
 				Accounts
 			</div>
 			<div className="divide-y border-t">
@@ -108,6 +111,7 @@ export function MobileSettingsGoTo() {
 			<div className="divide-y border-t">
 				<label
 					htmlFor="mobile-hide-amounts"
+					data-tour="more-hide-amounts"
 					className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm"
 				>
 					<span className="flex-1 font-medium">Hide amounts</span>

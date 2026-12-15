@@ -9,6 +9,8 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { chromium } from "playwright-core";
+import { tourSeenKey } from "../../lib/tours/seen";
+import { TOUR_IDS, type TourId } from "../../lib/tours/types";
 import { SEED_NOW } from "../dev-bridge/seed-date";
 import {
 	type AuditFinding,
@@ -38,6 +40,11 @@ const shiftDateToSeed = `(() => {
 			key === "now" ? () => RealDate.now() + offset : Reflect.get(target, key, receiver),
 	});
 })();`;
+
+const suppressTours = (keys: string[]) => {
+	if (localStorage.getItem("pf:e2e:tours") === "on") return;
+	for (const key of keys) localStorage.setItem(key, "1");
+};
 
 const repoRoot = path.resolve(here, "../..");
 const outputDir = path.resolve(here, "../e2e-output");
@@ -291,6 +298,11 @@ async function main() {
 					env: { ...process.env },
 				},
 			);
+			const bridgeLog = fs.createWriteStream(
+				path.join(outputDir, `bridge-${label}.log`),
+			);
+			bridge.stdout?.on("data", (chunk) => bridgeLog.write(chunk));
+			bridge.stderr?.on("data", (chunk) => bridgeLog.write(chunk));
 			bridgeInfo = await waitForBridge(bridge);
 			record(`${label} bridge starts`, true, bridgeInfo.url);
 
@@ -312,8 +324,11 @@ async function main() {
 					env: { ...process.env, VITE_DEV_BRIDGE_URL: bridgeInfo.url },
 				},
 			);
-			vite.stdout?.on("data", () => {});
-			vite.stderr?.on("data", () => {});
+			const viteLog = fs.createWriteStream(
+				path.join(outputDir, `vite-${label}.log`),
+			);
+			vite.stdout?.pipe(viteLog);
+			vite.stderr?.pipe(viteLog);
 			viteUrl = `http://127.0.0.1:${vitePort}`;
 			await waitForHttp(viteUrl, 90000);
 			record(`${label} vite starts`, true, viteUrl);
@@ -329,6 +344,7 @@ async function main() {
 				args: ["--headless=new"],
 			});
 			await context.addInitScript({ content: shiftDateToSeed });
+			await context.addInitScript(suppressTours, TOUR_IDS.map(tourSeenKey));
 			page = context.pages()[0] ?? (await context.newPage());
 			resetTracking();
 			attachTracking(page);
@@ -336,14 +352,17 @@ async function main() {
 
 		await startEnv("primary");
 
-		const dbQuery = async (sql: string): Promise<unknown[][]> => {
+		const dbQuery = async (
+			sql: string,
+			method: "all" | "run" = "all",
+		): Promise<unknown[][]> => {
 			for (let attempt = 0; attempt < 100; attempt++) {
 				const res = await fetch(`${bridgeInfo.url}/invoke`, {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({
 						cmd: "db_exec",
-						args: { sql, params: [], method: "all" },
+						args: { sql, params: [], method },
 					}),
 				});
 				const data = (await res.json()) as {
@@ -1002,7 +1021,7 @@ async function main() {
 				{ timeout: 60000 },
 			);
 			const toBudgetBefore = await page
-				.locator("button", { hasText: /To budget|Overbudgeted/ })
+				.locator("button", { hasText: /Left to plan|Planned too much/ })
 				.first()
 				.textContent();
 			const budgetedHeaderBefore = await page
@@ -1016,7 +1035,7 @@ async function main() {
 			await page.waitForFunction(
 				(prev) => {
 					const btn = Array.from(document.querySelectorAll("button")).find(
-						(b) => /To budget|Overbudgeted/.test(b.textContent ?? ""),
+						(b) => /Left to plan|Planned too much/.test(b.textContent ?? ""),
 					);
 					return (btn?.textContent ?? "") !== prev;
 				},
@@ -1025,7 +1044,7 @@ async function main() {
 			);
 			await delay(500);
 			const toBudgetAfter = await page
-				.locator("button", { hasText: /To budget|Overbudgeted/ })
+				.locator("button", { hasText: /Left to plan|Planned too much/ })
 				.first()
 				.textContent();
 			const budgetedHeaderAfter = await page
@@ -1556,13 +1575,13 @@ async function main() {
 			await page.waitForFunction(
 				() =>
 					document.body.textContent?.includes("Net worth") &&
-					document.body.textContent?.includes("To budget"),
+					document.body.textContent?.includes("Left to plan"),
 				{ timeout: 60000 },
 			);
 			const body = (await page.locator("body").textContent()) ?? "";
 			const hasCards =
 				body.includes("Net worth") &&
-				body.includes("To budget") &&
+				body.includes("Left to plan") &&
 				body.includes("Income") &&
 				body.includes("Spent");
 			const hasSeededNumber = body.includes("5,000") || body.includes("5000");
@@ -1901,7 +1920,10 @@ async function main() {
 					"e.g. Be blunt, keep it short, use Roman Urdu sometimes.",
 				)
 				.fill("Be concise.");
-			await page.getByRole("button", { name: "Save" }).first().click();
+			await page
+				.getByRole("button", { name: "Save", exact: true })
+				.first()
+				.click();
 			await page.waitForFunction(
 				() =>
 					document.body.textContent?.includes(
@@ -2204,6 +2226,28 @@ async function main() {
 			);
 		}
 
+		try {
+			const whereDialog = page.getByRole("dialog", {
+				name: "Where do you live?",
+			});
+			await whereDialog.waitFor({ timeout: 15000 });
+			await whereDialog
+				.getByRole("button", { name: "Skip", exact: true })
+				.click();
+			await whereDialog.waitFor({ state: "hidden" });
+			record(
+				"import from desktop app asks where you live, Skip closes it",
+				true,
+			);
+		} catch (error) {
+			await screenshot("import-where-you-live-fail.png");
+			record(
+				"import from desktop app asks where you live, Skip closes it",
+				false,
+				String(error),
+			);
+		}
+
 		// Scenario: backup then erase then restore returns the same transaction count and balances
 		try {
 			resetTracking();
@@ -2252,6 +2296,16 @@ async function main() {
 				() => (document.body.textContent ?? "").includes("All data erased."),
 				{ timeout: 30000 },
 			);
+			const onboardingDialog = page.getByRole("dialog", {
+				name: /^(Welcome|Where do you live\?)$/,
+			});
+			await onboardingDialog.waitFor({ timeout: 3000 }).catch(() => {});
+			if (await onboardingDialog.isVisible()) {
+				await onboardingDialog
+					.getByRole("button", { name: "Skip", exact: true })
+					.click();
+				await onboardingDialog.waitFor({ state: "hidden" });
+			}
 			const countAfterErase = await dbQuery(
 				"SELECT count(*) FROM transactions",
 			);
@@ -3113,6 +3167,11 @@ async function main() {
 		let mobileContext:
 			| Awaited<ReturnType<typeof chromium.launchPersistentContext>>
 			| undefined;
+		const mobilePageErrors: string[] = [];
+		const mobileConsoleErrors: string[] = [];
+		const mobileBadResponses: string[] = [];
+		const mobilePending = new Map<object, string>();
+		let bridgeResponds: boolean | string | undefined;
 		try {
 			const mobileUserDataDir = fs.mkdtempSync(
 				path.join(os.tmpdir(), "pf-e2e-mobile-"),
@@ -3133,6 +3192,10 @@ async function main() {
 					target: unknown,
 				) => target;
 			});
+			await mobileContext.addInitScript(
+				suppressTours,
+				TOUR_IDS.map(tourSeenKey),
+			);
 			const mobilePage =
 				mobileContext.pages()[0] ?? (await mobileContext.newPage());
 			await mobilePage.evaluate(() => {
@@ -3140,7 +3203,6 @@ async function main() {
 					target: unknown,
 				) => target;
 			});
-			const mobilePageErrors: string[] = [];
 			const mobileFailedRequests: string[] = [];
 			mobilePage.on("pageerror", (error) =>
 				mobilePageErrors.push(String(error)),
@@ -3158,6 +3220,31 @@ async function main() {
 				const errorText = request.failure()?.errorText ?? "failed";
 				if (errorText === "net::ERR_ABORTED") return;
 				mobileFailedRequests.push(`${errorText} ${url}`);
+			});
+			mobilePage.on("request", (request) =>
+				mobilePending.set(
+					request,
+					`${request.method()} ${request.url()} ${request.postData()?.slice(0, 200) ?? ""}`,
+				),
+			);
+			mobilePage.on("requestfinished", (request) =>
+				mobilePending.delete(request),
+			);
+			mobilePage.on("requestfailed", (request) =>
+				mobilePending.delete(request),
+			);
+			mobilePage.on("console", (msg) => {
+				if (msg.type() === "error")
+					mobileConsoleErrors.push(
+						`${msg.text().slice(0, 300)} @ ${msg.location().url}`,
+					);
+			});
+			mobilePage.on("response", (response) => {
+				if (
+					response.status() >= 400 &&
+					response.url().startsWith("http://127.0.0.1")
+				)
+					mobileBadResponses.push(`${response.status()} ${response.url()}`);
 			});
 			const mobileTrackingIssues = () => [
 				...mobilePageErrors.map((error) => `pageerror: ${error}`),
@@ -3198,13 +3285,21 @@ async function main() {
 						waitUntil: "load",
 						timeout: 60000,
 					});
+					await mobilePage
+						.locator('nav[aria-label="Mobile navigation"]')
+						.waitFor({ timeout: 15000 })
+						.catch(() => {});
 					await mobilePage.reload({ waitUntil: "load", timeout: 60000 });
 					await mobilePage.evaluate(() => {
 						if (document.activeElement instanceof HTMLElement) {
 							document.activeElement.blur();
 						}
 					});
-					await mobilePage.waitForTimeout(400);
+					await mobilePage
+						.locator('nav[aria-label="Mobile navigation"]')
+						.waitFor({ timeout: 15000 })
+						.catch(() => {});
+					await mobilePage.waitForTimeout(300);
 					const routeName = route === "/" ? "dashboard" : route.slice(1);
 					const scrollWidth = await mobilePage.evaluate(() => ({
 						scrollWidth: document.documentElement.scrollWidth,
@@ -3216,6 +3311,42 @@ async function main() {
 						.locator('nav[aria-label="Mobile navigation"]')
 						.isVisible()
 						.catch(() => false);
+					const probeBridge = () =>
+						fetch(`${bridgeInfo.url}/invoke`, {
+							method: "POST",
+							headers: { "Content-Type": "application/json" },
+							body: JSON.stringify({
+								cmd: "db_exec",
+								args: { sql: "SELECT 1", params: [], method: "all" },
+							}),
+							signal: AbortSignal.timeout(5000),
+						})
+							.then(async (res) => {
+								const data = (await res.json()) as {
+									ok?: boolean;
+									waiting?: boolean;
+								};
+								if (data.waiting) return "waiting";
+								return data.ok === true;
+							})
+							.catch((error) => String(error));
+					if (!tabBarVisible && bridgeResponds === undefined)
+						bridgeResponds = await probeBridge();
+					const diagnostic = tabBarVisible
+						? undefined
+						: {
+								rootChildren: await mobilePage.evaluate(
+									() =>
+										document.getElementById("root")?.childElementCount ?? -1,
+								),
+								url: mobilePage.url(),
+								consoleErrors: mobileConsoleErrors.slice(-5),
+								badResponses: mobileBadResponses.slice(-5),
+								pageErrors: mobilePageErrors.slice(-5),
+								pending: [...mobilePending.values()].slice(0, 10),
+								bridgeResponds,
+							};
+					if (diagnostic) console.log(JSON.stringify(diagnostic));
 					const tabSizes = await mobilePage.$$eval(
 						'nav[aria-label="Mobile navigation"] a, nav[aria-label="Mobile navigation"] button',
 						(els) =>
@@ -3247,7 +3378,12 @@ async function main() {
 						noHorizontalScroll && tabBarVisible && smallTabs.length === 0,
 						noHorizontalScroll && tabBarVisible && smallTabs.length === 0
 							? `tabs=${tabSizes.length}`
-							: JSON.stringify({ scrollWidth, tabBarVisible, smallTabs }),
+							: JSON.stringify({
+									scrollWidth,
+									tabBarVisible,
+									smallTabs,
+									diagnostic,
+								}),
 					);
 				}
 			}
@@ -3292,7 +3428,7 @@ async function main() {
 
 			await mobilePage
 				.locator('nav[aria-label="Mobile navigation"]')
-				.getByRole("link", { name: "Settings" })
+				.getByRole("link", { name: "More" })
 				.click();
 			await mobilePage.waitForFunction(
 				() => window.location.pathname.startsWith("/settings"),
@@ -3336,7 +3472,7 @@ async function main() {
 				tabNames.some((t) => t.includes("Budget")) &&
 				tabNames.some((t) => t.includes("Add transaction")) &&
 				tabNames.some((t) => t.includes("Transactions")) &&
-				tabNames.some((t) => t.includes("Settings"));
+				tabNames.some((t) => t.includes("More"));
 			record(
 				"mobile bottom bar has the five expected tabs",
 				hasExpectedTabs && tabItems.every((t) => t.w >= 44 && t.h >= 44),
@@ -3985,7 +4121,7 @@ async function main() {
 			const readToBudget = async () =>
 				(
 					await mobilePage
-						.getByRole("button", { name: /Ready to assign|Overbudgeted/ })
+						.getByRole("button", { name: /Left to plan|Planned too much/ })
 						.first()
 						.textContent()
 				)
@@ -4079,7 +4215,8 @@ async function main() {
 					await mobilePage.waitForFunction(
 						(prev) => {
 							const btn = Array.from(document.querySelectorAll("button")).find(
-								(b) => /Ready to assign|Overbudgeted/.test(b.textContent ?? ""),
+								(b) =>
+									/Left to plan|Planned too much/.test(b.textContent ?? ""),
 							);
 							return (
 								(btn?.textContent?.replace(/\s+/g, " ").trim() ?? "") !== prev
@@ -4363,7 +4500,7 @@ async function main() {
 
 			await m2Scenario("m2 To budget drawer", async () => {
 				await mobilePage
-					.getByRole("button", { name: /Ready to assign|Overbudgeted/ })
+					.getByRole("button", { name: /Left to plan|Planned too much/ })
 					.first()
 					.click();
 				await mobilePage.waitForFunction(
@@ -4385,7 +4522,7 @@ async function main() {
 						name: "to-budget",
 						open: async () => {
 							await mobilePage
-								.getByRole("button", { name: /Ready to assign|Overbudgeted/ })
+								.getByRole("button", { name: /Left to plan|Planned too much/ })
 								.first()
 								.click();
 						},
@@ -5121,7 +5258,7 @@ async function main() {
 			await auditSheet("budget-to-budget-drawer", async () => {
 				await gotoBudget();
 				await mobilePage
-					.getByRole("button", { name: /Ready to assign|Overbudgeted/ })
+					.getByRole("button", { name: /Left to plan|Planned too much/ })
 					.first()
 					.click();
 				await mobilePage.waitForSelector('[data-slot="drawer-content"]', {
@@ -5287,10 +5424,370 @@ async function main() {
 				}
 			}
 
+			// Scenario: phone tours auto-start, step through, stay seen, replay, reset and lakh grouping
+			type Box = { x: number; y: number; width: number; height: number };
+			type Viewport = { width: number; height: number };
+			const phoneViewport: Viewport = { width: 390, height: 844 };
+			const narrowViewport: Viewport = { width: 360, height: 740 };
+			const tourKeys = TOUR_IDS.map(tourSeenKey);
+			const tourPaths: Record<TourId, string> = {
+				dashboard: "/",
+				budget: "/budget",
+				transactions: "/transactions",
+				"bank-transactions": "/bank-transactions",
+				goals: "/goals",
+				chat: "/chat",
+				more: "/settings",
+			};
+			const tourPopover = mobilePage.locator(".driver-popover.pf-tour");
+			const replayButton = mobilePage.getByRole("button", {
+				name: "Show me around this screen",
+			});
+			const gotoPage = (path: string) =>
+				mobilePage.goto(`${viteUrl}${path}`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+			const clearTourKeys = () =>
+				mobilePage.evaluate((keys) => {
+					for (const key of keys) localStorage.removeItem(key);
+				}, tourKeys);
+			const popoverGone = () =>
+				tourPopover.waitFor({ state: "hidden", timeout: 5000 }).then(
+					() => true,
+					() => false,
+				);
+			const netWorthText = () =>
+				mobilePage
+					.locator('[data-slot="card-header"]', {
+						has: mobilePage.getByText("Net worth", { exact: true }),
+					})
+					.first()
+					.locator("[data-money]")
+					.first()
+					.innerText();
+			const boxInside = (box: Box | null, viewport: Viewport) =>
+				!!box &&
+				box.x >= 0 &&
+				box.y >= 0 &&
+				box.x + box.width <= viewport.width &&
+				box.y + box.height <= viewport.height;
+			const boxesOverlap = (a: Box, b: Box) =>
+				a.x < b.x + b.width &&
+				b.x < a.x + a.width &&
+				a.y < b.y + b.height &&
+				b.y < a.y + a.height;
+
+			const runTour = async (id: TourId, viewport: Viewport, suffix = "") => {
+				const name = suffix
+					? `tour ${id} at ${viewport.width}x${viewport.height}: auto-starts and finishes`
+					: `tour ${id}: auto-starts and finishes`;
+				try {
+					await gotoPage(tourPaths[id]);
+					await tourPopover.waitFor({ timeout: 10000 });
+					const outside: string[] = [];
+					const overlaps: string[] = [];
+					let steps = 0;
+					while (steps < 10 && (await tourPopover.isVisible())) {
+						steps++;
+						await mobilePage.waitForTimeout(400);
+						await mobileScreenshot(`tour-${id}-${steps}${suffix}.png`);
+						const box = await tourPopover.boundingBox();
+						if (!boxInside(box, viewport))
+							outside.push(`step ${steps} box=${JSON.stringify(box)}`);
+						const active = mobilePage.locator(".driver-active-element");
+						const activeBox =
+							(await active.count()) > 0 ? await active.boundingBox() : null;
+						if (box && activeBox && boxesOverlap(box, activeBox))
+							overlaps.push(`step ${steps}`);
+						const progress = await tourPopover
+							.locator(".driver-popover-progress-text")
+							.innerText();
+						const [current, total] = progress.split(" of ").map(Number);
+						await tourPopover.locator(".driver-popover-next-btn").click();
+						if (current === total) {
+							await tourPopover.waitFor({ state: "hidden", timeout: 5000 });
+						} else {
+							await mobilePage
+								.waitForFunction(
+									(prev) => {
+										const text = document.querySelector(
+											".driver-popover.pf-tour .driver-popover-progress-text",
+										)?.textContent;
+										return !!text && text !== prev;
+									},
+									progress,
+									{ timeout: 5000 },
+								)
+								.catch(() => {
+									throw new Error(
+										`tour ended or stalled after step ${current} of ${total}`,
+									);
+								});
+						}
+					}
+					const finished = !(await tourPopover.isVisible());
+					record(
+						name,
+						finished && outside.length === 0,
+						`${steps} steps; overlaps: ${overlaps.join(", ") || "none"}${outside.length ? `; outside viewport: ${outside.join("; ")}` : ""}${finished ? "" : "; popover still open"}`,
+					);
+				} catch (error) {
+					await mobileScreenshot(`tour-${id}${suffix}-fail.png`).catch(
+						() => {},
+					);
+					record(name, false, String(error).slice(0, 200));
+				}
+			};
+
+			await gotoPage("/");
+			await mobilePage.evaluate((keys) => {
+				localStorage.setItem("pf:e2e:tours", "on");
+				localStorage.setItem("theme", "light");
+				for (const key of keys) localStorage.removeItem(key);
+			}, tourKeys);
+			for (const id of TOUR_IDS) await runTour(id, phoneViewport);
+
+			try {
+				await gotoPage("/");
+				await mobilePage.waitForTimeout(1500);
+				const repeated = await tourPopover.isVisible();
+				record(
+					"tour: doesn't repeat once seen",
+					!repeated,
+					`popoverVisible=${repeated}`,
+				);
+			} catch (error) {
+				await mobileScreenshot("tour-seen-fail.png").catch(() => {});
+				record(
+					"tour: doesn't repeat once seen",
+					false,
+					String(error).slice(0, 200),
+				);
+			}
+
+			try {
+				await gotoPage("/");
+				await replayButton.click();
+				await tourPopover.waitFor({ timeout: 10000 });
+				await mobilePage.keyboard.press("Escape");
+				const closed = await popoverGone();
+				record("tour: ? button replays it", closed, `closed=${closed}`);
+			} catch (error) {
+				await mobileScreenshot("tour-replay-fail.png").catch(() => {});
+				record("tour: ? button replays it", false, String(error).slice(0, 200));
+			}
+
+			let backCheck = { passed: false, detail: "" };
+			try {
+				await gotoPage("/");
+				await replayButton.click();
+				await tourPopover.waitFor({ timeout: 10000 });
+				await mobilePage.goBack();
+				await mobilePage.waitForTimeout(500);
+				const gone = !(await tourPopover.isVisible());
+				const pathname = new URL(mobilePage.url()).pathname;
+				backCheck = {
+					passed: gone && pathname === "/",
+					detail: `gone=${gone} pathname=${pathname}`,
+				};
+			} catch (error) {
+				backCheck = { passed: false, detail: String(error).slice(0, 200) };
+			}
+			if (backCheck.passed) {
+				record("tour: back button closes it", true, backCheck.detail);
+			} else {
+				results.push({
+					name: "tour: back button closes it",
+					passed: false,
+					knownGap: true,
+					detail: `KNOWN GAP: ${backCheck.detail}`,
+				});
+				console.log("GAP   tour: back button closes it");
+			}
+
+			try {
+				await gotoPage("/settings/tips");
+				await mobilePage
+					.getByRole("button", { name: "Show tips again" })
+					.click();
+				await gotoPage("/budget");
+				await tourPopover.waitFor({ timeout: 10000 });
+				await mobilePage.keyboard.press("Escape");
+				record(
+					"tour: Show tips again resets them",
+					true,
+					"budget tour appeared again",
+				);
+			} catch (error) {
+				await mobileScreenshot("tour-reset-fail.png").catch(() => {});
+				record(
+					"tour: Show tips again resets them",
+					false,
+					String(error).slice(0, 200),
+				);
+			}
+
+			try {
+				await mobilePage.setViewportSize(narrowViewport);
+				for (const id of ["dashboard", "budget"] as const) {
+					await clearTourKeys();
+					await runTour(id, narrowViewport, "-360");
+				}
+			} finally {
+				await mobilePage.setViewportSize(phoneViewport);
+			}
+
+			try {
+				await mobilePage.evaluate((key) => {
+					localStorage.setItem("theme", "dark");
+					localStorage.removeItem(key);
+				}, tourSeenKey("dashboard"));
+				await gotoPage("/");
+				await tourPopover.waitFor({ timeout: 10000 });
+				await mobilePage.waitForTimeout(400);
+				await mobileScreenshot("tour-dashboard-1-dark.png");
+				await mobilePage.keyboard.press("Escape");
+				record("tour: dark theme popover renders", true, "dashboard tour");
+			} catch (error) {
+				await mobileScreenshot("tour-dark-fail.png").catch(() => {});
+				record(
+					"tour: dark theme popover renders",
+					false,
+					String(error).slice(0, 200),
+				);
+			} finally {
+				await mobilePage.evaluate(() => localStorage.setItem("theme", "light"));
+			}
+
+			await mobilePage.evaluate(() => localStorage.removeItem("pf:e2e:tours"));
+
+			try {
+				await gotoPage("/settings/region");
+				await mobilePage.getByRole("radio", { name: "Pakistan" }).click();
+				await mobilePage
+					.getByRole("button", { name: "Save region", exact: true })
+					.click();
+				await mobilePage.getByText("Region and currency saved").waitFor();
+				await gotoPage("/");
+				const netWorth = await netWorthText();
+				record(
+					"region: Pakistan uses lakh grouping",
+					/\d{1,2},\d{2},\d{3}/.test(netWorth),
+					`netWorth=${netWorth}`,
+				);
+			} catch (error) {
+				await mobileScreenshot("region-lakh-fail.png").catch(() => {});
+				record(
+					"region: Pakistan uses lakh grouping",
+					false,
+					String(error).slice(0, 200),
+				);
+			}
+
+			try {
+				await dbQuery(
+					"DELETE FROM app_settings WHERE key IN ('region','currency')",
+					"run",
+				);
+				await gotoPage("/");
+				const restored = await netWorthText();
+				record(
+					"region: en-US grouping is restored",
+					/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(restored.trim()),
+					`netWorth=${restored}`,
+				);
+			} catch (error) {
+				await mobileScreenshot("region-restore-fail.png").catch(() => {});
+				record(
+					"region: en-US grouping is restored",
+					false,
+					String(error).slice(0, 200),
+				);
+			}
+
 			// Empty-db audit
 			await stopEnv();
 			await startEnv("empty-ui-audit", { empty: true });
 			const uiEmptyFindings: AuditFinding[] = [];
+			// Scenario: welcome flow finishes once and stays closed
+			try {
+				for (const theme of ["light", "dark"] as const) {
+					await mobilePage.goto(`${viteUrl}/`, {
+						waitUntil: "load",
+						timeout: 60000,
+					});
+					await mobilePage
+						.getByRole("dialog", { name: "Welcome" })
+						.waitFor({ timeout: 30000 });
+					await mobilePage.evaluate(
+						(t) => localStorage.setItem("theme", t),
+						theme,
+					);
+					await mobilePage.reload({ waitUntil: "load", timeout: 60000 });
+					await mobilePage
+						.getByRole("dialog", { name: "Welcome" })
+						.waitFor({ timeout: 15000 });
+					await uiScreenshot(`welcome-${theme}.png`);
+					uiEmptyFindings.push(
+						...(await runMobileAudit(
+							mobilePage,
+							`${theme}:welcome`,
+							'[role="dialog"]',
+						)),
+					);
+					await mobilePage
+						.getByRole("button", { name: "Next", exact: true })
+						.click();
+					await mobilePage
+						.getByRole("dialog", { name: "Where do you live?" })
+						.waitFor();
+					await mobilePage
+						.getByRole("radio", { name: "Another country" })
+						.click();
+					await mobilePage
+						.getByRole("combobox", { name: "Currency" })
+						.waitFor();
+					await uiScreenshot(`welcome-region-intl-${theme}.png`);
+					await mobilePage.getByRole("radio", { name: "Pakistan" }).click();
+					await uiScreenshot(`welcome-region-${theme}.png`);
+					await mobilePage
+						.getByRole("button", { name: "Next", exact: true })
+						.click();
+					await mobilePage
+						.getByRole("dialog", { name: "How it works" })
+						.waitFor();
+					await uiScreenshot(`welcome-how-${theme}.png`);
+					if (theme === "dark") {
+						await mobilePage
+							.getByRole("button", { name: "Look around first" })
+							.click();
+						await mobilePage
+							.getByRole("dialog", { name: "How it works" })
+							.waitFor({ state: "hidden" });
+						await mobilePage.goto(`${viteUrl}/`, {
+							waitUntil: "load",
+							timeout: 60000,
+						});
+						await mobilePage.waitForTimeout(1500);
+						const reappeared = await mobilePage
+							.getByRole("dialog", { name: "Welcome" })
+							.isVisible();
+						record(
+							"welcome flow: new user finishes and it stays closed",
+							!reappeared,
+							`reappeared=${reappeared}`,
+						);
+					}
+				}
+			} catch (error) {
+				await uiScreenshot("welcome-fail.png");
+				record(
+					"welcome flow: new user finishes and it stays closed",
+					false,
+					String(error).slice(0, 200),
+				);
+			}
 			for (const theme of ["light", "dark"] as const) {
 				await mobilePage.evaluate(
 					(t) => localStorage.setItem("theme", t),
@@ -5428,7 +5925,16 @@ async function main() {
 				`${shellSmallTargets.length} small targets listed in mobile-touch-audit.json`,
 			);
 		} catch (error) {
-			record("mobile shell scenarios", false, String(error));
+			record(
+				"mobile shell scenarios",
+				false,
+				JSON.stringify({
+					error: String(error),
+					consoleErrors: mobileConsoleErrors.slice(-5),
+					badResponses: mobileBadResponses.slice(-5),
+					pageErrors: mobilePageErrors.slice(-5),
+				}),
+			);
 		} finally {
 			if (mobileContext) await mobileContext.close().catch(() => {});
 		}

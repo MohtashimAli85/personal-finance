@@ -38,7 +38,10 @@ export default function BudgetMobileGroup({
 
 	return (
 		<section className={cn(group.hidden && "opacity-50")}>
-			<div className="flex min-h-14 items-center gap-2 rounded-lg bg-muted/40 px-2">
+			<div
+				data-tour="budget-group"
+				className="flex min-h-14 items-center gap-2 rounded-lg bg-muted/40 px-2"
+			>
 				<button
 					type="button"
 					className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left"

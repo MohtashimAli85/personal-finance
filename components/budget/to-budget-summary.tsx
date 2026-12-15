@@ -29,7 +29,7 @@ export default function ToBudgetSummary({ view }: { view: BudgetView }) {
 					)}
 				>
 					<span className="text-muted-foreground">
-						{over ? "Overbudgeted" : "To budget"}
+						{over ? "Planned too much" : "Left to plan"}
 					</span>
 					<Money
 						value={view.toBudget}
