@@ -1,8 +1,7 @@
 # Mobile onboarding plan
 
-Status: built on branch `feat/mobile-onboarding` (2026-12-14), not yet
-committed or released. See "What changed from the plan" below. Project
-context: [PROJECT_STATUS](PROJECT_STATUS.md).
+Status: shipped in 0.3.7 (2026-12-15). See "What changed from the plan" below.
+Project context: [PROJECT_STATUS](PROJECT_STATUS.md).
 
 ## Why
 

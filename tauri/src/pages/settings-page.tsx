@@ -121,19 +121,6 @@ export default function SettingsPage() {
 			: []),
 	];
 
-	const laterStep = (
-		<Alert>
-			<AlertCircle />
-			<AlertTitle>Coming in a later step</AlertTitle>
-			<AlertDescription>
-				<p>
-					Actual Budget import needs Node-only code (zip, raw better-sqlite3)
-					and is not available in this app yet.
-				</p>
-			</AlertDescription>
-		</Alert>
-	);
-
 	if (!isMobile) {
 		return (
 			<PageContainer className="max-w-2xl gap-10">
@@ -153,7 +140,6 @@ export default function SettingsPage() {
 						{item.content}
 					</PageSection>
 				))}
-				{laterStep}
 			</PageContainer>
 		);
 	}
@@ -196,7 +182,6 @@ export default function SettingsPage() {
 					/>
 				))}
 			</Card>
-			{laterStep}
 		</PageContainer>
 	);
 }

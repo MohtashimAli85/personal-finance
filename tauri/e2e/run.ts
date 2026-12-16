@@ -2097,7 +2097,7 @@ async function main() {
 			);
 		}
 
-		// Scenario: the later-step Alert is shown
+		// Scenario: the Actual Budget note is not shown on the Tauri settings page
 		try {
 			resetTracking();
 			await page.goto(`${viteUrl}/settings`, {
@@ -2105,24 +2105,25 @@ async function main() {
 				timeout: 60000,
 			});
 			await page.waitForFunction(
-				() => document.body.textContent?.includes("Coming in a later step"),
+				() => document.body.textContent?.includes("Backup"),
 				{ timeout: 60000 },
 			);
 			const body = (await page.locator("body").textContent()) ?? "";
 			const ok =
-				body.includes("Coming in a later step") &&
+				!body.includes("Coming in a later step") &&
+				!body.includes("Actual Budget import") &&
 				body.includes("Backup") &&
 				!body.includes("Local model, backup");
-			await screenshot("settings-later-step-alert.png");
+			await screenshot("settings-no-actual-budget-note.png");
 			record(
-				"the later-step Alert is shown",
+				"the Actual Budget note is not shown",
 				ok,
-				ok ? "alert visible" : "missing alert",
+				ok ? "no developer note" : "developer note still shown",
 			);
-			assertNoTrackingIssues("the later-step Alert is shown");
+			assertNoTrackingIssues("the Actual Budget note is not shown");
 		} catch (error) {
-			await screenshot("settings-later-step-alert-fail.png");
-			record("the later-step Alert is shown", false, String(error));
+			await screenshot("settings-no-actual-budget-note-fail.png");
+			record("the Actual Budget note is not shown", false, String(error));
 		}
 
 		// Scenario: settings phone-width screenshots in light and dark

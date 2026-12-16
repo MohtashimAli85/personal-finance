@@ -3,7 +3,7 @@
 Read this first. It says where the project is, so a new session doesn't need to
 explore the codebase again. Update it when a feature ships or a plan changes.
 
-Last updated: 2026-12-14 (v0.3.6)
+Last updated: 2026-12-16 (v0.3.7)
 
 ## What it is
 
@@ -20,13 +20,12 @@ and [tauri/README](../tauri/README.md) for the app shell, Rust side and e2e.
 - **Web version:** the Next.js app at the repo root still runs (`pnpm dev`) and
   shares all `lib/` and `components/` code with the Tauri app. Actual Budget
   import exists only here.
-- **Recent work (0.3.4 to 0.3.6):** suggest bank sender emails from the
+- **Recent work (0.3.4 to 0.3.7):** suggest bank sender emails from the
   connected Gmail, cache those suggestions and refresh them in the background,
-  and show a skeleton while scanning.
-- **In progress:** mobile onboarding (first-run welcome, region choice,
-  per-screen guided tours). Built on branch `feat/mobile-onboarding`, not yet
-  committed or released. Plan and what changed from it:
-  [MOBILE_ONBOARDING_PLAN](MOBILE_ONBOARDING_PLAN.md).
+  and show a skeleton while scanning. Mobile onboarding shipped in 0.3.7 on
+  2026-12-15: first-run welcome, region choice and per-screen guided tours.
+  Plan and what changed from it: [MOBILE_ONBOARDING_PLAN](MOBILE_ONBOARDING_PLAN.md).
+- **In progress:** nothing right now.
 
 ## Stack
 
@@ -140,6 +139,4 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
 - Tours run only on phones; desktop tours are planned for later.
 - Tour popover can cover part of a very tall highlighted card (driver.js
   #524), e.g. bank connect card, dashboard intro.
-- More page shows a developer note "Coming in a later step — Actual Budget
-  import needs Node-only code" to phone users.
 - No translations (Urdu is an open question).
