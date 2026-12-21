@@ -3,7 +3,7 @@
 Read this first. It says where the project is, so a new session doesn't need to
 explore the codebase again. Update it when a feature ships or a plan changes.
 
-Last updated: 2026-12-16 (v0.3.7)
+Last updated: 2026-12-21 (v0.1.0)
 
 ## What it is
 
@@ -16,7 +16,8 @@ and [tauri/README](../tauri/README.md) for the app shell, Rust side and e2e.
 
 - **Shipping:** Tauri app for macOS, Windows, Linux and Android (APK). The
   Tauri app replaced the old Electron desktop app (0.2.x) before 0.3.1. Releases are cut with `chore: release x.y.z`
-  commits (see README, Releasing).
+  commits (see README, Releasing). Versions restarted at 0.1.0 on 2026-12-21;
+  the old 0.2.x and 0.3.x releases and tags were deleted. v1.0 is the public launch.
 - **Web version:** the Next.js app at the repo root still runs (`pnpm dev`) and
   shares all `lib/` and `components/` code with the Tauri app. Actual Budget
   import exists only here.
