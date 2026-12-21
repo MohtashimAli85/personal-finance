@@ -4,9 +4,18 @@
 [![CI](https://github.com/MohtashimAli85/personal-finance/actions/workflows/ci.yml/badge.svg)](https://github.com/MohtashimAli85/personal-finance/actions/workflows/ci.yml)
 [![Release build](https://github.com/MohtashimAli85/personal-finance/actions/workflows/release.yml/badge.svg)](https://github.com/MohtashimAli85/personal-finance/actions/workflows/release.yml)
 
-A local-first envelope-budgeting app for macOS, Windows, Linux and Android.
-Your data lives in an encrypted SQLite database on your own device. There is no
-account, no cloud sync and no server to trust.
+**Free, open-source budgeting app that reads your bank and Easypaisa SMS on Android (or Gmail alerts on desktop) and turns them into a budget. Your data stays on your device unless you turn on a cloud AI key.**
+
+No account, no subscription, no ads, no server. Runs on macOS, Windows, Linux and Android.
+
+## Why is this safe?
+
+- Open source under MIT. Anyone can read the code.
+- There is no server and no account. The developer receives nothing.
+- Your data is in an encrypted SQLite (SQLCipher) database on your device. The key is kept in the OS keychain: macOS Keychain, Windows Credential Manager, Linux Secret Service, or Android Keystore.
+- On Android the app asks for permission to read SMS. It only uses it to find bank and wallet alerts from senders you pick, and nothing is added to your budget until you accept it. The SMS code is in [`tauri/src-tauri/plugins/sms/`](tauri/src-tauri/plugins/sms/) and parsing is in [`lib/bank-parsers/`](lib/bank-parsers/).
+- The internet is only used for features you turn on: Gmail alerts, cloud AI providers with your own API key, and downloading the on-device model. If you add a cloud AI key, the text the AI needs (alert text, or a snapshot of your budget for the coach) is sent to that provider. With the on-device model it stays on the phone.
+- The APK and desktop builds are built by GitHub Actions from this repo ([`release.yml`](.github/workflows/release.yml)). They aren't signed by Apple or Microsoft, so your OS warns you on first open (see [Installing](#installing)).
 
 ## Features
 
@@ -16,9 +25,11 @@ account, no cloud sync and no server to trust.
   overspent categories and a configurable "house spend" total.
 - **Accounts and transactions**, on-budget and off-budget, with CSV import and
   export.
-- **Bank transactions from Gmail.** Alert emails from any bank or wallet are
-  parsed into a review queue, and nothing reaches your budget until you accept
-  it.
+- **Bank transactions from SMS and Gmail.** Bank and wallet SMS on Android, Gmail
+  alert emails on desktop. Alerts are parsed into a review queue, and nothing
+  reaches your budget until you accept it.
+- **Pakistan support.** PKR and Rs amounts, lakh number grouping, and Easypaisa
+  alerts.
 - **Savings goals** backed by budget categories, showing the monthly amount
   needed to reach each target date.
 - **AI coach** that answers questions about your own budget and can propose goal
@@ -142,7 +153,8 @@ touch your real data.
 
 Email parsing lives in `lib/bank-parsers/`. Anonymised real-world alerts in
 `lib/bank-parsers/fixtures.ts` run in the test suite; use
-`pnpm tsx scripts/check-parsers.ts` to iterate on them quickly.
+`pnpm tsx scripts/check-parsers.ts` to iterate on them quickly. To add your
+bank's alerts, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Releasing
 
@@ -169,6 +181,11 @@ The Android APK is signed with the key in the `ANDROID_KEYSTORE`,
 `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` secrets. Use the same key
 for every release, or phones can't update in place. To build packages without
 publishing, run the **Release** workflow manually from the Actions tab.
+
+## Contributing
+
+Bank not recognised? Open an issue with an anonymised sample alert. Adding your
+bank is the easiest first contribution. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
