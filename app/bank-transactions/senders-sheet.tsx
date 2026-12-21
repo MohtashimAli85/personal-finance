@@ -6,7 +6,6 @@ import ConfirmDialog from "@/components/confirm-dialog";
 import PageSection from "@/components/page-section";
 import { Button } from "@/components/ui/button";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
-import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 import SenderConfig from "./sender-config";
 import { type BankSource, SOURCE_COPY } from "./source-copy";
 import { useDisconnectMail } from "./use-disconnect-mail";
@@ -26,7 +25,6 @@ export default function SendersSheet({
 }) {
 	const { isDisconnecting, disconnect } = useDisconnectMail();
 	const copy = SOURCE_COPY[source];
-	useBackClose(open, () => onOpenChange(false));
 
 	return (
 		<ResponsiveSheet

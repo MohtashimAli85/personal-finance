@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { cn } from "@/lib/tailwindcss/utils";
-import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 import { useBudgetGroupForm } from "./use-budget-group-form";
 import { useDeleteGroup } from "./use-delete-group";
 import { useGroupMove } from "./use-group-move";
@@ -29,7 +28,6 @@ export default function BudgetGroupDrawer({
 	onClose: () => void;
 	onAddCategory: (groupId: string) => void;
 }) {
-	useBackClose(true, onClose);
 	const [moreOpen, setMoreOpen] = useState(false);
 	const form = useBudgetGroupForm(group, onClose);
 	const hide = useHiddenToggle(

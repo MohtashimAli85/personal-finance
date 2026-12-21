@@ -10,6 +10,7 @@ import { cn } from "@/lib/tailwindcss/utils";
 import { useIsOffBudget } from "./use-is-off-budget";
 
 const LONG_PRESS_MS = 450;
+const TRANSFER_NOTE = "Transfer";
 
 export default function TransactionMobileRow({
 	tx,
@@ -81,9 +82,16 @@ export default function TransactionMobileRow({
 		onOpen(tx.id);
 	};
 
-	const category =
-		tx.category_name ?? (offBudget ? "Off budget" : "Uncategorized");
-	const title = tx.notes || tx.category_name || "Transaction";
+	const transfer = tx.transfer_id !== null;
+	const category = transfer
+		? "Transfer"
+		: (tx.category_name ?? (offBudget ? "Off budget" : "Uncategorized"));
+	const note = transfer && tx.notes === TRANSFER_NOTE ? null : tx.notes;
+	const transferTitle = tx.payment
+		? `To ${tx.counterpart_account_name}`
+		: `From ${tx.counterpart_account_name}`;
+	const title =
+		note || (transfer ? transferTitle : tx.category_name) || "Transaction";
 
 	return (
 		<div

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/tailwindcss/utils";
+import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 
 export function ResponsiveSheet({
 	open,
@@ -52,6 +53,7 @@ export function ResponsiveSheet({
 	onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
 }) {
 	const isMobile = useIsMobile();
+	useBackClose(Boolean(open), () => onOpenChange?.(false));
 	const body = (
 		<div
 			className={cn(

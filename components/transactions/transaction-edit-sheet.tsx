@@ -2,7 +2,6 @@
 
 import { Button } from "@/components/ui/button";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
-import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 import TransactionSheetFields from "./transaction-sheet-fields";
 import TransactionTransferSheet from "./transaction-transfer-sheet";
 import { useSheetPopups } from "./use-sheet-popups";
@@ -48,9 +47,6 @@ export default function TransactionEditSheet({
 	tx: TransactionRow | null;
 	onClose: () => void;
 }) {
-	const open = !!tx;
-	useBackClose(open, onClose);
-
 	if (!tx) return null;
 	if (tx.transfer_id)
 		return <TransactionTransferSheet tx={tx} onClose={onClose} />;

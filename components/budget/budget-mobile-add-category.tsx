@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { InputNumber } from "@/components/ui/input-number";
 import { Label } from "@/components/ui/label";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
-import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 import BudgetGroupSelect from "./budget-group-select";
 import { useMobileAddCategory } from "./use-mobile-add-category";
 
@@ -18,7 +17,6 @@ export default function BudgetMobileAddCategory({
 	groupId: string | null;
 	onOpenChange: (open: boolean) => void;
 }) {
-	useBackClose(open, () => onOpenChange(false));
 	const add = useMobileAddCategory(open, groupId);
 
 	return (

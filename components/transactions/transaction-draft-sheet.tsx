@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { useTransactionContext } from "@/context/transaction-context";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 import TransactionSheetFields from "./transaction-sheet-fields";
 import { useDraftSheetFields } from "./use-draft-sheet-fields";
 import { useSheetPopups } from "./use-sheet-popups";
@@ -50,9 +49,8 @@ export default function TransactionDraftSheet({
 	showAccount: boolean;
 }) {
 	const isMobile = useIsMobile();
-	const { transaction: tx, cancelTransaction } = useTransactionContext();
+	const { transaction: tx } = useTransactionContext();
 	const open = isMobile && !!tx;
-	useBackClose(open, cancelTransaction);
 
 	if (!open || !tx) return null;
 	return <DraftSheetContent tx={tx} showAccount={showAccount} />;

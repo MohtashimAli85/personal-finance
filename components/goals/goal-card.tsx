@@ -63,7 +63,13 @@ const STATUS_META: Record<
 	},
 };
 
-export default function GoalCard({ goal }: { goal: GoalView }) {
+export default function GoalCard({
+	goal,
+	leftToPlan,
+}: {
+	goal: GoalView;
+	leftToPlan: number;
+}) {
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const { isPending, run } = useServerAction();
 	const meta = STATUS_META[goal.status];
@@ -71,9 +77,12 @@ export default function GoalCard({ goal }: { goal: GoalView }) {
 	const {
 		canFund,
 		neededThisMonth,
+		fundAmount,
+		isPartial,
+		nothingLeft,
 		isPending: isFunding,
 		fund,
-	} = useGoalFunding(goal);
+	} = useGoalFunding(goal, leftToPlan);
 
 	return (
 		<Card className={cn(inactive && "opacity-70")} data-tour="goal-card">
@@ -192,8 +201,14 @@ export default function GoalCard({ goal }: { goal: GoalView }) {
 				)}
 				{canFund && !inactive && (
 					<Button className="w-full" disabled={isFunding} onClick={fund}>
-						Budget <span data-money>{formatMoney(neededThisMonth)}</span>
+						Budget <span data-money>{formatMoney(fundAmount)}</span>
+						{isPartial && " (all that&apos;s left)"}
 					</Button>
+				)}
+				{nothingLeft && !inactive && (
+					<p className="text-sm text-muted-foreground">
+						Nothing left to plan this month.
+					</p>
 				)}
 				{goal.notes && (
 					<p className="text-sm text-muted-foreground">{goal.notes}</p>

@@ -1,6 +1,7 @@
 "use client";
 
 import AccountCombobox from "@/components/accounts/account-combobox";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import TransactionAmountField from "./transaction-amount-field";
 import TransactionCategoryRow from "./transaction-category-row";
@@ -74,18 +75,24 @@ export default function TransactionSheetFields({
 			/>
 			{fields.direction === "transfer" && fields.transfer ? (
 				<>
-					<AccountCombobox
-						placeholder="From account"
-						value={fields.transfer.from.value}
-						label={fields.transfer.from.label}
-						onChange={fields.transfer.from.onChange}
-					/>
-					<AccountCombobox
-						placeholder="To account"
-						value={fields.transfer.to.value}
-						label={fields.transfer.to.label}
-						onChange={fields.transfer.to.onChange}
-					/>
+					<Field>
+						<FieldLabel>From</FieldLabel>
+						<AccountCombobox
+							placeholder="From account"
+							value={fields.transfer.from.value}
+							label={fields.transfer.from.label}
+							onChange={fields.transfer.from.onChange}
+						/>
+					</Field>
+					<Field>
+						<FieldLabel>To</FieldLabel>
+						<AccountCombobox
+							placeholder="To account"
+							value={fields.transfer.to.value}
+							label={fields.transfer.to.label}
+							onChange={fields.transfer.to.onChange}
+						/>
+					</Field>
 				</>
 			) : (
 				fields.account && (

@@ -69,6 +69,25 @@ describe("computeGoalProgress", () => {
 		).toBe("behind");
 	});
 
+	it("rounds the monthly need up to a whole currency unit", () => {
+		expect(
+			computeGoalProgress({
+				...base,
+				targetAmount: 30_000_00,
+				available: 0,
+				targetMonth: "2027-04",
+			}),
+		).toMatchObject({ monthsLeft: 7, requiredPerMonth: 4_286_00 });
+		expect(
+			computeGoalProgress({
+				...base,
+				targetAmount: 90_000_00,
+				available: 0,
+				targetMonth: "2026-12",
+			}).requiredPerMonth,
+		).toBe(30_000_00);
+	});
+
 	it("is on track when this month's budget covers the monthly need", () => {
 		const progress = computeGoalProgress({
 			...base,
@@ -233,7 +252,7 @@ describe("goal records", () => {
 			remaining: 80_000_00,
 			budgetedThisMonth: 20_000_00,
 			monthsLeft: 6,
-			requiredPerMonth: 16_666_67,
+			requiredPerMonth: 16_667_00,
 			status: "on_track",
 		});
 	});

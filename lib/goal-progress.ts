@@ -43,7 +43,9 @@ export function computeGoalProgress(input: {
 	const savedBeforeThisMonth = available - budgetedThisMonth;
 	const requiredPerMonth =
 		monthsLeft && monthsLeft > 0
-			? Math.ceil(Math.max(targetAmount - savedBeforeThisMonth, 0) / monthsLeft)
+			? Math.ceil(
+					Math.max(targetAmount - savedBeforeThisMonth, 0) / monthsLeft / 100,
+				) * 100
 			: null;
 
 	let status: GoalStatus;

@@ -5,17 +5,23 @@ import {
 	desc,
 	eq,
 	gte,
+	isNull,
 	like,
 	lt,
+	ne,
 	or,
 	type SQL,
 	sql,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { cache } from "react";
 import { db, type Executor } from "@/lib/db";
 import { accounts, categories, transactions } from "@/lib/db/schema";
 import { toCents } from "@/lib/money";
 import { excludeUnreviewedImports } from "@/lib/unreviewed-import";
+
+const partnerTransaction = alias(transactions, "partner_transaction");
+const partnerAccount = alias(accounts, "partner_account");
 
 const transactionSelect = {
 	id: transactions.id,
@@ -32,6 +38,7 @@ const transactionSelect = {
 	deleted_at: transactions.deleted_at,
 	account_name: accounts.name,
 	category_name: categories.name,
+	counterpart_account_name: partnerAccount.name,
 };
 
 const transactionQuery = (executor: Executor) =>
@@ -39,7 +46,18 @@ const transactionQuery = (executor: Executor) =>
 		.select(transactionSelect)
 		.from(transactions)
 		.leftJoin(accounts, eq(transactions.account_id, accounts.id))
-		.leftJoin(categories, eq(transactions.category_id, categories.id));
+		.leftJoin(categories, eq(transactions.category_id, categories.id))
+		.leftJoin(
+			partnerTransaction,
+			and(
+				eq(partnerTransaction.transfer_id, transactions.transfer_id),
+				ne(partnerTransaction.id, transactions.id),
+			),
+		)
+		.leftJoin(
+			partnerAccount,
+			eq(partnerTransaction.account_id, partnerAccount.id),
+		);
 
 function transactionFilter({
 	accountId,
@@ -120,7 +138,8 @@ export interface TransactionTotals {
 }
 
 /** Totals for everything the filters match, not just the loaded page.
- * payment/deposit are integer cents. */
+ * payment/deposit are integer cents. Transfers are left out unless one account
+ * is selected, since across all accounts both legs would count twice. */
 export const getTransactionTotals = cache(
 	async (
 		searchParams: SearchParams,
@@ -136,7 +155,12 @@ export const getTransactionTotals = cache(
 			.from(transactions)
 			.leftJoin(accounts, eq(transactions.account_id, accounts.id))
 			.leftJoin(categories, eq(transactions.category_id, categories.id))
-			.where(transactionFilter(searchParams))
+			.where(
+				and(
+					transactionFilter(searchParams),
+					searchParams.accountId ? undefined : isNull(transactions.transfer_id),
+				),
+			)
 			.get();
 		return {
 			count: Number(row?.count ?? 0),

@@ -10,7 +10,7 @@ const SPENT_ON =
 const RECEIVED_ON =
 	"data-[state=on]:border-positive data-[state=on]:bg-positive data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-positive data-[state=on]:hover:text-primary-foreground";
 const TRANSFER_ON =
-	"data-[state=on]:border-secondary-foreground data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground data-[state=on]:hover:bg-secondary data-[state=on]:hover:text-secondary-foreground";
+	"data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground data-[state=on]:hover:text-background";
 
 export default function TransactionAmountField({
 	direction,

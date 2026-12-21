@@ -9,7 +9,6 @@ import { Switch } from "@/components/ui/switch";
 import { useBudgetContext } from "@/context/budget-context";
 import { useQueryState } from "@/hooks/use-query-state";
 import { getMonthKey, parseMonthKey } from "@/lib/date";
-import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 import BudgetMonthDrawer from "./budget-month-drawer";
 import { useCopyLastMonth } from "./use-copy-last-month";
 
@@ -25,7 +24,6 @@ export default function BudgetMobileActionBar({
 	const selectedMonth = useMemo(() => parseMonthKey(month), [month]);
 	const [monthOpen, setMonthOpen] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
-	useBackClose(menuOpen, () => setMenuOpen(false));
 	const { hasLastMonth, isPending, copyLastMonth } = useCopyLastMonth();
 
 	return (

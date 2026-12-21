@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
-import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 import BudgetCategoryAmountField from "./budget-category-amount-field";
 import BudgetCategoryAvailable from "./budget-category-available";
 import BudgetCategoryDeleteDialogs from "./budget-category-delete-dialogs";
@@ -23,7 +22,6 @@ export default function BudgetCategoryDrawer({
 	month: string;
 	onClose: () => void;
 }) {
-	useBackClose(true, onClose);
 	const amount = useBudgetCategoryDrawer(category, month);
 	const form = useBudgetCategoryForm(category);
 	const remove = useDeleteCategory(category);
