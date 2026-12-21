@@ -1,29 +1,16 @@
 import { asc, eq, isNull, sql } from "drizzle-orm";
 import { cache } from "react";
 import { getBudgetView } from "@/lib/budget";
-import { getMonthKey, isMonthKey, monthsBetween } from "@/lib/date";
+import { getMonthKey, isMonthKey } from "@/lib/date";
 import { db, type Executor, withTransaction } from "@/lib/db";
 import { categories, category_group, goals } from "@/lib/db/schema";
+import { computeGoalProgress, type GoalProgress } from "@/lib/goal-progress";
 import { UserError } from "@/lib/user-error";
 
+export { computeGoalProgress };
+export type { GoalProgress, GoalStatus } from "@/lib/goal-progress";
+
 export const SAVINGS_GROUP_NAME = "Savings Goals";
-
-export type GoalStatus =
-	| "funded"
-	| "on_track"
-	| "behind"
-	| "overdue"
-	| "no_deadline";
-
-export interface GoalProgress {
-	saved: number;
-	remaining: number;
-	percent: number;
-	monthsLeft: number | null;
-	requiredPerMonth: number | null;
-	budgetedThisMonth: number;
-	status: GoalStatus;
-}
 
 export interface GoalView extends GoalProgress {
 	id: string;
@@ -36,52 +23,6 @@ export interface GoalView extends GoalProgress {
 	createdAt: string | null;
 	achievedAt: string | null;
 	archivedAt: string | null;
-}
-
-export function computeGoalProgress(input: {
-	targetAmount: number;
-	available: number;
-	budgetedThisMonth: number;
-	targetMonth: string | null;
-	currentMonth: string;
-}): GoalProgress {
-	const { targetAmount, available, budgetedThisMonth, targetMonth } = input;
-	const saved = available;
-	const remaining = Math.max(targetAmount - saved, 0);
-	const percent =
-		targetAmount > 0
-			? Math.min(Math.max((saved / targetAmount) * 100, 0), 100)
-			: 0;
-
-	const monthsLeft =
-		targetMonth && isMonthKey(targetMonth)
-			? targetMonth >= input.currentMonth
-				? monthsBetween(input.currentMonth, targetMonth).length
-				: 0
-			: null;
-
-	const savedBeforeThisMonth = available - budgetedThisMonth;
-	const requiredPerMonth =
-		monthsLeft && monthsLeft > 0
-			? Math.ceil(Math.max(targetAmount - savedBeforeThisMonth, 0) / monthsLeft)
-			: null;
-
-	let status: GoalStatus;
-	if (saved >= targetAmount) status = "funded";
-	else if (monthsLeft === null) status = "no_deadline";
-	else if (monthsLeft === 0) status = "overdue";
-	else if (budgetedThisMonth >= (requiredPerMonth ?? 0)) status = "on_track";
-	else status = "behind";
-
-	return {
-		saved,
-		remaining,
-		percent,
-		monthsLeft,
-		requiredPerMonth,
-		budgetedThisMonth,
-		status,
-	};
 }
 
 export const getGoals = cache(

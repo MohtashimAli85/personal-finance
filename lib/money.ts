@@ -48,6 +48,18 @@ export function formatMoney(
 	}
 }
 
+export function groupDigits(text: string): string {
+	const dot = text.indexOf(".");
+	const whole = dot === -1 ? text : text.slice(0, dot);
+	const fraction = dot === -1 ? "" : text.slice(dot);
+	if (!whole) return fraction;
+	const grouped = new Intl.NumberFormat(moneyLocale, {
+		useGrouping: true,
+		maximumFractionDigits: 0,
+	}).format(BigInt(whole));
+	return grouped + fraction;
+}
+
 /** Sums an array of possibly-null cent amounts, ignoring nulls/undefined. */
 export function sumCents(values: (number | null | undefined)[]): number {
 	return values.reduce<number>((sum, v) => sum + (v ?? 0), 0);

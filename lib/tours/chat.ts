@@ -17,15 +17,7 @@ export const chatTour: TourDefinition = {
 			popover: {
 				title: "You stay in charge",
 				description:
-					"The coach can suggest changes, but nothing changes until you say yes. To use it, add an AI key under More → AI providers.",
-			},
-		},
-		{
-			element: '[data-tour="chat-history"]',
-			popover: {
-				title: "Past chats",
-				description: "Open your earlier conversations here.",
-				side: "bottom",
+					"The coach can suggest changes, but nothing changes until you say yes. To use it, add an AI key under More → AI.",
 			},
 		},
 	],

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import AccountManageMenu from "@/components/accounts/account-manage-menu";
+import { MobileBackLink } from "@/components/mobile-back-link";
 import { Money } from "@/components/money";
 import PageFigure from "@/components/page-figure";
 import PageHeader from "@/components/page-header";
@@ -58,6 +60,13 @@ function TransactionRegisterContent({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col gap-4 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+			{isMobile && accountId && (
+				<div className="flex items-center justify-between">
+					<MobileBackLink />
+					<AccountManageMenu accountId={accountId} />
+				</div>
+			)}
+
 			{isMobile ? (
 				<div className="flex items-baseline justify-between gap-3">
 					<h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
@@ -66,6 +75,9 @@ function TransactionRegisterContent({
 					<div className="flex shrink-0 items-baseline gap-3 text-sm">
 						<span className="text-muted-foreground">Balance</span>
 						<Money value={balance} className="font-medium tabular-nums" />
+						{totals.pending > 0 && (
+							<span className="text-warning">+{totals.pending} pending</span>
+						)}
 					</div>
 				</div>
 			) : (

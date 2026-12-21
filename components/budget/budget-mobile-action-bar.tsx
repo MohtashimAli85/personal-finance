@@ -11,6 +11,7 @@ import { useQueryState } from "@/hooks/use-query-state";
 import { getMonthKey, parseMonthKey } from "@/lib/date";
 import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 import BudgetMonthDrawer from "./budget-month-drawer";
+import { useCopyLastMonth } from "./use-copy-last-month";
 
 export default function BudgetMobileActionBar({
 	onAddGroup,
@@ -25,6 +26,7 @@ export default function BudgetMobileActionBar({
 	const [monthOpen, setMonthOpen] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
 	useBackClose(menuOpen, () => setMenuOpen(false));
+	const { hasLastMonth, isPending, copyLastMonth } = useCopyLastMonth();
 
 	return (
 		<>
@@ -110,6 +112,20 @@ export default function BudgetMobileActionBar({
 					>
 						Add category
 					</Button>
+					{hasLastMonth && (
+						<Button
+							type="button"
+							variant="outline"
+							className="h-11 min-h-11 w-full justify-start"
+							disabled={isPending}
+							onClick={() => {
+								setMenuOpen(false);
+								copyLastMonth();
+							}}
+						>
+							Copy last month's budget
+						</Button>
+					)}
 					<label
 						htmlFor="mobile-show-hidden"
 						className="flex min-h-11 items-center justify-between gap-3 rounded-md border px-3"

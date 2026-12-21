@@ -1,9 +1,13 @@
 "use client";
 
+import type { BankSource } from "@/app/bank-transactions/source-copy";
 import type { CoachUIMessage } from "@/lib/ai/message-types";
 import type { ModelEntry } from "@/lib/ai/models";
 import ChatComposer from "./chat-composer";
-import ChatEmptyState from "./chat-empty-state";
+import ChatEmptyState, {
+	type AiSettingsLink,
+	WEB_AI_SETTINGS,
+} from "./chat-empty-state";
 import ChatMessages from "./chat-messages";
 import { useChatComposer } from "./use-chat-composer";
 import { useCoachChat } from "./use-coach-chat";
@@ -14,12 +18,16 @@ export default function ChatView({
 	isNew,
 	models,
 	hasProfile,
+	aiSettings = WEB_AI_SETTINGS,
+	bankSource = "gmail",
 }: {
 	id: string;
 	initialMessages: CoachUIMessage[];
 	isNew: boolean;
 	models: ModelEntry[];
 	hasProfile: boolean;
+	aiSettings?: AiSettingsLink;
+	bankSource?: BankSource;
 }) {
 	const {
 		messages,
@@ -34,7 +42,7 @@ export default function ChatView({
 		awaitingApproval,
 		thinking,
 		placeholder,
-		hasKey,
+		hasModel,
 		approve,
 		model,
 		selectModel,
@@ -48,7 +56,7 @@ export default function ChatView({
 			busy={busy}
 			submitted={status === "submitted"}
 			onStop={() => stop()}
-			disabled={!hasKey || awaitingApproval}
+			disabled={!hasModel || awaitingApproval}
 			placeholder={placeholder}
 			models={models}
 			model={model}
@@ -59,10 +67,12 @@ export default function ChatView({
 	if (messages.length === 0) {
 		return (
 			<ChatEmptyState
-				hasKey={hasKey}
+				hasModel={hasModel}
 				hasProfile={hasProfile}
 				onSuggestion={send}
 				composer={composer}
+				aiSettings={aiSettings}
+				bankSource={bankSource}
 			/>
 		);
 	}

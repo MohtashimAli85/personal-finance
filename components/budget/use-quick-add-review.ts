@@ -1,0 +1,75 @@
+"use client";
+
+import { useState } from "react";
+import { useStore } from "@/context/store-context";
+import { toCents } from "@/lib/money";
+import type { QuickAddDraft } from "@/lib/quick-add/add";
+
+export type ReviewDraft = QuickAddDraft & { picked: boolean };
+
+export const isSaveable = (draft: ReviewDraft) =>
+	draft.categoryId !== null &&
+	draft.accountId !== null &&
+	draft.amount !== null &&
+	draft.amount > 0;
+
+export function useQuickAddReview() {
+	const [drafts, setDrafts] = useState<ReviewDraft[]>([]);
+	const [pickingIndex, setPickingIndex] = useState<number | null>(null);
+	const groupedCategories = useStore((state) => state.groupedCategories);
+	const accounts = useStore((state) => state.accounts);
+
+	const show = (next: QuickAddDraft[]) => {
+		setDrafts(next.map((draft) => ({ ...draft, picked: false })));
+		setPickingIndex(null);
+	};
+
+	const clear = () => show([]);
+
+	const update = (index: number, patch: Partial<ReviewDraft>) => {
+		setDrafts((current) =>
+			current.map((draft, i) => (i === index ? { ...draft, ...patch } : draft)),
+		);
+	};
+
+	const setCategory = (index: number, categoryId: string) => {
+		const categoryName =
+			groupedCategories
+				?.flatMap((group) => group.categories)
+				.find((category) => category.id === categoryId)?.name ?? null;
+		update(index, { categoryId, categoryName, picked: true });
+	};
+
+	const setAccount = (index: number, accountId: string) => {
+		const accountName =
+			accounts?.find((account) => account.id === accountId)?.name ?? null;
+		update(index, { accountId, accountName });
+	};
+
+	const setAmount = (index: number, value: string) => {
+		update(index, { amount: value === "" ? null : toCents(value) });
+	};
+
+	const chooseFromSheet = (categoryId: string) => {
+		if (pickingIndex !== null) setCategory(pickingIndex, categoryId);
+		setPickingIndex(null);
+	};
+
+	return {
+		drafts,
+		saveable: drafts.filter(isSaveable),
+		unsaved: drafts.filter((draft) => !isSaveable(draft)),
+		replace: (next: ReviewDraft[]) => setDrafts(next),
+		show,
+		clear,
+		setCategory,
+		setAccount,
+		setAmount,
+		pickingIndex,
+		openPicker: setPickingIndex,
+		closePicker: () => setPickingIndex(null),
+		chooseFromSheet,
+	};
+}
+
+export type QuickAddReviewState = ReturnType<typeof useQuickAddReview>;

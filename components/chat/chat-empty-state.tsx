@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { BankSource } from "@/app/bank-transactions/source-copy";
 import { Button } from "@/components/ui/button";
 import {
 	Empty,
@@ -51,17 +52,32 @@ const SUGGESTIONS: { text: string; detail: string; icon: LucideIcon }[] = [
 	},
 ];
 
+export type AiSettingsLink = { href: string; localServer: boolean };
+
+export const WEB_AI_SETTINGS: AiSettingsLink = {
+	href: "/settings",
+	localServer: true,
+};
+
 export default function ChatEmptyState({
-	hasKey,
+	hasModel,
 	hasProfile,
 	onSuggestion,
 	composer,
+	aiSettings,
+	bankSource,
 }: {
-	hasKey: boolean;
+	hasModel: boolean;
 	hasProfile: boolean;
 	onSuggestion: (text: string) => void;
 	composer: ReactNode;
+	aiSettings: AiSettingsLink;
+	bankSource: BankSource;
 }) {
+	const bankNoun = bankSource === "sms" ? "bank messages" : "bank emails";
+	const setupHint = aiSettings.localServer
+		? `Add an API key, or on a computer run Ollama or LM Studio. The on-device model only handles quick add and ${bankNoun}.`
+		: `Add an API key. The on-device model only handles quick add and ${bankNoun}.`;
 	return (
 		<Empty className="min-h-0 overflow-y-auto px-0 py-8">
 			<EmptyHeader className="max-w-lg">
@@ -81,7 +97,7 @@ export default function ChatEmptyState({
 			</EmptyHeader>
 			{composer}
 			<EmptyContent className="max-w-3xl px-2">
-				{hasKey ? (
+				{hasModel ? (
 					<div className="grid w-full gap-2 sm:grid-cols-2">
 						{SUGGESTIONS.map(({ text, detail, icon: Icon }) => (
 							<Item
@@ -106,13 +122,18 @@ export default function ChatEmptyState({
 						))}
 					</div>
 				) : (
-					<Button asChild>
-						<Link href="/settings">
-							<KeyRound /> Add an AI provider key in Settings
-						</Link>
-					</Button>
+					<>
+						<p className="text-center text-sm text-muted-foreground">
+							{setupHint}
+						</p>
+						<Button asChild>
+							<Link href={aiSettings.href}>
+								<KeyRound /> Set up AI in Settings
+							</Link>
+						</Button>
+					</>
 				)}
-				{hasKey && !hasProfile && (
+				{hasModel && !hasProfile && (
 					<Button
 						asChild
 						variant="link"

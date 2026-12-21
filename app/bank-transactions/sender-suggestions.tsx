@@ -13,18 +13,26 @@ import {
 	ItemTitle,
 } from "@/components/ui/item";
 import SenderSuggestionsSkeleton from "./sender-suggestions-skeleton";
+import type { BankSource } from "./source-copy";
+import { SOURCE_COPY } from "./source-copy";
 import { useSenderSuggestions } from "./use-sender-suggestions";
 
 export default function SenderSuggestions({
 	configs,
+	source,
 	onPick,
 	disabled,
 }: {
 	configs: BankSenderConfig[];
+	source: BankSource;
 	onPick: (suggestion: SenderSuggestion) => void;
 	disabled: boolean;
 }) {
-	const { isLoading, suggestions, dismiss } = useSenderSuggestions(configs);
+	const { isLoading, suggestions, dismiss } = useSenderSuggestions(
+		configs,
+		source,
+	);
+	const copy = SOURCE_COPY[source];
 
 	if (!isLoading && suggestions.length === 0) return null;
 
@@ -37,7 +45,7 @@ export default function SenderSuggestions({
 				<Sparkles
 					className={isLoading ? "size-3.5 animate-pulse" : "size-3.5"}
 				/>
-				{isLoading ? "Looking for bank senders in your Gmail…" : "Suggested"}
+				{isLoading ? copy.scanning : "Suggested"}
 			</p>
 			{isLoading ? (
 				<SenderSuggestionsSkeleton />
@@ -49,8 +57,8 @@ export default function SenderSuggestions({
 								<ItemTitle className="truncate">{suggestion.email}</ItemTitle>
 								<ItemDescription>
 									{suggestion.count === 1
-										? "1 alert-like email"
-										: `${suggestion.count} alert-like emails`}
+										? `1 alert-like ${copy.unit}`
+										: `${suggestion.count} alert-like ${copy.unit}s`}
 								</ItemDescription>
 							</ItemContent>
 							<ItemActions>

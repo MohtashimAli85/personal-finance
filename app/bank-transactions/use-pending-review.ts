@@ -3,7 +3,12 @@ import {
 	acceptBankTransactions,
 	rejectBankTransactions,
 } from "@/app/actions/bank/sync";
+import { useStore } from "@/context/store-context";
 import { toastOnError } from "@/lib/action-result";
+import {
+	BANK_CHARGES_CATEGORY,
+	BANK_FEE_TITLE,
+} from "@/lib/bank-parsers/helpers";
 import type { BankTransactionRow } from "@/lib/bank-transaction";
 
 export function usePendingReview(
@@ -15,12 +20,18 @@ export function usePendingReview(
 		{},
 	);
 	const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
+	const groups = useStore((s) => s.groupedCategories);
+	const bankChargesId = groups
+		?.flatMap((group) => group.categories)
+		.find((category) => category.name === BANK_CHARGES_CATEGORY)?.id;
 	const pendingTransactions = transactions.filter(
 		(t) => t.status === "pending" && !removedIds.has(t.id),
 	);
 
 	const categoryFor = (t: BankTransactionRow) =>
-		acceptCategory[t.id] ?? t.category_id ?? undefined;
+		acceptCategory[t.id] ??
+		t.category_id ??
+		(t.notes === BANK_FEE_TITLE ? bankChargesId : undefined);
 
 	const setCategory = (id: string, value: string) =>
 		setAcceptCategory((prev) => ({ ...prev, [id]: value }));

@@ -1,7 +1,8 @@
+import { SOURCE_COPY } from "@/app/bank-transactions/source-copy";
 import LocalModelCardView from "@/components/settings/local-model-card";
 import { useLocalModel } from "../hooks/use-local-model";
-
-const megabytes = (bytes: number) => `${Math.round(bytes / 1e6)} MB`;
+import { megabytes } from "../lib/format-bytes";
+import { bankSource } from "../lib/platform";
 
 export default function LocalModelCard() {
 	const {
@@ -15,6 +16,7 @@ export default function LocalModelCard() {
 		cancel,
 		remove,
 	} = useLocalModel();
+	const noun = SOURCE_COPY[bankSource()].syncNoun;
 
 	return (
 		<LocalModelCardView
@@ -25,9 +27,8 @@ export default function LocalModelCard() {
 				const downloaded = ready || loaded;
 				return {
 					id: model.id,
-					name: model.name,
-					description:
-						"Picks categories for quick add on this device. Free, private, and works offline.",
+					name: "Small AI model",
+					description: "works offline",
 					sizeLabel: megabytes(model.sizeBytes),
 					installed: loaded,
 					downloading,
@@ -47,9 +48,9 @@ export default function LocalModelCard() {
 			onDownload={(id) => void download(id)}
 			onCancel={(id) => void cancel(id)}
 			onDelete={(id) => void remove(id)}
-			description="Download a model to pick categories for quick add on this device. It is free, private, and works offline."
+			description={`Sorts quick add into categories and reads ${noun} on this device. Free, private, works offline. The AI coach needs a cloud key.`}
 			removeTitle="Remove the on-device model?"
-			removeDescription="Quick add won't be able to match categories automatically until you download the model again."
+			removeDescription={`Quick add and ${noun} won't be matched by AI until you download the model again.`}
 		/>
 	);
 }

@@ -9,6 +9,17 @@ export async function getHouseExcludedCategories(
 	return JSON.parse((await getSetting(HOUSE_EXCLUDED_KEY, executor)) ?? "[]");
 }
 
-export async function storeHouseExcludedCategories(ids: string[]) {
-	await setSetting(HOUSE_EXCLUDED_KEY, JSON.stringify(ids));
+export async function storeHouseExcludedCategories(
+	ids: string[],
+	executor: Executor = db,
+) {
+	await setSetting(HOUSE_EXCLUDED_KEY, JSON.stringify(ids), executor);
+}
+
+export async function seedHouseExcludedCategories(
+	ids: string[],
+	executor: Executor = db,
+) {
+	if ((await getSetting(HOUSE_EXCLUDED_KEY, executor)) !== null) return;
+	await storeHouseExcludedCategories(ids, executor);
 }

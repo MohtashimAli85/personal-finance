@@ -5,11 +5,14 @@ import {
 	copyBudgetFromMonth,
 	getCategoryBudgetSuggestions as getCategoryBudgetSuggestionsFromDb,
 	getCategoryGoalName,
+	monthHasBudget,
 } from "@/lib/budget";
 import * as amounts from "@/lib/budget-mutations";
 import * as structure from "@/lib/budget-structure";
 import { prevMonthKey } from "@/lib/date";
 import { serverAction } from "@/lib/server-action";
+import { getRegionSettings } from "@/lib/settings";
+import * as starter from "@/lib/starter-budget";
 import {
 	cents,
 	id,
@@ -70,12 +73,23 @@ export const copyPreviousMonthBudget = serverAction(
 	}),
 );
 
+export async function previousMonthHasBudget(month: string) {
+	return monthHasBudget(prevMonthKey(month));
+}
+
 export const createBudgetGroup = serverAction(
 	requiredText("Group name"),
 	async (name) => {
 		await structure.createBudgetGroup(name);
 	},
 );
+
+export const createStarterBudget = serverAction(z.object({}), async () => {
+	const created = await starter.createStarterBudget(
+		(await getRegionSettings()).region,
+	);
+	return { success: true, payload: { created } };
+});
 
 export const renameBudgetGroup = serverAction(
 	z.object({ groupId: id, name: requiredText("Group name") }),
@@ -97,8 +111,16 @@ export const reorderBudgetGroups = serverAction(
 
 export const createBudgetCategory = serverAction(
 	z.object({ groupId: id, name: requiredText("Category name") }),
-	async ({ groupId, name }) => {
-		await structure.createBudgetCategory(groupId, name);
+	async ({ groupId, name }) => ({
+		success: true,
+		payload: { id: await structure.createBudgetCategory(groupId, name) },
+	}),
+);
+
+export const moveBudgetCategory = serverAction(
+	z.object({ categoryId: id, groupId: id }),
+	async ({ categoryId, groupId }) => {
+		await structure.moveBudgetCategory(categoryId, groupId);
 	},
 );
 

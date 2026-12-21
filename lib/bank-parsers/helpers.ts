@@ -74,6 +74,13 @@ export function extractAmountMatch(
 	return null;
 }
 
+const FEE = new RegExp(String.raw`\bfee\s*:?\s*${CURRENCY}\s*${NUMBER}`, "i");
+
+export function extractFee(text: string): number | null {
+	const fee = Number(FEE.exec(text)?.[1]?.replace(/,/g, ""));
+	return Number.isFinite(fee) && fee > 0 ? fee : null;
+}
+
 export function extractAmount(text: string): number | null {
 	return extractAmountMatch(text)?.amount ?? null;
 }
@@ -148,8 +155,21 @@ export function detectDirectionBeside(
 const NOTICE =
 	/\b(?:declined|OTP (?:is|for)|one[- ]time password (?:\(OTP\) )?(?:is|for)|amount due|statement (?:for|is ready)|offer valid|off your|cashback (?:on|up to|is waiting)|earn [^.]*\bpoints|successfully activated|is now active|successfully logged (?:in|on))\b/i;
 
-export const isNotice = (email: { subject: string | null; body: string }) =>
-	NOTICE.test(`${email.subject ?? ""} ${email.body}`);
+export const FALLBACK_TITLE = "Bank Transaction";
+export const BANK_FEE_TITLE = "Bank fee";
+export const BANK_CHARGES_CATEGORY = "Bank charges";
+
+export const POSTED =
+	/\b(debited|credited|withdrawn|withdrawal|transferred)\b/i;
+
+// Debit and credit alerts often end with the new balance, so that line only
+// marks a notice (a biller receipt, say) when the mail moved no money.
+const BALANCE_LINE = /\bcurrent balance is\b/i;
+
+export const isNotice = (email: { subject: string | null; body: string }) => {
+	const text = `${email.subject ?? ""} ${email.body}`;
+	return NOTICE.test(text) || (BALANCE_LINE.test(text) && !POSTED.test(text));
+};
 
 // A mail that names a positive amount with a direction word beside it is a
 // transaction alert, even when the individual fields cannot be read. Used to
@@ -185,6 +205,9 @@ export function extractLabeledField(
 }
 
 // Normalize and clean a raw account/merchant string
+// A lone initial such as "M." is not a payee name.
+const INITIAL = /^[A-Za-z]\.$/;
+
 export function formatAccountTitle(raw: string) {
 	if (!raw) return "";
 	let s = raw.replace(/\r?\n/g, " ").trim();
@@ -209,5 +232,5 @@ export function formatAccountTitle(raw: string) {
 		.replace(/^[:\s.-]+/, "")
 		.replace(/[\s-]+$/, "")
 		.trim();
-	return s || "Bank Transaction";
+	return s && !INITIAL.test(s) ? s : FALLBACK_TITLE;
 }

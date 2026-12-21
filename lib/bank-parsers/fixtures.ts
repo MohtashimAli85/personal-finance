@@ -23,12 +23,19 @@ export interface Fixture {
 				date: string;
 				type: "income" | "expense";
 				description: string;
+				fee?: number;
 		  };
 }
 
 const bank = (body: string) => ({
 	from: "Bank Alerts <alerts@examplebank.com>",
 	body,
+});
+
+const sms = (from: string, body: string, receivedAt: string) => ({
+	from,
+	body,
+	receivedAt,
 });
 
 const wallet = (subject: string) => ({
@@ -303,6 +310,322 @@ export const FIXTURES: Fixture[] = [
 			date: "2026-11-15T12:00:00.000Z",
 			type: "income",
 			description: "QR Payment",
+		},
+	},
+
+	{
+		name: "sms 8079: sent via RAAST to an IBAN-tagged payee",
+		email: sms(
+			"8079",
+			"PKR 2,500.00 sent to A.KHAN PK12TMFBxx1234 as RAAST payment from your AC# xxx9876 of MAIN BR CITY on 03-Nov-26 at 14:05 TID:123456.",
+			"2026-11-03T14:05:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 2500,
+			date: "2026-11-03T12:00:00.000Z",
+			type: "expense",
+			description: "A.KHAN",
+		},
+	},
+	{
+		name: "sms 8079: transfer to a wallet-tagged payee keeps the fee",
+		email: sms(
+			"8079",
+			"PKR 5,700.00 sent to SARA AHMED EASYPAISA-TELENOR-xxxBANK from your A/C xxx9876 on 21-Dec-26 at 14:19 Fee: Rs.5.00 TID:123456 UAN 111222333",
+			"2026-12-21T14:19:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 5700,
+			date: "2026-12-21T12:00:00.000Z",
+			type: "expense",
+			description: "SARA AHMED",
+			fee: 5,
+		},
+	},
+	{
+		name: "sms 8079: transfer to a bank-tagged payee keeps the fee",
+		email: sms(
+			"8079",
+			"PKR 12,000.00 sent to BILAL RAZA JS-xxxBANK from your A/C xxx9876 on 02-Dec-26 at 10:11 Fee: Rs.10 TID:123456 UAN 111222333",
+			"2026-12-02T10:11:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 12000,
+			date: "2026-12-02T12:00:00.000Z",
+			type: "expense",
+			description: "BILAL RAZA",
+			fee: 10,
+		},
+	},
+	{
+		name: "sms 8079: payee in brackets stops before the bracket",
+		email: sms(
+			"8079",
+			"PKR 4,250.00 sent to USMAN TARIQ (MBL AC from your A/C xxx9876 on 28-Nov-26 at 09:00 TID:123456 UAN 111222333",
+			"2026-11-28T09:00:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 4250,
+			date: "2026-11-28T12:00:00.000Z",
+			type: "expense",
+			description: "USMAN TARIQ",
+		},
+	},
+	{
+		name: "sms 8079: card charge at a merchant",
+		email: sms(
+			"8079",
+			"PKR 1,450.00 charged at CITY SUPER MART for card used, from A/C xxx9876 (MAIN BR CITY) on 28-Nov-26 at 18:30 TID:123456",
+			"2026-11-28T18:30:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 1450,
+			date: "2026-11-28T12:00:00.000Z",
+			type: "expense",
+			description: "CITY SUPER MART",
+		},
+	},
+	{
+		name: "sms 8079: internet purchase at a merchant",
+		email: sms(
+			"8079",
+			"PKR 3,000.00 charged at HOPE FOUNDATION as internet purchase, from A/C xxx9876 (MAIN BR CITY) on 05-Dec-26 at 12:00 TID:123456",
+			"2026-12-05T12:00:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 3000,
+			date: "2026-12-05T12:00:00.000Z",
+			type: "expense",
+			description: "HOPE FOUNDATION",
+		},
+	},
+	{
+		name: "sms 8079: biller payment drops the reference numbers",
+		email: sms(
+			"8079",
+			"PKR 3,412.00 is debited as POWERCO 1234567 9876 from your A/C xxx9876 on 10-Dec-26 at 08:00 TID:123456 UAN 111222333",
+			"2026-12-10T08:00:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 3412,
+			date: "2026-12-10T12:00:00.000Z",
+			type: "expense",
+			description: "POWERCO",
+		},
+	},
+	{
+		name: "sms 8079: biller name starting with a digit stops before the reference",
+		email: sms(
+			"8079",
+			"PKR 1,234.00 is debited as 1BILL INVOICES 1234567890123456 from your A/C xxx9876 on 10-Dec-26 at 08:00 TID:123456 UAN 111222333",
+			"2026-12-10T08:00:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 1234,
+			date: "2026-12-10T12:00:00.000Z",
+			type: "expense",
+			description: "1BILL INVOICES",
+		},
+	},
+	{
+		name: "sms 8079: wallet load keeps the wallet name",
+		email: sms(
+			"8079",
+			"PKR 20,000.00 is debited as WALLETAPP - Load Wallet from your A/C xxx9876 on 12-Oct-26 at 11:00 TID:123456 UAN 111222333",
+			"2026-10-12T11:00:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 20000,
+			date: "2026-10-12T12:00:00.000Z",
+			type: "expense",
+			description: "WALLETAPP - Load Wallet",
+		},
+	},
+	{
+		name: "sms 8079: cash withdrawal from an ATM",
+		email: sms(
+			"8079",
+			"PKR 20,000.00 cash withdrawn from ATM MAIN BR CITY from A/C xxx9876 MAIN BR CITY on 29-Nov-26 at 19:00 TID:123456  UAN 111222333",
+			"2026-11-29T19:00:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 20000,
+			date: "2026-11-29T12:00:00.000Z",
+			type: "expense",
+			description: "Cash withdrawal",
+		},
+	},
+	{
+		name: "sms 8079: inbound remittance is income with the payer name",
+		email: sms(
+			"8079",
+			"Remittance of PKR 400,000.00 received from ACME LTD Ali Khan ALFALAH-xxx1234 to A/C xxx9876 of MAIN BR CITY on 01-Dec-26 at 09:00 TID:123456",
+			"2026-12-01T09:00:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 400000,
+			date: "2026-12-01T12:00:00.000Z",
+			type: "income",
+			description: "ACME LTD Ali Khan",
+		},
+	},
+	{
+		name: "sms 8079: login OTP is not a transaction",
+		email: sms(
+			"8079",
+			"<#> Your OTP code is 123456. AbC1dEf2",
+			"2026-12-01T09:00:00+05:00",
+		),
+		expect: { transaction: false, failure: "not-a-transaction" },
+	},
+	{
+		name: "sms 8079: e-commerce OTP quoting an amount is not a transaction",
+		email: sms(
+			"8079",
+			"Your e-commerce transaction OTP is 123456 for amount PKR 500.00 using Debit Card 1234 at SOMESHOP. Valid for 5 mins.",
+			"2026-12-01T09:00:00+05:00",
+		),
+		expect: { transaction: false, failure: "not-a-transaction" },
+	},
+	{
+		name: "sms 8156 (ISP biller): invoice is not a transaction",
+		email: sms(
+			"8156",
+			"[NetCo] Dear Customer, your invoice for the current month has been generated. Payable amount PKR 4,500/- Due Date is 10-Dec-26.",
+			"2026-12-01T09:00:00+05:00",
+		),
+		expect: { transaction: false, failure: "not-a-transaction" },
+	},
+	{
+		name: "sms 8156 (ISP biller): bill payment receipt is not a bank transaction",
+		email: sms(
+			"8156",
+			"[NetCo] Dear Customer, Payment received PKR 4,500.00 on 08-Dec-26.Current balance is PKR 0.00 for your account.",
+			"2026-12-08T09:00:00+05:00",
+		),
+		expect: { transaction: false, failure: "not-a-transaction" },
+	},
+	{
+		name: "sms 8156 (ISP biller): support ticket is not a transaction",
+		email: sms(
+			"8156",
+			"[NetCo] Your reported request under ticket ABC123 has been addressed.",
+			"2026-12-01T09:00:00+05:00",
+		),
+		expect: { transaction: false, failure: "not-a-transaction" },
+	},
+	{
+		name: "sms 8079: federal excise on a debit is a bank fee",
+		email: sms(
+			"8079",
+			"PKR 50.00 is debited as FED AMOUNT from your A/C xxx9876 on 10-Dec-26 at 08:00 TID:123456 UAN 111222333",
+			"2026-12-10T08:00:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 50,
+			date: "2026-12-10T12:00:00.000Z",
+			type: "expense",
+			description: "Bank fee",
+		},
+	},
+	{
+		name: "sms 8079: SMS alert annual charge is a bank fee",
+		email: sms(
+			"8079",
+			"PKR 100.00 is debited as SMS ALERT ANNUAL from your A/C xxx9876 on 10-Dec-26 at 08:00 TID:123456 UAN 111222333",
+			"2026-12-10T08:00:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 100,
+			date: "2026-12-10T12:00:00.000Z",
+			type: "expense",
+			description: "Bank fee",
+		},
+	},
+	{
+		name: "sms 8079: card SMS charge is a bank fee",
+		email: sms(
+			"8079",
+			"PKR 20.00 is debited as CARDS/SMS from your A/C xxx9876 on 10-Dec-26 at 08:00 TID:123456 UAN 111222333",
+			"2026-12-10T08:00:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 20,
+			date: "2026-12-10T12:00:00.000Z",
+			type: "expense",
+			description: "Bank fee",
+		},
+	},
+	{
+		name: "sms 8079: excise duty is a bank fee",
+		email: sms(
+			"8079",
+			"PKR 25.00 is debited as EXCISE DUTY from your A/C xxx9876 on 10-Dec-26 at 08:00 TID:123456 UAN 111222333",
+			"2026-12-10T08:00:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 25,
+			date: "2026-12-10T12:00:00.000Z",
+			type: "expense",
+			description: "Bank fee",
+		},
+	},
+	{
+		name: "sms 8079: withholding tax is a bank fee",
+		email: sms(
+			"8079",
+			"PKR 75.00 is debited as WITHHOLDING TAX from your A/C xxx9876 on 10-Dec-26 at 08:00 TID:123456 UAN 111222333",
+			"2026-12-10T08:00:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 75,
+			date: "2026-12-10T12:00:00.000Z",
+			type: "expense",
+			description: "Bank fee",
+		},
+	},
+	{
+		name: "sms 8079: a single initial is not a payee",
+		email: sms(
+			"8079",
+			"PKR 1,000.00 is debited as M. from your A/C xxx9876 on 10-Dec-26 at 08:00 TID:123456 UAN 111222333",
+			"2026-12-10T08:00:00+05:00",
+		),
+		expect: {
+			transaction: true,
+			amount: 1000,
+			date: "2026-12-10T12:00:00.000Z",
+			type: "expense",
+			description: "Bank Transaction",
+		},
+	},
+	{
+		name: "bank: debit alert with a current balance line is a transaction",
+		email: bank(
+			"PKR 500.00 debited from A/C xxx9876 at FOODMART on 10-Dec-26 at 08:00. Current balance is PKR 12,000.00.",
+		),
+		expect: {
+			transaction: true,
+			amount: 500,
+			date: "2026-12-10T12:00:00.000Z",
+			type: "expense",
+			description: "FOODMART",
 		},
 	},
 ];

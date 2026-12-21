@@ -1,4 +1,5 @@
 import { save } from "@tauri-apps/plugin-dialog";
+import { Download } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toDateKey } from "@/lib/date";
@@ -27,17 +28,18 @@ export default function BackupButton() {
 	return (
 		<>
 			<Button
-				variant="outline"
+				className="w-full"
 				disabled={backingUp}
 				onClick={() => setOpen(true)}
 			>
+				<Download className="size-4" />
 				{backingUp ? "Backing up…" : "Back up"}
 			</Button>
 			<PassphraseDialog
 				open={open}
 				onOpenChange={setOpen}
 				title="Back up your data"
-				description="Choose a passphrase to encrypt the backup. Secrets (API keys, mail password) are not included; they stay in your device's secure store."
+				description="Choose a passphrase to encrypt the backup. API keys are not included; they stay in your device's secure store."
 				confirmLabel="Choose location & back up"
 				onSubmit={(passphrase) => void startBackup(passphrase)}
 				pending={backingUp}

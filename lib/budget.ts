@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { getGroupedCategories } from "@/lib/category";
 import {
@@ -15,6 +15,7 @@ import {
 	monthly_budgets,
 	transactions,
 } from "@/lib/db/schema";
+import { excludeUnreviewedImports } from "@/lib/unreviewed-import";
 
 interface BudgetCell {
 	amount: number;
@@ -43,6 +44,7 @@ async function loadLedger(executor: Executor): Promise<Ledger> {
 			and(
 				isNotNull(transactions.category_id),
 				eq(accounts.account_type, "on_budget"),
+				excludeUnreviewedImports,
 			),
 		)
 		.groupBy(sql`substr(${transactions.date}, 1, 7)`, transactions.category_id)
@@ -135,6 +137,7 @@ async function uncategorizedSpending(
 						isNull(transactions.category_id),
 						isNull(transactions.transfer_id),
 						eq(accounts.account_type, "on_budget"),
+						excludeUnreviewedImports,
 						sql`${transactions.date} >= ${start}`,
 						sql`${transactions.date} < ${end}`,
 					),
@@ -274,8 +277,20 @@ export async function computeBudgetView(
 
 export const getBudgetView = cache(computeBudgetView);
 
-/** Copies every category's budgeted amount from `fromMonth` into `toMonth`,
- * skipping categories that already have an assignment in `toMonth`. */
+export async function monthHasBudget(
+	month: string,
+	executor: Executor = db,
+): Promise<boolean> {
+	const row = await executor
+		.select({ id: monthly_budgets.category_id })
+		.from(monthly_budgets)
+		.where(and(eq(monthly_budgets.month, month), gt(monthly_budgets.amount, 0)))
+		.get();
+	return row !== undefined;
+}
+
+/** Copies each category's budgeted amount from `fromMonth` into `toMonth`,
+ * only where `toMonth` has nothing assigned yet. Existing amounts are kept. */
 export async function copyBudgetFromMonth(
 	fromMonth: string,
 	toMonth: string,
@@ -283,29 +298,37 @@ export async function copyBudgetFromMonth(
 	if (!isMonthKey(fromMonth) || !isMonthKey(toMonth)) {
 		throw new Error("Invalid month key");
 	}
-	const source = await db
-		.select({
-			category_id: monthly_budgets.category_id,
-			amount: monthly_budgets.amount,
-			carryover: monthly_budgets.carryover,
-		})
-		.from(monthly_budgets)
-		.where(eq(monthly_budgets.month, fromMonth))
-		.all();
-	const existingTarget = new Set(
-		(
-			await db
-				.select({ category_id: monthly_budgets.category_id })
-				.from(monthly_budgets)
-				.where(eq(monthly_budgets.month, toMonth))
-				.all()
-		).map((r) => r.category_id),
-	);
+	return withTransaction(async (tx) => {
+		const source = await tx
+			.select({
+				category_id: monthly_budgets.category_id,
+				amount: monthly_budgets.amount,
+				carryover: monthly_budgets.carryover,
+			})
+			.from(monthly_budgets)
+			.where(
+				and(
+					eq(monthly_budgets.month, fromMonth),
+					gt(monthly_budgets.amount, 0),
+				),
+			)
+			.all();
+		const target = new Map(
+			(
+				await tx
+					.select({
+						category_id: monthly_budgets.category_id,
+						amount: monthly_budgets.amount,
+					})
+					.from(monthly_budgets)
+					.where(eq(monthly_budgets.month, toMonth))
+					.all()
+			).map((row) => [row.category_id, row.amount]),
+		);
 
-	let copied = 0;
-	await withTransaction(async (tx) => {
+		let copied = 0;
 		for (const row of source) {
-			if (existingTarget.has(row.category_id) || row.amount === 0) continue;
+			if ((target.get(row.category_id) ?? 0) !== 0) continue;
 			await tx
 				.insert(monthly_budgets)
 				.values({
@@ -314,11 +337,15 @@ export async function copyBudgetFromMonth(
 					amount: row.amount,
 					carryover: row.carryover,
 				})
+				.onConflictDoUpdate({
+					target: [monthly_budgets.category_id, monthly_budgets.month],
+					set: { amount: row.amount },
+				})
 				.run();
 			copied += 1;
 		}
+		return copied;
 	});
-	return copied;
 }
 
 export async function getCategoryBudgetSuggestions(

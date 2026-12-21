@@ -20,6 +20,23 @@ pnpm tauri android build --debug --target aarch64 --apk
 The debug APK lands in
 `tauri/src-tauri/gen/android/app/build/outputs/apk/universal/debug/`.
 
+## Dev data
+
+Debug builds (`pnpm tauri:dev`) never touch the installed app's data. They use
+`~/Library/Application Support/com.personal-finance.dev` (macOS; the same
+sibling name on other platforms), the Keychain service `com.personal-finance.dev`
+for the database key and API keys, and the window title "Personal Finance
+(Dev)". Release builds keep the `com.personal-finance.app` paths.
+
+On first launch with no accounts, the dev frontend writes sample data once
+(`tauri/src/dev/seed-sample-data.ts`). It needs `import.meta.env.DEV`, the Tauri
+runtime and the debug-only `dev_sample_data_allowed` command, so release builds
+and the dev bridge never seed. A localStorage flag (`pf-dev-sample-seeded`)
+stops it from seeding again, so "Erase all data" leaves an empty app. Clear the
+flag to get sample data back. Deleting the `com.personal-finance.dev` folder
+resets dev to an empty database. API keys saved in the installed app are not
+visible to dev.
+
 ## How it fits together
 
 - **Shared code through aliases.** `tauri/vite.config.ts` maps `@` to the repo
@@ -56,6 +73,9 @@ The debug APK lands in
   Vite dev and Tauri debug builds.
 - Android sets `android:allowBackup="false"`, because the Keystore key can't be
   restored on another phone. Use the in-app backup instead.
+- External links (`components/external-link.tsx`) open in the system browser
+  through `tauri-plugin-opener` (`tauri/src/shims/open-external.ts`). On the
+  web they stay normal links.
 - Android file pickers return `content://` URIs. The app copies the picked
   bytes into the cache folder before handing a path to Rust
   (`tauri/src/lib/content-uri.ts`).

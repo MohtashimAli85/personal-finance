@@ -1,15 +1,16 @@
-import { formatDistanceToNow } from "date-fns";
-import VerifyBalanceDialog from "@/components/balance-check/verify-balance-dialog";
+import Link from "next/link";
+import VerifyBalanceSheet from "@/components/balance-check/verify-balance-sheet";
 import CashFlowChart from "@/components/dashboard/cash-flow-chart";
 import ChartCard from "@/components/dashboard/chart-card";
+import DashboardChartsSection from "@/components/dashboard/dashboard-charts-section";
 import DashboardMobileRow from "@/components/dashboard/dashboard-mobile-row";
+import { formatVerifiedAt } from "@/components/dashboard/format-verified-at";
 import GoalsCard from "@/components/dashboard/goals-card";
 import HouseSpendDialog from "@/components/dashboard/house-spend-dialog";
 import NetWorthChart from "@/components/dashboard/net-worth-chart";
 import RecentTransactions from "@/components/dashboard/recent-transactions";
 import SpendingByGroupChart from "@/components/dashboard/spending-by-group-chart";
 import { Money } from "@/components/money";
-import PageCollapsibleSection from "@/components/page-collapsible-section";
 import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import {
@@ -69,36 +70,42 @@ export default function DashboardMobileScreen({
 						<Money value={offBudget} />
 					</div>
 					<div className="flex items-center gap-1">
-						{verifiedAt
-							? `Verified ${formatDistanceToNow(new Date(verifiedAt), { addSuffix: true })}`
-							: "Never verified"}{" "}
-						·
-						<VerifyBalanceDialog
-							appTotal={netWorth}
-							pendingTotal={pendingTotal}
-						/>
+						{formatVerifiedAt(verifiedAt)} ·
+						<VerifyBalanceSheet pendingTotal={pendingTotal} />
 					</div>
 				</CardContent>
 			</Card>
 
 			<div className="grid grid-cols-2 gap-2">
-				<Card className="gap-1 py-3" data-tour="left-to-plan">
-					<CardHeader className="gap-1 px-3">
-						<CardDescription>Left to plan</CardDescription>
-						<CardTitle
-							data-money
-							className={`text-lg font-semibold tabular-nums ${budget.toBudget < 0 ? "text-destructive" : "text-positive"}`}
-						>
-							<Money value={budget.toBudget} />
-						</CardTitle>
-					</CardHeader>
-					<CardFooter className="px-3 text-xs text-muted-foreground">
-						{budget.toBudget < 0
-							? "Move money to cover it"
-							: `Budgeted ${monthName}`}
-					</CardFooter>
-				</Card>
-				<Card className="gap-1 py-3" data-tour="spent">
+				<Link href="/budget" className="block min-w-0">
+					<Card
+						className="h-full gap-1 py-3 transition-colors hover:bg-muted/40"
+						data-tour="left-to-plan"
+					>
+						<CardHeader className="gap-1 px-3">
+							<CardDescription>Left to plan</CardDescription>
+							<CardTitle
+								data-money
+								className={`text-lg font-semibold tabular-nums ${budget.toBudget < 0 ? "text-destructive" : "text-positive"}`}
+							>
+								<Money value={budget.toBudget} />
+							</CardTitle>
+						</CardHeader>
+						<CardFooter className="flex-1 flex-col items-start gap-1 px-3 text-xs text-muted-foreground">
+							{budget.toBudget < 0 ? (
+								"Move money to cover it"
+							) : (
+								<>
+									Budgeted <Money value={budget.budgeted} />
+								</>
+							)}
+							{budget.toBudget > 0 && (
+								<span className="font-medium text-primary">Plan it →</span>
+							)}
+						</CardFooter>
+					</Card>
+				</Link>
+				<Card className="h-full gap-1 py-3" data-tour="spent">
 					<CardHeader className="gap-1 px-3">
 						<CardDescription>Spent · {monthName}</CardDescription>
 						<CardTitle
@@ -108,7 +115,7 @@ export default function DashboardMobileScreen({
 							<Money value={summary.expense} />
 						</CardTitle>
 					</CardHeader>
-					<CardFooter className="px-3 text-xs text-muted-foreground">
+					<CardFooter className="flex-1 items-start px-3 text-xs text-muted-foreground">
 						{spentPct === null ? "No income yet" : `${spentPct}% of income`}
 					</CardFooter>
 				</Card>
@@ -158,7 +165,7 @@ export default function DashboardMobileScreen({
 				/>
 			</Card>
 
-			<PageCollapsibleSection
+			<DashboardChartsSection
 				title="Charts"
 				description={`Cash flow, net worth and spending in ${monthName}`}
 			>
@@ -177,7 +184,7 @@ export default function DashboardMobileScreen({
 				>
 					<SpendingByGroupChart data={spendingByGroup} />
 				</ChartCard>
-			</PageCollapsibleSection>
+			</DashboardChartsSection>
 
 			<RecentTransactions transactions={recentTransactions} />
 

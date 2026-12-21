@@ -20,7 +20,11 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { AUTO_MODEL, modelLabel } from "@/lib/ai/labels";
+import {
+	AUTO_MODEL,
+	modelOptionValue,
+	modelPickerLabel,
+} from "@/lib/ai/labels";
 import type { ModelEntry } from "@/lib/ai/models";
 
 export default function ChatComposer({
@@ -86,8 +90,11 @@ export default function ChatComposer({
 						<SelectContent align="start">
 							<SelectItem value={AUTO_MODEL}>Auto</SelectItem>
 							{models.map((entry) => (
-								<SelectItem key={entry.model} value={entry.model}>
-									{modelLabel(entry.model)}
+								<SelectItem
+									key={modelOptionValue(entry)}
+									value={modelOptionValue(entry)}
+								>
+									{modelPickerLabel(entry)}
 								</SelectItem>
 							))}
 						</SelectContent>

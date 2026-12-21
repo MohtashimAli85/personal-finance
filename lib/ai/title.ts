@@ -23,9 +23,13 @@ export async function generateChatTitle(
 	if (!opening) return;
 	await setChatTitle(chatId, truncate(opening, 60));
 
-	const cheapestFirst = [...models].sort(
-		(a, b) => Number(b.model.includes("20b")) - Number(a.model.includes("20b")),
-	);
+	const cheapestFirst = models
+		.filter((model) => model.provider !== "local")
+		.sort(
+			(a, b) =>
+				Number(b.model.includes("20b")) - Number(a.model.includes("20b")),
+		);
+	if (cheapestFirst.length === 0) return;
 	try {
 		const { text } = await generateText({
 			model: createFallbackModel(cheapestFirst),

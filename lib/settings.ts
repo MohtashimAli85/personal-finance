@@ -16,6 +16,7 @@ import {
 	setSecret,
 } from "@/lib/secret-store";
 import { getSetting, setSetting } from "@/lib/settings-store";
+import { createStarterBudget } from "@/lib/starter-budget";
 
 export { getSetting, setSetting };
 
@@ -163,4 +164,5 @@ export async function storeOnboarding(input: {
 		await setSetting(ONBOARDING_KEY, new Date().toISOString(), tx);
 	});
 	if (currency) applyMoneyLocale(currency);
+	await createStarterBudget((await getRegionSettings()).region);
 }

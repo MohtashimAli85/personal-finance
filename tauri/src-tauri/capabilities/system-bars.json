@@ -1,0 +1,8 @@
+{
+	"$schema": "../gen/schemas/mobile-schema.json",
+	"identifier": "system-bars",
+	"description": "Lets the app match the Android status bar icons to the app theme.",
+	"windows": ["main"],
+	"platforms": ["android"],
+	"permissions": ["system-bars:default"]
+}

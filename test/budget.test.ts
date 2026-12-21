@@ -78,7 +78,11 @@ async function tx(
 	categoryId: string | null,
 	date: string,
 	amount: number,
-	options: { accountId?: string; status?: "pending" | "cleared" } = {},
+	options: {
+		accountId?: string;
+		status?: "pending" | "cleared";
+		source?: string;
+	} = {},
 ) {
 	await ctx.db
 		.insert(ctx.schema.transactions)
@@ -90,6 +94,7 @@ async function tx(
 			deposit: amount > 0 ? amount : null,
 			date,
 			status: options.status ?? "cleared",
+			source: options.source ?? "manual",
 		})
 		.run();
 }
@@ -217,17 +222,29 @@ describe("Actual-style envelope budget", () => {
 		});
 	});
 
-	it("nets refunds and counts pending transactions like Actual", async () => {
+	it("nets refunds and counts manual pending but not unreviewed imports", async () => {
 		const shopping = await seedCategory();
 		await assign(shopping, "2026-05", 10_000);
 		await tx(shopping, "2026-05-05", -8_000);
 		await tx(shopping, "2026-05-06", 2_000);
 		await tx(shopping, "2026-05-07", -1_000, { status: "pending" });
+		await tx(shopping, "2026-05-08", -4_000, {
+			status: "pending",
+			source: "email",
+		});
+		await tx(shopping, "2026-05-09", -500, { source: "email" });
+		await tx(null, "2026-05-10", -700, {
+			status: "pending",
+			source: "email",
+		});
 
 		expect(await categoryIn("2026-05", shopping)).toMatchObject({
-			spent: -7_000,
-			balance: 3_000,
+			spent: -7_500,
+			balance: 2_500,
 		});
+		expect((await budget.getBudgetView("2026-05")).uncategorizedActivity).toBe(
+			0,
+		);
 	});
 
 	it("ignores off-budget accounts and reports uncategorized spending", async () => {
@@ -416,6 +433,30 @@ describe("budget actions", () => {
 		expect(await categoryIn("2026-01", empty)).toBeUndefined();
 	});
 
+	it("moves a category to another expense group but not into income", async () => {
+		const categoryId = await seedCategory();
+		const targetGroup = randomUUID();
+		await ctx.db
+			.insert(ctx.schema.category_group)
+			.values({ id: targetGroup, name: `Target ${targetGroup}` })
+			.run();
+		const incomeGroup = await ctx.db
+			.select()
+			.from(ctx.schema.category_group)
+			.where(eq(ctx.schema.category_group.is_income, true))
+			.get();
+		await expect(
+			structure.moveBudgetCategory(categoryId, incomeGroup?.id ?? ""),
+		).rejects.toThrow("income");
+		await structure.moveBudgetCategory(categoryId, targetGroup);
+		const moved = await ctx.db
+			.select()
+			.from(ctx.schema.categories)
+			.where(eq(ctx.schema.categories.id, categoryId))
+			.get();
+		expect(moved?.group_id).toBe(targetGroup);
+	});
+
 	it("copies the previous month across a year boundary", async () => {
 		const dining = await seedCategory();
 		await assign(dining, "2025-12", 4_000);
@@ -424,6 +465,32 @@ describe("budget actions", () => {
 			copied: 1,
 		});
 		expect((await categoryIn("2026-01", dining))?.budgeted).toBe(4_000);
+	});
+
+	it("copies last month only into categories that are empty or zero", async () => {
+		const filled = await seedCategory();
+		const zeroed = await seedCategory();
+		const unset = await seedCategory();
+		await assign(filled, "2026-03", 1_000);
+		await assign(zeroed, "2026-03", 2_000);
+		await assign(unset, "2026-03", 3_000);
+		await assign(filled, "2026-04", 500);
+		await assign(zeroed, "2026-04", 0);
+
+		expect(await budget.copyBudgetFromMonth("2026-03", "2026-04")).toBe(2);
+		expect((await categoryIn("2026-04", filled))?.budgeted).toBe(500);
+		expect((await categoryIn("2026-04", zeroed))?.budgeted).toBe(2_000);
+		expect((await categoryIn("2026-04", unset))?.budgeted).toBe(3_000);
+	});
+
+	it("reports nothing to copy when the previous month has no budget", async () => {
+		expect(await budget.monthHasBudget("2027-02")).toBe(false);
+		expect((await actions.copyPreviousMonthBudget("2027-03")).payload).toEqual({
+			copied: 0,
+		});
+		expect(await actions.previousMonthHasBudget("2027-03")).toBe(false);
+		await assign(await seedCategory(), "2027-02", 1_000);
+		expect(await actions.previousMonthHasBudget("2027-03")).toBe(true);
 	});
 
 	it("caps a hold at what's left to budget and can reset it", async () => {

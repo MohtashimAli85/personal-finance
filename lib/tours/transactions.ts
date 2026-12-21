@@ -14,28 +14,10 @@ export const transactionsTour: TourDefinition = {
 			},
 		},
 		{
-			element: '[data-tour="transactions-account"]',
-			popover: {
-				title: "Pick an account",
-				description:
-					"See one account at a time, like only your bank or only your cash.",
-				side: "top",
-			},
-		},
-		{
 			element: '[data-tour="transactions-filter"]',
 			popover: {
 				title: "Filter",
 				description: "Find payments by text, date, category or amount.",
-				side: "top",
-			},
-		},
-		{
-			element: '[data-tour="transactions-new"]',
-			popover: {
-				title: "Add with details",
-				description:
-					"Add a payment with every detail. For a quick one, use + at the bottom.",
 				side: "top",
 			},
 		},

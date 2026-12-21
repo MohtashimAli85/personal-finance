@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { chromium } from "playwright-core";
+import { chromium, type Locator } from "playwright-core";
 import { tourSeenKey } from "../../lib/tours/seen";
 import { TOUR_IDS, type TourId } from "../../lib/tours/types";
 import { SEED_NOW } from "../dev-bridge/seed-date";
@@ -183,6 +183,18 @@ function findChromium(): string {
 	throw new Error(
 		"No Chromium-based browser found. Install Playwright Chromium into PLAYWRIGHT_BROWSERS_PATH or set CHROME_BIN to Google Chrome.",
 	);
+}
+
+const quickAddInput = (scope: Locator) =>
+	scope.locator('textarea[aria-label="Describe the transactions"]');
+
+async function sendQuickAdd(scope: Locator, text: string) {
+	await quickAddInput(scope).fill(text);
+	await scope.getByRole("button", { name: "Send", exact: true }).click();
+}
+
+async function saveQuickAdd(scope: Locator) {
+	await scope.getByRole("button", { name: /^Save \d+$/ }).click();
 }
 
 async function main() {
@@ -1153,13 +1165,9 @@ async function main() {
 			await page
 				.locator('button[aria-label="Quick add a transaction"]')
 				.click();
-			await page
-				.locator('[aria-label="Describe the transaction"]')
-				.fill("12 groceries");
-			await page
-				.locator('[data-slot="popover-content"]')
-				.getByRole("button", { name: "Add transaction" })
-				.click();
+			const popover = page.locator('[data-slot="popover-content"]');
+			await sendQuickAdd(popover, "12 groceries");
+			await saveQuickAdd(popover);
 			await page.waitForFunction(
 				() => document.body.textContent?.includes("Added"),
 				{ timeout: 60000 },
@@ -1241,33 +1249,27 @@ async function main() {
 			await page
 				.locator('button[aria-label="Quick add a transaction"]')
 				.click();
-			await page
-				.locator('[aria-label="Describe the transaction"]')
-				.fill("12 qzxjunknown");
-			await page
-				.locator('[data-slot="popover-content"]')
-				.getByRole("button", { name: "Add transaction" })
-				.click();
-			await page.waitForFunction(
-				() => {
-					const text = document.body.textContent ?? "";
-					return text.includes("Settings") && text.includes("on-device model");
-				},
-				{ timeout: 60000 },
-			);
+			const popover = page.locator('[data-slot="popover-content"]');
+			await sendQuickAdd(popover, "12 qzxjunknown");
+			await popover
+				.getByRole("button", { name: "Save 0", exact: true })
+				.waitFor({ timeout: 60000 });
+			const saveDisabled = await popover
+				.getByRole("button", { name: "Save 0", exact: true })
+				.isDisabled();
 			await screenshot("quick-add-no-model.png");
 			record(
-				"quick add of an unknown word with no model shows the message mentioning Settings and the on-device model",
-				true,
-				"settings/on-device model message shown",
+				"quick add of an unknown word with no model is left unsaved for Pick category",
+				saveDisabled,
+				`saveDisabled=${saveDisabled}`,
 			);
 			assertNoTrackingIssues(
-				"quick add of an unknown word with no model shows the message mentioning Settings and the on-device model",
+				"quick add of an unknown word with no model is left unsaved for Pick category",
 			);
 		} catch (error) {
 			await screenshot("quick-add-no-model-fail.png");
 			record(
-				"quick add of an unknown word with no model shows the message mentioning Settings and the on-device model",
+				"quick add of an unknown word with no model is left unsaved for Pick category",
 				false,
 				String(error),
 			);
@@ -1276,7 +1278,7 @@ async function main() {
 		// Scenario: Settings shows the model card as not downloaded
 		try {
 			resetTracking();
-			await page.goto(`${viteUrl}/settings`, {
+			await page.goto(`${viteUrl}/settings/ai`, {
 				waitUntil: "load",
 				timeout: 60000,
 			});
@@ -1284,7 +1286,7 @@ async function main() {
 				() => (document.body.textContent ?? "").includes("On-device AI"),
 				{ timeout: 60000 },
 			);
-			const body = (await page.locator("body").textContent()) ?? "";
+			const body = (await page.locator("body").innerText()) ?? "";
 			const ok =
 				body.includes("On-device AI") &&
 				body.includes("Download") &&
@@ -1293,7 +1295,13 @@ async function main() {
 			record(
 				"Settings shows the model card as not downloaded",
 				ok,
-				ok ? "not downloaded" : body.slice(0, 200),
+				ok
+					? "not downloaded"
+					: JSON.stringify({
+							onDevice: body.includes("On-device AI"),
+							download: body.includes("Download"),
+							verified: body.includes("Verified"),
+						}),
 			);
 			assertNoTrackingIssues("Settings shows the model card as not downloaded");
 		} catch (error) {
@@ -1308,7 +1316,7 @@ async function main() {
 		// Scenario: cancel mid-download returns to not downloaded
 		try {
 			resetTracking();
-			await page.goto(`${viteUrl}/settings`, {
+			await page.goto(`${viteUrl}/settings/ai`, {
 				waitUntil: "load",
 				timeout: 60000,
 			});
@@ -1348,7 +1356,7 @@ async function main() {
 		// Scenario: download shows progress and ends ready
 		try {
 			resetTracking();
-			await page.goto(`${viteUrl}/settings`, {
+			await page.goto(`${viteUrl}/settings/ai`, {
 				waitUntil: "load",
 				timeout: 60000,
 			});
@@ -1397,13 +1405,9 @@ async function main() {
 			await page
 				.locator('button[aria-label="Quick add a transaction"]')
 				.click();
-			await page
-				.locator('[aria-label="Describe the transaction"]')
-				.fill("9 pizza");
-			await page
-				.locator('[data-slot="popover-content"]')
-				.getByRole("button", { name: "Add transaction" })
-				.click();
+			const popover = page.locator('[data-slot="popover-content"]');
+			await sendQuickAdd(popover, "9 pizza");
+			await saveQuickAdd(popover);
 			await page.waitForFunction(
 				() => (document.body.textContent ?? "").includes("Added"),
 				{ timeout: 60000 },
@@ -1452,14 +1456,16 @@ async function main() {
 			await page
 				.locator('button[aria-label="Quick add a transaction"]')
 				.click();
-			const textarea = page.locator('[aria-label="Describe the transaction"]');
+			const popover = page.locator('[data-slot="popover-content"]');
+			const textarea = quickAddInput(popover);
 			await textarea.fill("250 groceries");
-			await textarea.press("Shift+Enter");
+			await textarea.press("Enter");
 			await textarea.pressSequentially("400 dining");
-			await page
-				.locator('[data-slot="popover-content"]')
-				.getByRole("button", { name: "Add transaction" })
-				.click();
+			await popover.getByRole("button", { name: "Send", exact: true }).click();
+			await popover
+				.getByRole("button", { name: "Save 2", exact: true })
+				.waitFor({ timeout: 60000 });
+			await saveQuickAdd(popover);
 			await page.waitForFunction(
 				() => {
 					const text = Array.from(document.querySelectorAll("output"))
@@ -1481,17 +1487,17 @@ async function main() {
 				addedText.includes("400");
 			await screenshot("budget-quick-add-multiline.png");
 			record(
-				"desktop quick-add popover adds two entries separated by a newline",
+				"desktop quick-add popover previews two entries separated by a newline and saves them",
 				ok,
 				addedText.slice(0, 200),
 			);
 			assertNoTrackingIssues(
-				"desktop quick-add popover adds two entries separated by a newline",
+				"desktop quick-add popover previews two entries separated by a newline and saves them",
 			);
 		} catch (error) {
 			await screenshot("budget-quick-add-multiline-fail.png");
 			record(
-				"desktop quick-add popover adds two entries separated by a newline",
+				"desktop quick-add popover previews two entries separated by a newline and saves them",
 				false,
 				String(error),
 			);
@@ -1500,7 +1506,7 @@ async function main() {
 		// Scenario: delete returns to not downloaded
 		try {
 			resetTracking();
-			await page.goto(`${viteUrl}/settings`, {
+			await page.goto(`${viteUrl}/settings/ai`, {
 				waitUntil: "load",
 				timeout: 60000,
 			});
@@ -1739,7 +1745,7 @@ async function main() {
 			);
 			await page.getByRole("button", { name: /New goal/ }).click();
 			await page.getByPlaceholder("New laptop").fill("Vacation");
-			await page.getByPlaceholder("250000").fill("100000");
+			await page.getByPlaceholder(/(2,?50|250),?000/).fill("100000");
 			await page.getByRole("button", { name: "Create goal" }).click();
 			await page.waitForFunction(
 				() => document.body.textContent?.includes("Vacation"),
@@ -1875,7 +1881,7 @@ async function main() {
 				timeout: 60000,
 			});
 			await page.waitForFunction(
-				() => document.body.textContent?.includes("AI providers"),
+				() => document.body.textContent?.includes("AI coach"),
 				{ timeout: 60000 },
 			);
 			const body = (await page.locator("body").textContent()) ?? "";
@@ -1883,8 +1889,8 @@ async function main() {
 				body.includes("Settings") &&
 				body.includes("Appearance") &&
 				body.includes("Profile") &&
-				body.includes("AI providers") &&
-				body.includes("House spend");
+				body.includes("AI coach") &&
+				body.includes("Budget");
 			await screenshot("settings-loads.png");
 			record(
 				"settings loads",
@@ -1900,7 +1906,7 @@ async function main() {
 		// Scenario: save the profile and see it persisted after reload
 		try {
 			resetTracking();
-			await page.goto(`${viteUrl}/settings`, {
+			await page.goto(`${viteUrl}/settings/profile`, {
 				waitUntil: "load",
 				timeout: 60000,
 			});
@@ -2032,15 +2038,227 @@ async function main() {
 			);
 		}
 
+		// Scenario: Ollama or LM Studio card and the coach's empty state, desktop and phone, light and dark
+		try {
+			resetTracking();
+			const localCard = () =>
+				page
+					.locator("[data-slot='card']")
+					.filter({ hasText: "Ollama or LM Studio" });
+			for (const theme of ["light", "dark"] as const) {
+				await page.evaluate((t) => localStorage.setItem("theme", t), theme);
+				await page.setViewportSize({ width: 1280, height: 800 });
+				await page.goto(`${viteUrl}/settings/ai`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await page.waitForFunction(
+					() =>
+						(document.body.textContent ?? "").includes("Ollama or LM Studio"),
+					undefined,
+					{ timeout: 60000 },
+				);
+				await delay(300);
+				const unsetDisabled = await localCard()
+					.getByRole("button", { name: "Test connection" })
+					.isDisabled();
+				const addressValue = await localCard()
+					.getByLabel("Address")
+					.inputValue();
+				await localCard().screenshot({
+					path: path.join(
+						outputDir,
+						`settings-local-server-desktop-${theme}.png`,
+					),
+				});
+				await page.setViewportSize({ width: 390, height: 844 });
+				await page.goto(`${viteUrl}/settings/ai`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await page.waitForFunction(
+					() =>
+						(document.body.textContent ?? "").includes("Ollama or LM Studio"),
+					undefined,
+					{ timeout: 60000 },
+				);
+				await delay(300);
+				await localCard().screenshot({
+					path: path.join(
+						outputDir,
+						`settings-local-server-phone-${theme}.png`,
+					),
+				});
+				await page.setViewportSize({ width: 1280, height: 800 });
+				await page.goto(`${viteUrl}/chat`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await page
+					.getByRole("link", { name: "Set up AI in Settings" })
+					.waitFor({ timeout: 60000 });
+				await delay(300);
+				const composerReady =
+					(await page
+						.getByPlaceholder("Set up AI in Settings to start")
+						.count()) > 0;
+				const chatMentionsOllama =
+					(await page.locator("body").textContent())?.includes("Ollama") ??
+					false;
+				await screenshot(`chat-empty-desktop-${theme}.png`);
+				await page.setViewportSize({ width: 390, height: 844 });
+				await page.goto(`${viteUrl}/chat`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await page
+					.getByRole("link", { name: "Set up AI in Settings" })
+					.waitFor({ timeout: 60000 });
+				await delay(300);
+				await screenshot(`chat-empty-phone-${theme}.png`);
+				record(
+					`local server card and empty coach state (${theme})`,
+					unsetDisabled &&
+						addressValue === "http://localhost:11434" &&
+						composerReady &&
+						chatMentionsOllama,
+					`testDisabledWhileUnset=${unsetDisabled} address=${addressValue} composerReady=${composerReady} chatMentionsOllama=${chatMentionsOllama}`,
+				);
+			}
+			await page.setViewportSize({ width: 1280, height: 800 });
+			assertNoTrackingIssues("local server card and empty coach state");
+		} catch (error) {
+			await page.setViewportSize({ width: 1280, height: 800 }).catch(() => {});
+			await screenshot("local-server-card-fail.png");
+			record("local server card and empty coach state", false, String(error));
+		}
+
+		// Scenario: a saved small local model shows the small-model warning and the Set up badge
+		try {
+			resetTracking();
+			const localCard = () =>
+				page
+					.locator("[data-slot='card']")
+					.filter({ hasText: "Ollama or LM Studio" });
+			await dbQuery(
+				"INSERT OR REPLACE INTO app_settings (key, value) VALUES ('local_server_url', 'http://localhost:11434'), ('local_server_model', 'qwen2.5:0.5b')",
+				"run",
+			);
+			for (const theme of ["light", "dark"] as const) {
+				await page.evaluate((t) => localStorage.setItem("theme", t), theme);
+				await page.goto(`${viteUrl}/settings/ai`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await page.waitForFunction(
+					() =>
+						(document.body.textContent ?? "").includes(
+							"small models often get answers wrong",
+						),
+					undefined,
+					{ timeout: 60000 },
+				);
+				await delay(300);
+				await localCard().screenshot({
+					path: path.join(
+						outputDir,
+						`settings-local-server-small-model-${theme}.png`,
+					),
+				});
+			}
+			record(
+				"saved small local model shows the warning",
+				true,
+				"settings-local-server-small-model-light.png, settings-local-server-small-model-dark.png",
+			);
+			assertNoTrackingIssues("saved small local model shows the warning");
+		} catch (error) {
+			await screenshot("local-server-small-model-fail.png");
+			record("saved small local model shows the warning", false, String(error));
+		} finally {
+			await dbQuery(
+				"DELETE FROM app_settings WHERE key IN ('local_server_url', 'local_server_model')",
+				"run",
+			).catch(() => {});
+		}
+
+		// Scenario: Android hides the Ollama or LM Studio card and the coach's Ollama mention
+		try {
+			resetTracking();
+			const androidDir = fs.mkdtempSync(
+				path.join(os.tmpdir(), "pf-e2e-android-"),
+			);
+			tempDirs.push(androidDir);
+			const androidContext = await chromium.launchPersistentContext(
+				androidDir,
+				{
+					executablePath: chromiumPath,
+					headless: true,
+					...mobileProfile,
+					userAgent:
+						"Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36",
+					args: ["--headless=new"],
+				},
+			);
+			try {
+				await androidContext.addInitScript(
+					suppressTours,
+					TOUR_IDS.map(tourSeenKey),
+				);
+				const androidPage =
+					androidContext.pages()[0] ?? (await androidContext.newPage());
+				await androidPage.goto(`${viteUrl}/settings/ai`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await androidPage.waitForFunction(
+					() => (document.body.textContent ?? "").includes("On-device AI"),
+					undefined,
+					{ timeout: 60000 },
+				);
+				const agent = (
+					await androidPage.evaluate(() => navigator.userAgent)
+				).slice(0, 60);
+				const settingsHasOllama =
+					(await androidPage.locator("body").textContent())?.includes(
+						"Ollama",
+					) ?? true;
+				await androidPage.goto(`${viteUrl}/chat`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await androidPage
+					.getByRole("link", { name: "Set up AI in Settings" })
+					.waitFor({ timeout: 60000 });
+				const chatHasOllama =
+					(await androidPage.locator("body").textContent())?.includes(
+						"Ollama",
+					) ?? true;
+				record(
+					"Android hides Ollama or LM Studio in settings and chat",
+					!settingsHasOllama && !chatHasOllama,
+					`settingsHasOllama=${settingsHasOllama} chatHasOllama=${chatHasOllama} ua=${agent}`,
+				);
+			} finally {
+				await androidContext.close().catch(() => {});
+			}
+		} catch (error) {
+			record(
+				"Android hides Ollama or LM Studio in settings and chat",
+				false,
+				String(error),
+			);
+		}
+
 		// Scenario: add an API key (shows "stored", the value never appears in the page) and delete it
 		try {
 			resetTracking();
-			await page.goto(`${viteUrl}/settings`, {
+			await page.goto(`${viteUrl}/settings/ai`, {
 				waitUntil: "load",
 				timeout: 60000,
 			});
 			await page.waitForFunction(
-				() => document.body.textContent?.includes("Add an API key"),
+				() => document.body.textContent?.includes("Cloud API keys"),
 				{ timeout: 60000 },
 			);
 			const secret = "gsk_e2e_test_secret_value_1234567890";
@@ -2050,10 +2268,9 @@ async function main() {
 				.filter({ has: page.getByPlaceholder("Paste an API key") })
 				.getByRole("button", { name: "Save" })
 				.click();
-			await page.waitForFunction(
-				() => document.body.textContent?.includes("Saved (encrypted)"),
-				{ timeout: 60000 },
-			);
+			await page.getByText("Connected", { exact: true }).first().waitFor({
+				timeout: 60000,
+			});
 			const bodyAfterAdd = (await page.locator("body").textContent()) ?? "";
 			const valueNotShown = !bodyAfterAdd.includes(secret);
 			await screenshot("settings-key-stored.png");
@@ -2061,22 +2278,10 @@ async function main() {
 			const dialog = page.getByRole("alertdialog");
 			await dialog.waitFor({ state: "visible", timeout: 30000 });
 			await dialog.getByRole("button", { name: "Remove key" }).click();
-			await page.waitForFunction(
-				() => {
-					const cards = Array.from(
-						document.querySelectorAll("[data-slot='card']"),
-					);
-					const groq = cards.find((card) => {
-						const title = card
-							.querySelector("[data-slot='card-title']")
-							?.textContent?.trim();
-						return title === "Groq";
-					});
-					return groq?.textContent?.includes("Not set") ?? false;
-				},
-				undefined,
-				{ timeout: 60000 },
-			);
+			await page
+				.getByText("Connected", { exact: true })
+				.first()
+				.waitFor({ state: "detached", timeout: 60000 });
 			await screenshot("settings-key-deleted.png");
 			const bodyAfterDelete = (await page.locator("body").textContent()) ?? "";
 			const removed = bodyAfterDelete.includes("Not set");
@@ -2100,7 +2305,7 @@ async function main() {
 		// Scenario: the Actual Budget note is not shown on the Tauri settings page
 		try {
 			resetTracking();
-			await page.goto(`${viteUrl}/settings`, {
+			await page.goto(`${viteUrl}/settings/data`, {
 				waitUntil: "load",
 				timeout: 60000,
 			});
@@ -2137,7 +2342,7 @@ async function main() {
 					timeout: 60000,
 				});
 				await page.waitForFunction(
-					() => document.body.textContent?.includes("AI providers"),
+					() => document.body.textContent?.includes("Erase all data"),
 					{ timeout: 60000 },
 				);
 				await delay(500);
@@ -2182,7 +2387,7 @@ async function main() {
 			);
 			fixtureDb.close();
 
-			await page.goto(`${viteUrl}/settings`, {
+			await page.goto(`${viteUrl}/settings/data`, {
 				waitUntil: "load",
 				timeout: 60000,
 			});
@@ -2228,22 +2433,19 @@ async function main() {
 		}
 
 		try {
-			const whereDialog = page.getByRole("dialog", {
-				name: "Where do you live?",
+			const currencyDialog = page.getByRole("dialog", {
+				name: "Which currency do you use?",
 			});
-			await whereDialog.waitFor({ timeout: 15000 });
-			await whereDialog
+			await currencyDialog.waitFor({ timeout: 15000 });
+			await currencyDialog
 				.getByRole("button", { name: "Skip", exact: true })
 				.click();
-			await whereDialog.waitFor({ state: "hidden" });
-			record(
-				"import from desktop app asks where you live, Skip closes it",
-				true,
-			);
+			await currencyDialog.waitFor({ state: "hidden" });
+			record("import from desktop app asks for currency, Skip closes it", true);
 		} catch (error) {
-			await screenshot("import-where-you-live-fail.png");
+			await screenshot("import-currency-fail.png");
 			record(
-				"import from desktop app asks where you live, Skip closes it",
+				"import from desktop app asks for currency, Skip closes it",
 				false,
 				String(error),
 			);
@@ -2262,7 +2464,7 @@ async function main() {
 				"SELECT COALESCE(SUM(payment),0) AS payment, COALESCE(SUM(deposit),0) AS deposit FROM transactions",
 			);
 
-			await page.goto(`${viteUrl}/settings`, {
+			await page.goto(`${viteUrl}/settings/data`, {
 				waitUntil: "load",
 				timeout: 60000,
 			});
@@ -2298,7 +2500,7 @@ async function main() {
 				{ timeout: 30000 },
 			);
 			const onboardingDialog = page.getByRole("dialog", {
-				name: /^(Welcome|Where do you live\?)$/,
+				name: /^(Take control of your money|Which currency do you use\?)$/,
 			});
 			await onboardingDialog.waitFor({ timeout: 3000 }).catch(() => {});
 			if (await onboardingDialog.isVisible()) {
@@ -2307,6 +2509,14 @@ async function main() {
 					.click();
 				await onboardingDialog.waitFor({ state: "hidden" });
 			}
+			await page.goto(`${viteUrl}/settings/data`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await page.waitForFunction(
+				() => (document.body.textContent ?? "").includes("Backup and restore"),
+				{ timeout: 60000 },
+			);
 			const countAfterErase = await dbQuery(
 				"SELECT count(*) FROM transactions",
 			);
@@ -2364,7 +2574,7 @@ async function main() {
 			);
 			tempDirs.push(backupDir);
 			const backupPath = path.join(backupDir, "wrong.pfbackup");
-			await page.goto(`${viteUrl}/settings`, {
+			await page.goto(`${viteUrl}/settings/data`, {
 				waitUntil: "load",
 				timeout: 60000,
 			});
@@ -2511,7 +2721,7 @@ async function main() {
 		// Scenario: erase requires the typed word
 		try {
 			resetTracking();
-			await page.goto(`${viteUrl}/settings`, {
+			await page.goto(`${viteUrl}/settings/data`, {
 				waitUntil: "load",
 				timeout: 60000,
 			});
@@ -3404,14 +3614,9 @@ async function main() {
 					).display !== "none",
 				{ timeout: 10000 },
 			);
-			await mobilePage.fill(
-				'textarea[aria-label="Describe the transaction"]',
-				"12 groceries",
-			);
-			await mobilePage
-				.locator('[data-slot="drawer-content"]')
-				.getByRole("button", { name: "Add transaction" })
-				.click();
+			const drawer = mobilePage.locator('[data-slot="drawer-content"]');
+			await sendQuickAdd(drawer, "12 groceries");
+			await saveQuickAdd(drawer);
 			await mobilePage.waitForFunction(
 				() => document.body.textContent?.includes("Added") ?? false,
 				{ timeout: 60000 },
@@ -3422,7 +3627,7 @@ async function main() {
 				{ timeout: 10000 },
 			);
 			record(
-				'mobile quick-add opens from the bottom, adds "12 groceries" and the sheet closes on back',
+				'mobile quick-add opens from the bottom, previews "12 groceries", saves it and the sheet closes on back',
 				true,
 				"drawer opened, added, closed on back",
 			);
@@ -3651,10 +3856,13 @@ async function main() {
 					const body = await mobilePage
 						.evaluate(() => document.body.innerText.slice(0, 500))
 						.catch(() => "");
+					const path = await mobilePage
+						.evaluate(() => location.pathname)
+						.catch(() => "");
 					record(
 						name,
 						false,
-						`${String(error)} | body=${body.replace(/\s+/g, " ")}`,
+						`${String(error)} | path=${path} body=${body.replace(/\s+/g, " ")}`,
 					);
 				}
 			};
@@ -3861,7 +4069,7 @@ async function main() {
 							saveLayout.h >= 44,
 						JSON.stringify(saveLayout),
 					);
-					const paymentInput = mobilePage.locator("#transaction-payment");
+					const paymentInput = mobilePage.getByLabel("Amount", { exact: true });
 					await paymentInput.fill("1");
 					await mobilePage
 						.locator('[data-slot="drawer-content"]')
@@ -4016,11 +4224,11 @@ async function main() {
 						.getByRole("heading", { name: "Add transaction", exact: true })
 						.waitFor({ state: "visible", timeout: 5000 });
 				}
-				await mobilePage.locator("#transaction-notes").fill("M1 e2e add");
-				await mobilePage.locator("#transaction-payment").fill("12.34");
+				await mobilePage.getByLabel("Note", { exact: true }).fill("M1 e2e add");
+				await mobilePage.getByLabel("Amount", { exact: true }).fill("12.34");
 				await mobilePage
 					.locator('[data-slot="drawer-content"]')
-					.getByRole("button", { name: "Add transaction" })
+					.getByRole("button", { name: "Save", exact: true })
 					.click();
 				await mobilePage.waitForFunction(
 					() => document.body.textContent?.includes("M1 e2e add") ?? false,
@@ -4087,15 +4295,21 @@ async function main() {
 			await mobileScreenshot("m1-transactions-final-light.png");
 
 			const gotoBudgetMobile = async () => {
-				await mobilePage.goto(`${viteUrl}/budget`, {
-					waitUntil: "load",
-					timeout: 60000,
-				});
-				await mobilePage.waitForFunction(
-					() => document.querySelector("[data-budget-category-id]") !== null,
-					{ timeout: 60000 },
-				);
-				await waitForMobileHydration();
+				await mobilePage.waitForTimeout(1000);
+				for (let attempt = 0; attempt < 3; attempt++) {
+					await mobilePage.goto(`${viteUrl}/budget`, {
+						waitUntil: "load",
+						timeout: 60000,
+					});
+					await mobilePage.waitForFunction(
+						() => document.querySelector("[data-budget-category-id]") !== null,
+						{ timeout: 60000 },
+					);
+					await waitForMobileHydration();
+					await mobilePage.waitForTimeout(6000);
+					if (new URL(mobilePage.url()).pathname === "/budget") return;
+				}
+				throw new Error(`budget route did not stick: ${mobilePage.url()}`);
 			};
 
 			const m2Scenario = async (name: string, fn: () => Promise<void>) => {
@@ -4111,12 +4325,20 @@ async function main() {
 					const body = await mobilePage
 						.evaluate(() => document.body.innerText.slice(0, 500))
 						.catch(() => "");
+					const path = await mobilePage
+						.evaluate(() => location.pathname)
+						.catch(() => "");
 					record(
 						name,
 						false,
-						`${String(error)} | body=${body.replace(/\s+/g, " ")}`,
+						`${String(error)} | path=${path} body=${body.replace(/\s+/g, " ")}`,
 					);
 				}
+			};
+
+			const ensureBudgetRoute = async () => {
+				if (new URL(mobilePage.url()).pathname !== "/budget")
+					await gotoBudgetMobile();
 			};
 
 			const readToBudget = async () =>
@@ -4197,6 +4419,7 @@ async function main() {
 			await m2Scenario(
 				"m2 change a budgeted amount through the drawer and see To budget and Available update",
 				async () => {
+					await ensureBudgetRoute();
 					const toBudgetBefore = await readToBudget();
 					const groceriesBefore = await readCategoryBalance("Groceries");
 					await mobilePage
@@ -4237,7 +4460,7 @@ async function main() {
 				},
 			);
 
-			await m2Scenario("m2 quick button +100", async () => {
+			await m2Scenario("m2 quick button +1,000", async () => {
 				await mobilePage
 					.locator(
 						'[data-budget-category-id][aria-label="Edit budget for Groceries"]',
@@ -4247,15 +4470,15 @@ async function main() {
 					timeout: 10000,
 				});
 				const input = mobilePage.locator("#mobile-budget-amount");
-				const before = Number(await input.inputValue());
+				const before = Number((await input.inputValue()).replace(/,/g, ""));
 				await mobilePage
 					.locator('[data-slot="drawer-content"]')
-					.getByRole("button", { name: "+100", exact: true })
+					.getByRole("button", { name: "+1,000", exact: true })
 					.click();
-				const after = Number(await input.inputValue());
+				const after = Number((await input.inputValue()).replace(/,/g, ""));
 				record(
-					"m2 quick button +100",
-					after === before + 100,
+					"m2 quick button +1,000",
+					after === before + 1000,
 					`before=${before} after=${after}`,
 				);
 			});
@@ -4273,9 +4496,14 @@ async function main() {
 					await mobilePage.waitForSelector('[data-slot="drawer-content"]', {
 						timeout: 10000,
 					});
-					await mobilePage
-						.locator('[data-slot="drawer-content"]')
-						.getByRole("button", { name: "Move money" })
+					const transportDrawer = mobilePage.locator(
+						'[data-slot="drawer-content"]',
+					);
+					await transportDrawer
+						.getByRole("button", { name: "More", exact: true })
+						.click();
+					await transportDrawer
+						.getByRole("button", { name: "Move money", exact: true })
 						.click();
 					await mobilePage.locator("#move-money-search").fill("Groceries");
 					await mobilePage
@@ -4446,9 +4674,14 @@ async function main() {
 					});
 					await mobilePage
 						.locator('[data-slot="drawer-content"]')
-						.getByRole("button", { name: "Hide" })
+						.getByRole("button", { name: "More", exact: true })
+						.click();
+					await mobilePage
+						.locator('[data-slot="drawer-content"]')
+						.getByRole("button", { name: "Hide", exact: true })
 						.click();
 					await mobilePage.waitForTimeout(1000);
+					await ensureBudgetRoute();
 
 					await mobilePage
 						.locator("[data-mobile-action-bar]")
@@ -4473,7 +4706,11 @@ async function main() {
 					});
 					await mobilePage
 						.locator('[data-slot="drawer-content"]')
-						.getByRole("button", { name: "Delete" })
+						.getByRole("button", { name: "More", exact: true })
+						.click();
+					await mobilePage
+						.locator('[data-slot="drawer-content"]')
+						.getByRole("button", { name: "Delete", exact: true })
 						.click();
 					await mobilePage.waitForFunction(
 						() =>
@@ -4953,11 +5190,11 @@ async function main() {
 						});
 					const before = await readSpent();
 					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
-					const textarea = drawer.locator(
-						'[aria-label="Describe the transaction"]',
+					await sendQuickAdd(
+						drawer,
+						"250 groceries, 400 transport, 1200 dining",
 					);
-					await textarea.fill("250 groceries, 400 transport, 1200 dining");
-					await drawer.getByRole("button", { name: "Add transaction" }).click();
+					await saveQuickAdd(drawer);
 					await mobilePage.waitForFunction(
 						() => {
 							const text = Array.from(document.querySelectorAll("output"))
@@ -4993,28 +5230,18 @@ async function main() {
 				mobileFailedRequests.length = 0;
 				await openMobileQuickAdd();
 				const drawer = mobilePage.locator('[data-slot="drawer-content"]');
-				const textarea = drawer.locator(
-					'[aria-label="Describe the transaction"]',
-				);
-				await textarea.fill("250 groceries, 400 transport, 1200 dining");
-				await mobilePage.waitForFunction(
-					() =>
-						!(
-							document.querySelector(
-								'[data-slot="drawer-content"] button[aria-label="Add transaction"]',
-							) as HTMLButtonElement | null
-						)?.disabled,
-					undefined,
-					{ timeout: 5000 },
-				);
-				await drawer.getByRole("button", { name: "Add transaction" }).click();
+				await sendQuickAdd(drawer, "250 groceries, 400 transport, 1200 dining");
+				await saveQuickAdd(drawer);
 				await mobilePage.waitForFunction(
 					() => document.querySelectorAll("output button").length >= 3,
 					undefined,
 					{ timeout: 60000 },
 				);
 				const output = mobilePage.locator("output").first();
-				const undoButtons = output.getByRole("button", { name: "Undo" });
+				const undoButtons = output.getByRole("button", {
+					name: "Undo",
+					exact: true,
+				});
 				await undoButtons.first().click();
 				await mobilePage.waitForFunction(
 					() =>
@@ -5065,15 +5292,12 @@ async function main() {
 			}
 
 			await mobileQuickAddScenario(
-				"mobile quick-add: failing entry keeps only failed text in textarea",
+				"mobile quick-add: unmatched entry stays in textarea and review after Save",
 				async () => {
 					await openMobileQuickAdd();
 					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
-					const textarea = drawer.locator(
-						'[aria-label="Describe the transaction"]',
-					);
-					await textarea.fill("250 groceries, pizza, 400 dining");
-					await drawer.getByRole("button", { name: "Add transaction" }).click();
+					await sendQuickAdd(drawer, "250 groceries, pizza, 400 dining");
+					await saveQuickAdd(drawer);
 					await mobilePage.waitForFunction(
 						() => {
 							const text = (
@@ -5085,45 +5309,32 @@ async function main() {
 						{ timeout: 60000 },
 					);
 					await delay(300);
-					const value = await textarea.inputValue();
-					const outputText =
-						(await mobilePage.locator("output").first().textContent()) ?? "";
+					const value = await quickAddInput(drawer).inputValue();
+					const reviewText = (await drawer.textContent()) ?? "";
 					const ok =
-						value.trim() === "pizza" &&
-						outputText.toLowerCase().includes("pizza");
+						value.trim() === "pizza" && reviewText.includes("Pick category");
 					await mobileScreenshot("mobile-quick-add-partial-fail.png");
 					return {
 						ok,
-						detail: `textarea=${JSON.stringify(value)} output=${outputText.slice(0, 120)}`,
+						detail: `textarea=${JSON.stringify(value)} review=${reviewText.includes("Pick category")}`,
 					};
 				},
 			);
 
 			await mobileQuickAddScenario(
-				"mobile quick-add: Enter submits and Shift+Enter adds a newline",
+				"mobile quick-add: Enter adds a newline and Ctrl+Enter previews",
 				async () => {
 					await openMobileQuickAdd();
 					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
-					const textarea = drawer.locator(
-						'[aria-label="Describe the transaction"]',
-					);
+					const textarea = quickAddInput(drawer);
 					await textarea.fill("250 groceries");
-					await textarea.press("Shift+Enter");
-					await textarea.pressSequentially("400 dining");
-					const valueAfterShiftEnter = await textarea.inputValue();
-					const hasNewline = valueAfterShiftEnter.includes("\n");
-
 					await textarea.press("Enter");
-					await mobilePage.waitForFunction(
-						() => {
-							const text = (
-								document.querySelector("output")?.textContent ?? ""
-							).toLowerCase();
-							return text.includes("groceries") && text.includes("dining");
-						},
-						undefined,
-						{ timeout: 60000 },
-					);
+					await textarea.pressSequentially("400 dining");
+					const hasNewline = (await textarea.inputValue()).includes("\n");
+					await textarea.press("Control+Enter");
+					await drawer
+						.getByRole("button", { name: "Save 2", exact: true })
+						.waitFor({ timeout: 60000 });
 					await mobileScreenshot("mobile-quick-add-enter-submit.png");
 					return { ok: hasNewline, detail: `hasNewline=${hasNewline}` };
 				},
@@ -5134,11 +5345,8 @@ async function main() {
 				async () => {
 					await openMobileQuickAdd();
 					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
-					const textarea = drawer.locator(
-						'[aria-label="Describe the transaction"]',
-					);
-					await textarea.fill("250 groceries, 400 dining");
-					await drawer.getByRole("button", { name: "Add transaction" }).click();
+					await sendQuickAdd(drawer, "250 groceries, 400 dining");
+					await saveQuickAdd(drawer);
 					await mobilePage.waitForFunction(
 						() =>
 							(document.querySelector("output")?.textContent ?? "").includes(
@@ -5148,13 +5356,16 @@ async function main() {
 						{ timeout: 60000 },
 					);
 					const output = mobilePage.locator("output").first();
-					await output.getByRole("button", { name: "Undo" }).first().click();
+					await output
+						.getByRole("button", { name: "Undo", exact: true })
+						.first()
+						.click();
 					await mobilePage.waitForFunction(
 						() => {
 							const active = document.activeElement as HTMLElement | null;
 							return (
 								active?.getAttribute("aria-label") ===
-								"Describe the transaction"
+								"Describe the transactions"
 							);
 						},
 						undefined,
@@ -5163,7 +5374,7 @@ async function main() {
 					const focused = await mobilePage.evaluate(
 						() =>
 							document.activeElement?.getAttribute("aria-label") ===
-							"Describe the transaction",
+							"Describe the transactions",
 					);
 					const box = await output.boundingBox();
 					const viewport = mobilePage.viewportSize();
@@ -5665,11 +5876,15 @@ async function main() {
 
 			try {
 				await gotoPage("/settings/region");
-				await mobilePage.getByRole("radio", { name: "Pakistan" }).click();
-				await mobilePage
-					.getByRole("button", { name: "Save region", exact: true })
-					.click();
-				await mobilePage.getByText("Region and currency saved").waitFor();
+				const currencyInput = mobilePage.getByRole("combobox", {
+					name: "Currency",
+				});
+				await currencyInput.fill("USD");
+				await mobilePage.getByRole("option", { name: /^USD/ }).click();
+				await mobilePage.getByText("Currency saved").first().waitFor();
+				await currencyInput.fill("PKR");
+				await mobilePage.getByRole("option", { name: /^PKR/ }).click();
+				await mobilePage.getByText("Currency saved").first().waitFor();
 				await gotoPage("/");
 				const netWorth = await netWorthText();
 				record(
@@ -5694,14 +5909,14 @@ async function main() {
 				await gotoPage("/");
 				const restored = await netWorthText();
 				record(
-					"region: en-US grouping is restored",
-					/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(restored.trim()),
+					"region: cleared settings fall back to PKR lakh grouping",
+					/\d{1,2},\d{2},\d{3}/.test(restored),
 					`netWorth=${restored}`,
 				);
 			} catch (error) {
 				await mobileScreenshot("region-restore-fail.png").catch(() => {});
 				record(
-					"region: en-US grouping is restored",
+					"region: cleared settings fall back to PKR lakh grouping",
 					false,
 					String(error).slice(0, 200),
 				);
@@ -5713,22 +5928,22 @@ async function main() {
 			const uiEmptyFindings: AuditFinding[] = [];
 			// Scenario: welcome flow finishes once and stays closed
 			try {
+				const welcomeDialog = () =>
+					mobilePage.getByRole("dialog", {
+						name: "Take control of your money",
+					});
 				for (const theme of ["light", "dark"] as const) {
 					await mobilePage.goto(`${viteUrl}/`, {
 						waitUntil: "load",
 						timeout: 60000,
 					});
-					await mobilePage
-						.getByRole("dialog", { name: "Welcome" })
-						.waitFor({ timeout: 30000 });
+					await welcomeDialog().waitFor({ timeout: 30000 });
 					await mobilePage.evaluate(
 						(t) => localStorage.setItem("theme", t),
 						theme,
 					);
 					await mobilePage.reload({ waitUntil: "load", timeout: 60000 });
-					await mobilePage
-						.getByRole("dialog", { name: "Welcome" })
-						.waitFor({ timeout: 15000 });
+					await welcomeDialog().waitFor({ timeout: 15000 });
 					await uiScreenshot(`welcome-${theme}.png`);
 					uiEmptyFindings.push(
 						...(await runMobileAudit(
@@ -5738,22 +5953,24 @@ async function main() {
 						)),
 					);
 					await mobilePage
-						.getByRole("button", { name: "Next", exact: true })
+						.getByRole("button", { name: "Get started", exact: true })
 						.click();
 					await mobilePage
-						.getByRole("dialog", { name: "Where do you live?" })
+						.getByRole("dialog", { name: "Which currency do you use?" })
 						.waitFor();
-					await mobilePage
-						.getByRole("radio", { name: "Another country" })
-						.click();
 					await mobilePage
 						.getByRole("combobox", { name: "Currency" })
 						.waitFor();
-					await uiScreenshot(`welcome-region-intl-${theme}.png`);
-					await mobilePage.getByRole("radio", { name: "Pakistan" }).click();
-					await uiScreenshot(`welcome-region-${theme}.png`);
+					await uiScreenshot(`welcome-currency-${theme}.png`);
 					await mobilePage
 						.getByRole("button", { name: "Next", exact: true })
+						.click();
+					await mobilePage
+						.getByRole("dialog", { name: "Let AI sort your spending" })
+						.waitFor();
+					await uiScreenshot(`welcome-ai-${theme}.png`);
+					await mobilePage
+						.getByRole("button", { name: "Skip", exact: true })
 						.click();
 					await mobilePage
 						.getByRole("dialog", { name: "How it works" })
@@ -5771,9 +5988,7 @@ async function main() {
 							timeout: 60000,
 						});
 						await mobilePage.waitForTimeout(1500);
-						const reappeared = await mobilePage
-							.getByRole("dialog", { name: "Welcome" })
-							.isVisible();
+						const reappeared = await welcomeDialog().isVisible();
 						record(
 							"welcome flow: new user finishes and it stays closed",
 							!reappeared,

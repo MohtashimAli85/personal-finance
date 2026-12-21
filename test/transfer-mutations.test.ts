@@ -141,6 +141,27 @@ describe("transfer legs", () => {
 	});
 });
 
+describe("moving a plain transaction", () => {
+	it("changes its account and leaves no transfer behind", async () => {
+		await actions.createTransaction({
+			account_id: ids.a,
+			payment: 30,
+			date: "2026-10-03",
+		});
+		const [row] = await ctx.db.select().from(ctx.schema.transactions).all();
+		await actions.updateTransactionColumn({
+			id: row.id,
+			column: "account_id",
+			value: ids.b,
+		});
+
+		const [moved] = await ctx.db.select().from(ctx.schema.transactions).all();
+		expect(moved.account_id).toBe(ids.b);
+		expect(moved.transfer_id).toBeNull();
+		expect(balances()).toMatchObject({ a: 0, b: -3000 });
+	});
+});
+
 describe("createTransaction", () => {
 	it("rejects an invalid date instead of defaulting to today", async () => {
 		expect(

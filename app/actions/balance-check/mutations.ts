@@ -2,16 +2,21 @@
 import { z } from "zod";
 import { saveBalanceCheckRecord } from "@/lib/balance-check";
 import { serverAction } from "@/lib/server-action";
-import { cents, optionalId } from "@/lib/validation";
+import { cents, id, optionalId } from "@/lib/validation";
 
 /** Adjustment amounts are signed decimals: positive adds money to the account. */
 export const saveBalanceCheck = serverAction(
 	z.object({
-		accountId: optionalId,
-		adjustments: z.array(z.object({ categoryId: optionalId, amount: cents })),
+		adjustments: z.array(
+			z.object({
+				accountId: id,
+				categoryId: optionalId,
+				amount: cents,
+			}),
+		),
 	}),
-	async ({ accountId, adjustments }) => {
-		await saveBalanceCheckRecord(accountId, adjustments);
-		return { success: true, message: "Balance verified." };
+	async ({ adjustments }) => {
+		await saveBalanceCheckRecord(adjustments);
+		return { success: true, message: "Balances verified." };
 	},
 );

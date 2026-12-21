@@ -6,11 +6,10 @@ import {
 	Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { cn } from "@/lib/tailwindcss/utils";
-import { loadBankTransactionsPage } from "@/lib/views/bank-transactions";
 import { useKeyboardOpen } from "../hooks/use-keyboard-open";
+import { usePendingBankCount } from "../hooks/use-pending-bank-count";
 
 const tabs = [
 	{ href: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -40,30 +39,12 @@ function isSettingsActive(pathname: string) {
 	);
 }
 
-function usePendingBankCount(pathname: string) {
-	const [count, setCount] = useState(0);
-	useEffect(() => {
-		if (!isSettingsActive(pathname)) return;
-		let active = true;
-		void loadBankTransactionsPage()
-			.then((data) => {
-				if (active)
-					setCount(
-						data.transactions.filter((t) => t.status === "pending").length,
-					);
-			})
-			.catch(() => {});
-		return () => {
-			active = false;
-		};
-	}, [pathname]);
-	return count;
-}
-
 export function MobileTabBar({ onAdd }: { onAdd: () => void }) {
 	const { pathname } = useLocation();
 	const keyboardOpen = useKeyboardOpen();
-	const pendingCount = usePendingBankCount(pathname);
+	const pendingCount = usePendingBankCount(
+		isSettingsActive(pathname) ? pathname : null,
+	);
 
 	if (keyboardOpen) return null;
 

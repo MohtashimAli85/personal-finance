@@ -50,6 +50,7 @@ export default function ChatMessages({
 										<AssistantMessage
 											message={message}
 											isStreaming={busy && isLast}
+											thinking={thinking && isLast}
 											canRetry={isLast && !busy}
 											onApprovalResponse={onApprovalResponse}
 											onRetry={() => onRetry(message.id)}
@@ -58,7 +59,7 @@ export default function ChatMessages({
 								</MessageScrollerItem>
 							);
 						})}
-						{thinking && (
+						{thinking && messages.at(-1)?.role === "user" && (
 							<MessageScrollerItem>
 								<ThinkingIndicator />
 							</MessageScrollerItem>

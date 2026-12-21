@@ -23,16 +23,22 @@ import { serverAction } from "@/lib/server-action";
 import { UserError } from "@/lib/user-error";
 
 import { clearApiKey, saveApiKey } from "./key-mutations";
+import { clearLocalServer, saveLocalServer } from "./local-server-mutations";
+import { listLocalServerModels, testLocalServer } from "./local-server-test";
 import { completeOnboarding } from "./onboarding-mutations";
 import { saveProfile } from "./profile-mutations";
 import { testAiConnection } from "./test-connection";
 
 export {
 	clearApiKey,
+	clearLocalServer,
 	completeOnboarding,
+	listLocalServerModels,
 	saveApiKey,
+	saveLocalServer,
 	saveProfile,
 	testAiConnection,
+	testLocalServer,
 };
 
 export type ActualPreviewResult =

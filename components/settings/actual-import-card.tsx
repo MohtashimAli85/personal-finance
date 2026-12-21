@@ -3,7 +3,14 @@
 import { Upload } from "lucide-react";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	Card,
+	CardAction,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import ActualImportDialog from "./actual-import-dialog";
 import { useActualImport } from "./use-actual-import";
@@ -20,12 +27,22 @@ export default function ActualImportCard() {
 					<Upload className="size-4" />
 					Import from Actual Budget
 				</CardTitle>
-				<p className="text-sm text-muted-foreground">
-					Choose the .zip from Actual&apos;s Settings → Export (or its
-					db.sqlite). You&apos;ll see a preview before anything changes.
-				</p>
+				<CardDescription>
+					Choose the .zip from Actual&apos;s Settings → Export. You&apos;ll see
+					a preview before anything changes.
+				</CardDescription>
+				<CardAction>
+					<Button
+						variant="outline"
+						disabled={isPending}
+						onClick={() => input.current?.click()}
+					>
+						{isPending && <Spinner />}
+						Choose file
+					</Button>
+				</CardAction>
 			</CardHeader>
-			<CardContent className="space-y-3">
+			<CardContent>
 				<input
 					ref={input}
 					type="file"
@@ -37,14 +54,6 @@ export default function ActualImportCard() {
 						if (chosen) choose(chosen);
 					}}
 				/>
-				<Button
-					variant="outline"
-					disabled={isPending}
-					onClick={() => input.current?.click()}
-				>
-					{isPending && <Spinner />}
-					Choose file
-				</Button>
 				{error && !preview && (
 					<p className="text-sm text-destructive">{error}</p>
 				)}

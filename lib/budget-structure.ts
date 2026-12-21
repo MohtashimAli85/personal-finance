@@ -10,9 +10,9 @@ import {
 } from "@/lib/db/schema";
 import { UserError } from "@/lib/user-error";
 
-async function withUniqueName(label: string, write: () => Promise<void>) {
+async function withUniqueName<T>(label: string, write: () => Promise<T>) {
 	try {
-		await write();
+		return await write();
 	} catch (error) {
 		if ((error as { code?: string }).code === "SQLITE_CONSTRAINT_UNIQUE") {
 			throw new UserError(`A ${label} with this name already exists.`);
@@ -111,20 +111,24 @@ const mergeCategoryInto = async (
 	}
 };
 
+export async function insertBudgetGroup(executor: Executor, name: string) {
+	const id = crypto.randomUUID();
+	await executor
+		.insert(category_group)
+		.values({
+			id,
+			name,
+			sort_order: Number.MAX_SAFE_INTEGER,
+			is_income: false,
+		})
+		.run();
+	await resequenceExpenseGroups(executor);
+	return id;
+}
+
 export async function createBudgetGroup(name: string) {
 	await withUniqueName("group", () =>
-		withTransaction(async (tx) => {
-			await tx
-				.insert(category_group)
-				.values({
-					id: crypto.randomUUID(),
-					name,
-					sort_order: Number.MAX_SAFE_INTEGER,
-					is_income: false,
-				})
-				.run();
-			await resequenceExpenseGroups(tx);
-		}),
+		withTransaction((tx) => insertBudgetGroup(tx, name)),
 	);
 }
 
@@ -180,28 +184,63 @@ export async function reorderBudgetGroups(groupIds: string[]) {
 	});
 }
 
-export async function createBudgetCategory(groupId: string, name: string) {
-	await withTransaction(async (tx) => {
-		const group = await requireExpenseGroup(groupId, tx);
-		const maxSort = await tx
-			.select({
-				max_sort: sql<number>`coalesce(max(${categories.sort_order}), 0)`,
-			})
-			.from(categories)
-			.where(eq(categories.group_id, group.id))
-			.get();
+const nextCategorySort = async (executor: Executor, groupId: string) => {
+	const maxSort = await executor
+		.select({
+			max_sort: sql<number>`coalesce(max(${categories.sort_order}), 0)`,
+		})
+		.from(categories)
+		.where(eq(categories.group_id, groupId))
+		.get();
+	return (maxSort?.max_sort || 0) + 1;
+};
 
-		await withUniqueName("category", async () => {
-			await tx
-				.insert(categories)
-				.values({
-					id: crypto.randomUUID(),
-					name,
-					group_id: group.id,
-					sort_order: (maxSort?.max_sort || 0) + 1,
-				})
-				.run();
-		});
+export async function insertBudgetCategory(
+	executor: Executor,
+	groupId: string,
+	name: string,
+) {
+	const id = crypto.randomUUID();
+	await executor
+		.insert(categories)
+		.values({
+			id,
+			name,
+			group_id: groupId,
+			sort_order: await nextCategorySort(executor, groupId),
+		})
+		.run();
+	return id;
+}
+
+export async function createBudgetCategory(groupId: string, name: string) {
+	return await withTransaction(async (tx) => {
+		const group = await requireExpenseGroup(groupId, tx);
+		return await withUniqueName("category", () =>
+			insertBudgetCategory(tx, group.id, name),
+		);
+	});
+}
+
+export async function moveBudgetCategory(categoryId: string, groupId: string) {
+	await withTransaction(async (tx) => {
+		const category = await tx
+			.select({ id: categories.id, group_id: categories.group_id })
+			.from(categories)
+			.where(eq(categories.id, categoryId))
+			.get();
+		if (!category) throw new UserError("Category not found.");
+		if (category.group_id) await requireExpenseGroup(category.group_id, tx);
+		const group = await requireExpenseGroup(groupId, tx);
+		if (category.group_id === group.id) return;
+		await tx
+			.update(categories)
+			.set({
+				group_id: group.id,
+				sort_order: await nextCategorySort(tx, group.id),
+			})
+			.where(eq(categories.id, category.id))
+			.run();
 	});
 }
 

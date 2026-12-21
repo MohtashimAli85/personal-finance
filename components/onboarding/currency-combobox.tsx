@@ -6,15 +6,20 @@ import {
 	ComboboxItem,
 	ComboboxList,
 } from "@/components/ui/combobox";
+import { useCurrencyCombobox } from "@/hooks/use-currency-combobox";
 
 const PRIORITY_CURRENCIES = [
-	"USD",
-	"EUR",
-	"GBP",
-	"CAD",
-	"AUD",
+	"PKR",
 	"AED",
 	"SAR",
+	"USD",
+	"GBP",
+	"EUR",
+	"CAD",
+	"AUD",
+	"QAR",
+	"OMR",
+	"KWD",
 	"INR",
 ];
 const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
@@ -36,6 +41,7 @@ export default function CurrencyCombobox({
 	onChange: (code: string) => void;
 }) {
 	const selected = CURRENCY_ITEMS.find((item) => item.value === value) ?? null;
+	const search = useCurrencyCombobox(selected?.label ?? "");
 	return (
 		<Combobox
 			items={CURRENCY_ITEMS}
@@ -44,17 +50,22 @@ export default function CurrencyCombobox({
 			onValueChange={(item) => {
 				if (item) onChange(item.value);
 			}}
+			{...search}
 		>
 			<ComboboxInput
 				aria-label="Currency"
 				placeholder="Search currency"
-				className="h-11"
+				className="h-12 text-base"
 			/>
 			<ComboboxContent>
 				<ComboboxEmpty>No currency found.</ComboboxEmpty>
 				<ComboboxList>
 					{(item) => (
-						<ComboboxItem key={item.value} value={item}>
+						<ComboboxItem
+							key={item.value}
+							value={item}
+							className="py-2.5 text-base md:py-1 md:text-sm"
+						>
 							{item.label}
 						</ComboboxItem>
 					)}

@@ -27,3 +27,7 @@ export async function chooseExtractor(): Promise<Extractor | null> {
 	}
 	return null;
 }
+
+export async function hasBankExtractor(): Promise<boolean> {
+	return (await chooseExtractor()) !== null;
+}

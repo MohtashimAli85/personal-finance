@@ -14,7 +14,6 @@ import {
 } from "@/components/ui/dialog";
 import {
 	Drawer,
-	DrawerClose,
 	DrawerContent,
 	DrawerDescription,
 	DrawerFooter,
@@ -28,8 +27,7 @@ import { AddAccountFields } from "./add-account-fields";
 import { useAddAccount } from "./use-add-account";
 
 const title = "Add account";
-const description =
-	"Enter today's balance from your bank. Off-budget accounts, like investments or loans, count toward net worth but not your budget.";
+const description = "Enter today's balance.";
 
 const defaultTrigger = (
 	<SidebarMenuButton>
@@ -47,7 +45,7 @@ export default function AddAccount({
 	onOpenChange?: (open: boolean) => void;
 }) {
 	const isMobile = useIsMobile();
-	const { open, onOpenChange, form, onSubmit } = useAddAccount({
+	const { open, onOpenChange, form, onSubmit, examples } = useAddAccount({
 		open: controlledOpen,
 		onOpenChange: controlledOnOpenChange,
 	});
@@ -60,7 +58,7 @@ export default function AddAccount({
 				{triggerNode ? (
 					<DrawerTrigger asChild>{triggerNode}</DrawerTrigger>
 				) : null}
-				<DrawerContent className="max-h-[90svh]">
+				<DrawerContent>
 					<DrawerHeader>
 						<DrawerTitle>{title}</DrawerTitle>
 						<DrawerDescription>{description}</DrawerDescription>
@@ -72,6 +70,7 @@ export default function AddAccount({
 						<div className="min-h-0 overflow-y-auto px-4 pb-2">
 							<AddAccountFields
 								form={form}
+								examples={examples}
 								balanceClassName="h-14 text-xl font-semibold"
 							/>
 						</div>
@@ -79,15 +78,6 @@ export default function AddAccount({
 							<Button type="submit" className="h-11 min-h-11 w-full">
 								Save
 							</Button>
-							<DrawerClose asChild>
-								<Button
-									type="button"
-									variant="outline"
-									className="h-11 min-h-11 w-full"
-								>
-									Cancel
-								</Button>
-							</DrawerClose>
 						</DrawerFooter>
 					</form>
 				</DrawerContent>
@@ -106,7 +96,7 @@ export default function AddAccount({
 					<DialogDescription>{description}</DialogDescription>
 				</DialogHeader>
 				<form onSubmit={form.handleSubmit(onSubmit)}>
-					<AddAccountFields form={form} />
+					<AddAccountFields form={form} examples={examples} />
 					<DialogFooter className="pt-4">
 						<Button type="submit">Add account</Button>
 					</DialogFooter>

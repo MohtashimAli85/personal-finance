@@ -10,7 +10,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import StoreProvider from "@/context/store-context";
 import { getAccounts } from "@/lib/account";
-import { getGroupedCategories } from "@/lib/category";
+import { getFrequentCategoryIds, getGroupedCategories } from "@/lib/category";
 import { getRegionSettings } from "@/lib/settings";
 import "./globals.css";
 
@@ -47,6 +47,7 @@ export default async function RootLayout({
 	const sidebarOpen = (await cookies()).get("sidebar_state")?.value !== "false";
 	const accounts = await getAccounts();
 	const groupedCategories = await getGroupedCategories();
+	const frequentCategoryIds = await getFrequentCategoryIds(6);
 	const region = await getRegionSettings();
 	return (
 		<html
@@ -69,7 +70,14 @@ export default async function RootLayout({
 					enableSystem
 					disableTransitionOnChange
 				>
-					<StoreProvider initialData={{ accounts, groupedCategories, region }}>
+					<StoreProvider
+						initialData={{
+							accounts,
+							groupedCategories,
+							frequentCategoryIds,
+							region,
+						}}
+					>
 						<TooltipProvider>
 							<SidebarProvider defaultOpen={sidebarOpen}>
 								<AppSidebar />

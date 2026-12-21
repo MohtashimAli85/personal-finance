@@ -82,9 +82,9 @@ const TransactionRowInner = ({
 					defaultValue={tx.payment ? fromCents(tx.payment) : undefined}
 					placeholder="0"
 					onBlur={(e) => {
+						const value = e.target.value.replaceAll(",", "");
 						const currentDecimal = tx.payment ? fromCents(tx.payment) : "";
-						if (e.target.value !== String(currentDecimal))
-							update("payment", e.target.value);
+						if (value !== String(currentDecimal)) update("payment", value);
 					}}
 				/>
 			</TableCell>
@@ -95,9 +95,9 @@ const TransactionRowInner = ({
 					defaultValue={tx.deposit ? fromCents(tx.deposit) : undefined}
 					placeholder="0"
 					onBlur={(e) => {
+						const value = e.target.value.replaceAll(",", "");
 						const currentDecimal = tx.deposit ? fromCents(tx.deposit) : "";
-						if (e.target.value !== String(currentDecimal))
-							update("deposit", e.target.value);
+						if (value !== String(currentDecimal)) update("deposit", value);
 					}}
 				/>
 			</TableCell>

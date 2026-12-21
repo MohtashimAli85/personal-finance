@@ -15,6 +15,7 @@ import { cache } from "react";
 import { db, type Executor } from "@/lib/db";
 import { accounts, categories, transactions } from "@/lib/db/schema";
 import { toCents } from "@/lib/money";
+import { excludeUnreviewedImports } from "@/lib/unreviewed-import";
 
 const transactionSelect = {
 	id: transactions.id,
@@ -129,8 +130,8 @@ export const getTransactionTotals = cache(
 			.select({
 				count: count(),
 				pending: sql<number>`coalesce(sum(${transactions.status} = 'pending'), 0)`,
-				payment: sql<number>`coalesce(sum(${transactions.payment}), 0)`,
-				deposit: sql<number>`coalesce(sum(${transactions.deposit}), 0)`,
+				payment: sql<number>`coalesce(sum(case when ${excludeUnreviewedImports} then ${transactions.payment} end), 0)`,
+				deposit: sql<number>`coalesce(sum(case when ${excludeUnreviewedImports} then ${transactions.deposit} end), 0)`,
 			})
 			.from(transactions)
 			.leftJoin(accounts, eq(transactions.account_id, accounts.id))

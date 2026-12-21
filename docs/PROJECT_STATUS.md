@@ -25,7 +25,14 @@ and [tauri/README](../tauri/README.md) for the app shell, Rust side and e2e.
   and show a skeleton while scanning. Mobile onboarding shipped in 0.3.7 on
   2026-12-15: first-run welcome, region choice and per-screen guided tours.
   Plan and what changed from it: [MOBILE_ONBOARDING_PLAN](MOBILE_ONBOARDING_PLAN.md).
-- **In progress:** nothing right now.
+- **In progress:** the AI coach on Ollama or LM Studio. Settings → AI
+  has an "Ollama or LM Studio" card (address, Find models, Test connection),
+  on the web and the desktop Tauri app, hidden on Android. The address and
+  model are saved in `app_settings` (`local_server_url`, `local_server_model`),
+  not encrypted, since no key is stored. In Auto the coach tries cloud models
+  first and the local server last. Picking the local model in the composer uses
+  only that model and never falls back to a cloud provider. Quick add and bank
+  emails don't use it; they keep using cloud keys or the on-device model.
 
 ## Stack
 
@@ -62,13 +69,37 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   transactions, Goals and AI Coach, the accounts list, Hide amounts and Theme.
   Under a "Settings" heading come the settings sections. Desktop still calls it
   Settings.
+- Bank transactions on Android read bank SMS instead of Gmail. Senders are
+  SMS senders (`app/bank-transactions/source-copy.ts`), suggestions come from
+  the last 90 days of SMS, and an AI setup prompt shows until a key or the
+  on-device model is set up. Sync imports with the regex parsers at once; the
+  AI pass runs in the background (`use-ai-refine.ts`). Imports skip messages
+  dated before the linked account's start (its starting-balance date, else
+  creation date), because the starting balance already covers them
+  (`lib/bank-import.ts`). Bank charges import as "Bank fee" and preselect the
+  starter "Bank charges" category.
+- Budget on phones (`components/budget/budget-mobile-*`): each group shows one Available number. Tapping a category opens one sheet with Name, Budget this month and Group, and rollover, recurring, move money, hide and delete under **More**. **+ Add category** at the bottom asks for a name and an optional monthly amount, and the group defaults to Everyday. Group rename, hide and delete live under the group **…** menu.
 - Unassigned money is labelled **"Left to plan"** everywhere ("Planned too
   much" when negative), including the AI coach's prompt.
-- Quick add: `mobile-quick-add-dock.tsx`, where you type `3000 fast food yesterday`.
+- Quick add: `mobile-quick-add-dock.tsx` (the desktop popover shares the input).
+  Write one entry per line, like a WhatsApp note (`3000 groceries`, `Rs 1.5k
+  petrol kal`, `groceries 3000`, bullets and blank lines are fine). Send
+  previews each line (amount, category, date) without saving; **Save N** writes
+  the lines that have a category, and a line without one gets **Pick category**
+  (the category sheet on phones, the combobox on desktop). Categories match by
+  name, then word aliases: built-in Pakistani words in
+  `lib/quick-add/built-in-aliases.ts`, then words the user taught, stored in
+  `app_settings.quick_add_aliases` (`lib/quick-add/aliases.ts`). AI, if set up,
+  runs last. Picking a category teaches the word, so it matches without AI next
+  time. Phone keyboard: the drawer sits above it (`useVisibleViewport`).
 - The desktop header (`components/header/app-header.tsx`) is hidden on phones.
   Each screen shows its own title through `components/page-header.tsx`.
 - Android back button: `tauri/src/lib/back-stack.ts`, plus `useBackClose` for
   sheets and dialogs (`tauri/src/hooks/use-back-close.ts`).
+- Toasts sit at the top centre on phones, below the status bar (`tauri/src/app-layout.tsx`).
+- Dashboard "Recent transactions" uses the same row as the Transactions tab on
+  phones (`components/dashboard/recent-transactions-mobile.tsx`).
+- Add and edit transaction sheets (`components/transactions/transaction-sheet-fields.tsx`): one big amount with Spent/Received (maps to payment/deposit) and Transfer (from 2+ accounts; saves a transfer pair with From/To pickers), six most-used category chips (`getFrequentCategoryIds`, in the store) plus More…, Today/Yesterday/Pick date, account only with 2+ accounts, and "More options" for Account, Confirmed by bank and Delete. Transfer legs open read-only.
 
 ## Data, settings and money
 
@@ -81,8 +112,8 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   (decided). `formatMoney` and `formatCompactMoney` use a module-level locale
   set by `setMoneyLocale`; `formatCurrency` (`lib/helper.ts`) and `<Money>`
   (`components/money.tsx`) wrap them.
-- Region and currency: `lib/region.ts` (`numberLocaleFor`, `applyMoneyLocale`,
-  `REGION_EXAMPLES`, `onboardingSchema`). `app_settings` keys `region` (`pk` or
+- Currency (settings and onboarding): `lib/region.ts` (`numberLocaleFor`,
+  `applyMoneyLocale`, `REGION_EXAMPLES`, `onboardingSchema`). `app_settings` keys `region` (`pk` or
   `intl`), `currency` and `onboarding_completed_at`, read with
   `getRegionSettings` and written with `storeOnboarding` (`lib/settings.ts`)
   through the `completeOnboarding` action
@@ -104,9 +135,19 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   `hooks/use-onboarding.ts`, mounted in `app/layout.tsx` and (as
   `TauriOnboarding`, which maps Android back to Skip) in
   `tauri/src/app-layout.tsx`. It shows until `onboarding_completed_at` is set:
-  Welcome → "Where do you live?" (Pakistan / another country + currency) →
-  "How it works". People who already have accounts only see the region step.
+  Welcome → "Which currency do you use?" (PKR by default; the currency combobox
+  opens with an empty search, and Android back closes it first) → "Let AI sort
+  your spending" (optional: "On this phone" model, recommended and preselected
+  on Tauri, or a key form reused from Settings; with the on-device option the
+  primary button starts the download and moves on; Skip moves on) → "How it
+  works".
+  Skip saves the currently selected currency. Region is derived from the
+  currency (PKR → `pk`, else `intl`). People who already have accounts only see
+  the currency step.
   Erasing all data shows it again.
+  Completing or skipping it also seeds a starter budget (`lib/starter-budget.ts`,
+  PK or international names by region) when there are no categories yet. The
+  Budget empty state offers the same thing as "Use suggested categories".
 - **Tours** (phones, Tauri only): driver.js 1.14. Steps in `lib/tours/` (one
   file per screen, registered in `lib/tours/index.ts`, targets are
   `data-tour="..."` attributes), engine in `tauri/src/hooks/use-route-tour.ts`
@@ -114,7 +155,18 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   `TourProvider` in `tauri/src/app-layout.tsx` feeds the **?** button
   (`components/tour/tour-help-button.tsx`) that `PageHeader` and the chat
   header render. Seen state is localStorage `pf:tour:<id>:v1`; "Show tips
-  again" is at More → Tips.
+  again" is at More → Tips. Each screen has at most two steps. The dashboard
+  tour waits until there is an account (`requiresAccount` in `lib/tours/types.ts`).
+  The bank tour's copy follows the source (`bankSource()` in
+  `tauri/src/lib/platform.ts`: SMS on Android, Gmail elsewhere).
+
+## Dev builds
+
+`pnpm tauri:dev` uses its own data: `com.personal-finance.dev` beside the
+installed app's folder, Keychain service `com.personal-finance.dev`, and the
+window title "Personal Finance (Dev)". On first launch with no accounts it
+writes PKR sample data once (`tauri/src/dev/seed-sample-data.ts`). Deleting the
+`com.personal-finance.dev` folder resets dev. Details are in `tauri/README.md`.
 
 ## Tests
 
@@ -137,6 +189,8 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
 ## Known gaps
 
 - Tours run only on phones; desktop tours are planned for later.
+- The local server (Ollama or LM Studio) is tested against a fake server, not a
+  live install.
 - Tour popover can cover part of a very tall highlighted card (driver.js
   #524), e.g. bank connect card, dashboard intro.
 - No translations (Urdu is an open question).

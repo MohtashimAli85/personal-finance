@@ -1,13 +1,17 @@
 import {
+	BANK_FEE_TITLE,
 	buildFieldStop,
 	detectDirectionBeside,
 	detectDirectionNear,
 	extractAmountMatch,
+	extractFee,
 	extractLabeledField,
+	FALLBACK_TITLE,
 	formatAccountTitle,
 	normalizeDate,
 	resolveDate,
 } from "./helpers";
+import { isBankCharge, readPayee } from "./payee";
 import type { BankEmail, ParsedBankTransaction } from "./types";
 
 // Label vocabulary shared by most bank alert emails. Labels run together on one
@@ -42,7 +46,7 @@ const FIELD_STOP = buildFieldStop(LABELS);
 // At least one of these must appear for the mail to be treated as an account
 // alert at all.
 const BANKING_CONTEXT =
-	/\b(account|a\/c|card|balance|transaction|txn|transfer|wallet|atm|statement|debited|credited)\b/i;
+	/\b(account|card|balance|transaction|txn|transfer|wallet|atm|statement|debited|credited)\b|a\/c|ac#/i;
 
 const DESCRIPTION_FIELDS = [
 	"Merchant(?:\\s+Name)?",
@@ -70,7 +74,13 @@ function describe(text: string): string {
 		const value = extractLabeledField(text, label, FIELD_STOP);
 		if (!value) continue;
 		const formatted = formatAccountTitle(value);
-		if (formatted && formatted !== "Bank Transaction") return formatted;
+		if (formatted && formatted !== FALLBACK_TITLE) return formatted;
+	}
+
+	const payee = readPayee(text);
+	if (payee) {
+		const formatted = formatAccountTitle(payee);
+		if (formatted !== FALLBACK_TITLE) return formatted;
 	}
 
 	// Unlabeled phrasing: "... at SHELL PETROL on ...", "... to JOHN SMITH."
@@ -80,7 +90,7 @@ function describe(text: string): string {
 	);
 	if (inline?.[1]) {
 		const formatted = formatAccountTitle(inline[1]);
-		if (formatted && formatted !== "Bank Transaction") return formatted;
+		if (formatted && formatted !== FALLBACK_TITLE) return formatted;
 	}
 
 	// No counterparty, but the channel is named: "received a QR payment".
@@ -88,8 +98,11 @@ function describe(text: string): string {
 	if (channel)
 		return `${channel[1].toUpperCase()} ${channel[2][0].toUpperCase()}${channel[2].slice(1).toLowerCase()}`;
 
-	return "Bank Transaction";
+	return FALLBACK_TITLE;
 }
+
+const payeeOf = (description: string) =>
+	isBankCharge(description) ? BANK_FEE_TITLE : description;
 
 function parseBody(email: BankEmail): ParsedBankTransaction | null {
 	const text = email.body;
@@ -114,7 +127,14 @@ function parseBody(email: BankEmail): ParsedBankTransaction | null {
 	const date = resolveDate(bodyDate ?? normalizeDate(text), email.receivedAt);
 	if (!date) return null;
 
-	return { amount: match.amount, date, type, description: describe(text) };
+	const fee = extractFee(text);
+	return {
+		amount: match.amount,
+		date,
+		type,
+		description: payeeOf(describe(text)),
+		...(fee ? { fee } : {}),
+	};
 }
 
 const DECORATION = /\p{Extended_Pictographic}|\u200D|\uFE0F/gu;
@@ -142,7 +162,7 @@ function parseSubject(email: BankEmail): ParsedBankTransaction | null {
 		amount: match.amount,
 		date,
 		type,
-		description: formatAccountTitle(counterparty),
+		description: payeeOf(formatAccountTitle(counterparty)),
 	};
 }
 

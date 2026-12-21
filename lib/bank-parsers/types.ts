@@ -12,6 +12,7 @@ export interface ParsedBankTransaction {
 	date: string;
 	type: "income" | "expense";
 	description: string;
+	fee?: number;
 }
 
 export type ParseFailure =

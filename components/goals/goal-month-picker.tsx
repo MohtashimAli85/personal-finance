@@ -1,17 +1,14 @@
 "use client";
 
-import { addYears } from "date-fns";
-import { CalendarIcon } from "lucide-react";
-import { useState } from "react";
+import { CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import {
 	Popover,
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
-import { getMonthKey, isMonthKey, parseMonthKey } from "@/lib/date";
 import { formatMonthLabel } from "./month-label";
+import { useGoalMonthPicker } from "./use-goal-month-picker";
 
 export function GoalMonthPicker({
 	value,
@@ -22,25 +19,18 @@ export function GoalMonthPicker({
 	onChange: (value: string) => void;
 	invalid?: boolean;
 }) {
-	const [open, setOpen] = useState(false);
-	const [endMonth] = useState(() => addYears(new Date(), 50));
-	const selected = isMonthKey(value) ? parseMonthKey(value) : undefined;
-
-	const pick = (month: string) => {
-		onChange(month);
-		setOpen(false);
-	};
+	const picker = useGoalMonthPicker(value, onChange);
 
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover open={picker.open} onOpenChange={picker.handleOpenChange}>
 			<PopoverTrigger asChild>
 				<Button
 					type="button"
 					variant="outline"
 					aria-invalid={invalid}
-					className="w-full justify-between font-normal"
+					className="h-11 w-full justify-between font-normal md:h-8"
 				>
-					{selected ? (
+					{picker.selected ? (
 						formatMonthLabel(value)
 					) : (
 						<span className="text-muted-foreground">Pick a month</span>
@@ -48,24 +38,51 @@ export function GoalMonthPicker({
 					<CalendarIcon className="text-muted-foreground" />
 				</Button>
 			</PopoverTrigger>
-			<PopoverContent className="w-auto p-0" align="end">
-				<Calendar
-					mode="single"
-					captionLayout="dropdown"
-					showOutsideDays={false}
-					selected={selected}
-					defaultMonth={selected}
-					endMonth={endMonth}
-					onSelect={(date) => date && pick(getMonthKey(date))}
-				/>
-				{selected && (
-					<div className="border-t p-2">
+			<PopoverContent className="w-64 p-3" align="end">
+				<div className="mb-3 flex items-center justify-between">
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						aria-label="Previous year"
+						disabled={!picker.canGoPrev}
+						onClick={picker.prevYear}
+					>
+						<ChevronLeft />
+					</Button>
+					<span className="text-sm font-medium">{picker.year}</span>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						aria-label="Next year"
+						onClick={picker.nextYear}
+					>
+						<ChevronRight />
+					</Button>
+				</div>
+				<div className="grid grid-cols-3 gap-2">
+					{picker.months.map((month) => (
+						<Button
+							key={month.key}
+							type="button"
+							size="sm"
+							variant={month.selected ? "default" : "ghost"}
+							disabled={month.disabled}
+							onClick={() => picker.pick(month.key)}
+						>
+							{month.label}
+						</Button>
+					))}
+				</div>
+				{picker.selected && (
+					<div className="mt-3 border-t pt-2">
 						<Button
 							type="button"
 							variant="ghost"
 							size="sm"
 							className="w-full"
-							onClick={() => pick("")}
+							onClick={picker.clear}
 						>
 							Clear
 						</Button>

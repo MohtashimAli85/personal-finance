@@ -8,6 +8,7 @@ import {
 	DrawerTitle,
 } from "@/components/ui/drawer";
 import { useBackClose } from "../hooks/use-back-close";
+import { useVisibleViewport } from "../hooks/use-visible-viewport";
 
 export function MobileQuickAddDock({
 	open,
@@ -17,16 +18,24 @@ export function MobileQuickAddDock({
 	onOpenChange: (open: boolean) => void;
 }) {
 	const quickAdd = useQuickAdd({ open, onOpenChange });
-	useBackClose(open, () => onOpenChange(false));
+	const viewport = useVisibleViewport();
+	useBackClose(open, () => quickAdd.setOpen(false));
 
 	return (
-		<Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
-			<DrawerContent className="md:hidden">
+		<Drawer
+			open={open}
+			onOpenChange={quickAdd.setOpen}
+			repositionInputs={false}
+		>
+			<DrawerContent
+				className="md:hidden"
+				style={{ bottom: viewport.bottom, maxHeight: viewport.height }}
+			>
 				<DrawerHeader className="sr-only">
 					<DrawerTitle>Quick add</DrawerTitle>
-					<DrawerDescription>Describe the transaction</DrawerDescription>
+					<DrawerDescription>Describe the transactions</DrawerDescription>
 				</DrawerHeader>
-				<div className="px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+				<div className="overflow-y-auto px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
 					<QuickAddInput quickAdd={quickAdd} autoFocus />
 				</div>
 			</DrawerContent>

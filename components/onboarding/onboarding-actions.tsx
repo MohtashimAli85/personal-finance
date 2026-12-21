@@ -1,8 +1,13 @@
 import { Button } from "@/components/ui/button";
+import type { AiChoice } from "@/hooks/use-ai-choice";
 import type { useOnboarding } from "@/hooks/use-onboarding";
 import { cn } from "@/lib/tailwindcss/utils";
+import type { OnDeviceSetup } from "./on-device-setup";
 
-type OnboardingState = ReturnType<typeof useOnboarding>;
+type OnboardingState = ReturnType<typeof useOnboarding> & {
+	choice: AiChoice;
+	onDevice?: OnDeviceSetup;
+};
 
 const BUTTON = "h-11 w-full";
 
@@ -19,23 +24,40 @@ export default function OnboardingActions(props: OnboardingState) {
 		skip,
 		finish,
 		addAccount,
+		choice,
+		onDevice,
 	} = props;
 	const showBack = !isFirst;
 	const showSkip = step !== "how";
+	const onSkip = step === "ai" ? next : skip;
+	const downloadOnDevice =
+		choice === "device" &&
+		!!onDevice &&
+		!onDevice.downloaded &&
+		!onDevice.downloading;
+	const onAiNext = () => {
+		if (downloadOnDevice) onDevice?.start();
+		next();
+	};
 	return (
 		<div className="flex shrink-0 flex-col gap-2 px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:p-0">
 			{step === "welcome" && (
 				<Button className={BUTTON} disabled={isPending} onClick={next}>
-					Next
+					Get started
 				</Button>
 			)}
-			{step === "region" && (
+			{step === "currency" && (
 				<Button
 					className={BUTTON}
 					disabled={!ready || isPending}
 					onClick={isLast ? finish : next}
 				>
 					{regionOnly ? "Save" : "Next"}
+				</Button>
+			)}
+			{step === "ai" && (
+				<Button className={BUTTON} onClick={onAiNext}>
+					{downloadOnDevice ? "Download and continue" : "Next"}
 				</Button>
 			)}
 			{step === "how" && (
@@ -69,7 +91,7 @@ export default function OnboardingActions(props: OnboardingState) {
 						className={BUTTON}
 						variant="ghost"
 						disabled={isPending}
-						onClick={skip}
+						onClick={onSkip}
 					>
 						Skip
 					</Button>

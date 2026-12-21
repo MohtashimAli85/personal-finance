@@ -94,7 +94,7 @@ export function ResponsiveSheet({
 		return (
 			<Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
 				{trigger ? <DrawerTrigger asChild>{trigger}</DrawerTrigger> : null}
-				<DrawerContent className={cn("max-h-[92svh]", contentClassName)}>
+				<DrawerContent className={contentClassName}>
 					{content}
 				</DrawerContent>
 			</Drawer>

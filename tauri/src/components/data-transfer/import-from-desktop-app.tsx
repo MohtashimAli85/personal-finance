@@ -1,7 +1,9 @@
+import { FileUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
+	CardAction,
 	CardContent,
 	CardDescription,
 	CardHeader,
@@ -41,21 +43,22 @@ export default function ImportFromDesktopApp() {
 				<CardHeader>
 					<CardTitle>Pick your old app&apos;s db.sqlite</CardTitle>
 					<CardDescription>
-						Choose a plain SQLite file copied from the desktop app after it was
-						closed. On a phone, pick a copy — a backup can&apos;t be picked
-						alongside its -wal file, so make sure the copy was made after
-						closing the old app.
+						Choose a db.sqlite copied from the closed desktop app. On a phone,
+						pick a copy made after closing the old app.
 					</CardDescription>
-					{sourcePath && (
-						<CardDescription className="break-all">
-							{sourcePath}
-						</CardDescription>
-					)}
+					<CardAction>
+						<Button variant="outline" disabled={running} onClick={chooseFile}>
+							<FileUp className="size-4" />
+							{running ? "Working…" : "Choose db.sqlite"}
+						</Button>
+					</CardAction>
 				</CardHeader>
 				<CardContent className="flex flex-col gap-4">
-					<Button disabled={running} onClick={chooseFile}>
-						{running ? "Working…" : "Choose db.sqlite"}
-					</Button>
+					{sourcePath && (
+						<p className="break-all text-sm text-muted-foreground">
+							{sourcePath}
+						</p>
+					)}
 					{plan?.target_non_empty && !replace && (
 						<p className="text-sm text-muted-foreground">
 							Target is not empty. Enable replace existing data to import.

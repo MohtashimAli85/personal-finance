@@ -58,41 +58,51 @@ export async function getEnabledBankSenderConfigs(
 	);
 }
 
-/** Finds an account by name or creates it (on-budget, zero balance). */
-async function ensureAccountId(
-	name: string,
+type SenderAccount = { accountId: string } | { accountName: string };
+
+async function resolveSenderAccount(
+	account: SenderAccount,
 	executor: Executor,
-): Promise<string> {
-	const trimmed = name.trim();
+): Promise<{ id: string; name: string }> {
+	if ("accountId" in account) {
+		const row = await executor
+			.select({ id: accounts.id, name: accounts.name })
+			.from(accounts)
+			.where(eq(accounts.id, account.accountId))
+			.get();
+		if (!row) throw new Error("Account not found");
+		return row;
+	}
+	const name = account.accountName.trim();
 	const existing = await executor
 		.select({ id: accounts.id })
 		.from(accounts)
-		.where(eq(accounts.name, trimmed))
+		.where(eq(accounts.name, name))
 		.get();
-	if (existing) return existing.id;
+	if (existing) return { id: existing.id, name };
 	const id = crypto.randomUUID();
-	await executor.insert(accounts).values({ id, name: trimmed }).run();
-	return id;
+	await executor.insert(accounts).values({ id, name }).run();
+	return { id, name };
 }
 
 export async function addBankSenderConfig(
 	senderEmail: string,
-	accountName: string,
+	account: SenderAccount,
 	executor: Executor = db,
 ): Promise<BankSenderConfig> {
-	const accountId = await ensureAccountId(accountName, executor);
+	const resolved = await resolveSenderAccount(account, executor);
 	const row = {
 		id: crypto.randomUUID(),
 		sender_email: senderEmail.trim().toLowerCase(),
-		account_name: accountName.trim(),
-		account_id: accountId,
+		account_name: resolved.name,
+		account_id: resolved.id,
 		enabled: true,
 	};
 	await executor.insert(bank_sender_configs).values(row).run();
 	return toConfig({
 		...row,
 		created_at: null,
-		accountName: accountName.trim(),
+		accountName: resolved.name,
 	});
 }
 

@@ -5,7 +5,9 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { createAccount } from "@/app/actions/accounts/mutations";
+import { useStore } from "@/context/store-context";
 import { useMutation } from "@/hooks/use-mutation";
+import { REGION_EXAMPLES } from "@/lib/region";
 import { type AccountValues, accountSchema, type SchemaInput } from "./schema";
 
 const initialState = { message: "", success: false };
@@ -15,6 +17,7 @@ export function useAddAccount(options?: {
 	onOpenChange?: (open: boolean) => void;
 }) {
 	const [internalOpen, setInternalOpen] = useState(false);
+	const { region } = useStore((state) => state.region);
 	const open = options?.open ?? internalOpen;
 	const setOpen = options?.onOpenChange ?? setInternalOpen;
 	const [state, mutate] = useMutation<AccountValues>(
@@ -23,7 +26,7 @@ export function useAddAccount(options?: {
 	);
 	const form = useForm<SchemaInput, unknown, AccountValues>({
 		resolver: zodResolver(accountSchema),
-		defaultValues: { name: "", initialBalance: "0", offBudget: false },
+		defaultValues: { name: "", initialBalance: "", offBudget: false },
 		errors: state?.errors,
 	});
 
@@ -45,5 +48,11 @@ export function useAddAccount(options?: {
 		});
 	};
 
-	return { open, onOpenChange, form, onSubmit };
+	return {
+		open,
+		onOpenChange,
+		form,
+		onSubmit,
+		examples: REGION_EXAMPLES[region ?? "pk"],
+	};
 }

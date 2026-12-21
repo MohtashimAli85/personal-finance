@@ -2,6 +2,7 @@ import { type Driver, driver } from "driver.js";
 import type { RegionExamples } from "@/lib/region";
 import { markTourSeen } from "@/lib/tours/seen";
 import type { TourDefinition } from "@/lib/tours/types";
+import { bankSource } from "./platform";
 import { presentSteps } from "./tour-ready";
 
 const prefersReducedMotion = () =>
@@ -13,7 +14,7 @@ export function createTour(
 	onDestroyed: () => void,
 ): Driver {
 	return driver({
-		steps: presentSteps(tour.steps(examples)),
+		steps: presentSteps(tour.steps(examples, bankSource())),
 		animate: !prefersReducedMotion(),
 		popoverClass: "pf-tour",
 		showProgress: true,

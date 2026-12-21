@@ -19,13 +19,5 @@ export const goalsTour: TourDefinition = {
 				side: "bottom",
 			},
 		},
-		{
-			element: '[data-tour="goal-card"]',
-			popover: {
-				title: "Stay on track",
-				description: "See what you've saved and how much to add this month.",
-				side: "bottom",
-			},
-		},
 	],
 };

@@ -2,17 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useLocation } from "react-router";
-import { updateTransactionColumn } from "@/app/actions/transaction/mutations";
 import { Button } from "@/components/ui/button";
 import { useTransactionSelection } from "@/context/transaction-selection-context";
 import { useQueryParams } from "@/hooks/use-query-params";
-import { toastOnError } from "@/lib/action-result";
 import { dayLabel, groupByDate } from "@/lib/date";
 import TransactionEditSheet from "./transaction-edit-sheet";
 import TransactionMobileRow from "./transaction-mobile-row";
 import TransactionsEmptyState from "./transactions-empty-state";
 import { useDeleteTransactions } from "./use-delete-transactions";
 import { useEditingTransaction } from "./use-editing-transaction";
+import { useToggleCleared } from "./use-toggle-cleared";
 
 export default function TransactionMobileList({
 	transactions,
@@ -26,6 +25,7 @@ export default function TransactionMobileList({
 	const edit = useEditingTransaction(transactions);
 	const { selectionMode } = useTransactionSelection();
 	const { remove } = useDeleteTransactions();
+	const toggleCleared = useToggleCleared();
 	const { searchParams, setParams } = useQueryParams();
 	const location = useLocation();
 	const groups = useMemo(() => groupByDate(transactions), [transactions]);
@@ -90,15 +90,7 @@ export default function TransactionMobileList({
 									selectionMode={selectionMode}
 									onOpen={edit.open}
 									onDelete={(id) => remove([id])}
-									onToggleCleared={(row) =>
-										void toastOnError(
-											updateTransactionColumn({
-												id: row.id,
-												column: "status",
-												value: row.status === "cleared" ? "pending" : "cleared",
-											}),
-										)
-									}
+									onToggleCleared={toggleCleared}
 								/>
 							))}
 						</section>
@@ -117,11 +109,7 @@ export default function TransactionMobileList({
 					)}
 				</>
 			)}
-			<TransactionEditSheet
-				tx={edit.editing}
-				showAccount={showAccount}
-				onClose={edit.close}
-			/>
+			<TransactionEditSheet tx={edit.editing} onClose={edit.close} />
 		</div>
 	);
 }

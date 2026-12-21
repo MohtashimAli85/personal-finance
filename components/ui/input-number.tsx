@@ -35,7 +35,7 @@ export const InputNumber: React.FC<InputNumberProps> = ({
 				setFocused(true);
 				requestAnimationFrame(() => input.select());
 			}}
-			onChange={(e) => change(e.target.value)}
+			onChange={(e) => change(e.target)}
 			onBlur={(e) => {
 				if (commit(e.currentTarget)) onBlur?.(e);
 				setFocused(false);

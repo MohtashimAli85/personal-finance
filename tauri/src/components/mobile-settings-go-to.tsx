@@ -4,36 +4,35 @@ import {
 	ChevronRight,
 	Landmark,
 	Mail,
+	MessageSquare,
 	Plus,
 	Sparkles,
 	Target,
 } from "lucide-react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
+import { useLocation } from "react-router";
 import AddAccount from "@/components/accounts/add-account";
 import { Money } from "@/components/money";
+import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useStore } from "@/context/store-context";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePrivacyMode } from "@/hooks/use-privacy-mode";
-
-const destinations = [
-	{ href: "/bank-transactions", label: "Bank transactions", icon: Mail },
-	{ href: "/goals", label: "Goals", icon: Target },
-	{ href: "/chat", label: "AI Coach", icon: Sparkles },
-] as const;
+import { usePendingBankCount } from "../hooks/use-pending-bank-count";
+import { isAndroid } from "../lib/platform";
 
 function Row({
 	href,
 	icon: Icon,
 	label,
-	children,
+	badge,
 }: {
 	href: string;
 	icon: typeof Mail;
 	label: string;
-	children?: React.ReactNode;
+	badge?: number;
 }) {
 	return (
 		<Link
@@ -42,7 +41,11 @@ function Row({
 		>
 			<Icon className="size-5 text-muted-foreground" />
 			<span className="flex-1 font-medium">{label}</span>
-			{children}
+			{badge ? (
+				<Badge variant="secondary" className="tabular-nums">
+					{badge}
+				</Badge>
+			) : null}
 			<ChevronRight className="size-4 text-muted-foreground" />
 		</Link>
 	);
@@ -53,8 +56,21 @@ export function MobileSettingsGoTo() {
 	const accounts = useStore((s) => s.accounts.filter((a) => !a.closed_at));
 	const { hidden, toggle } = usePrivacyMode();
 	const { theme, setTheme } = useTheme();
+	const { pathname } = useLocation();
+	const pendingCount = usePendingBankCount(isMobile ? pathname : null);
 
 	if (!isMobile) return null;
+
+	const destinations = [
+		{
+			href: "/bank-transactions",
+			label: "Bank transactions",
+			icon: isAndroid() ? MessageSquare : Mail,
+			badge: pendingCount,
+		},
+		{ href: "/goals", label: "Goals", icon: Target },
+		{ href: "/chat", label: "AI Coach", icon: Sparkles },
+	];
 
 	return (
 		<section
@@ -68,6 +84,7 @@ export function MobileSettingsGoTo() {
 						href={item.href}
 						icon={item.icon}
 						label={item.label}
+						badge={item.badge}
 					/>
 				))}
 			</div>

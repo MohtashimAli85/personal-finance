@@ -35,7 +35,7 @@ export default function DeleteCategoryDialog({
 	onConfirm: () => void;
 	isPending: boolean;
 }) {
-	const goalName = useCategoryGoal(category.id, open);
+	const { goalName, loading } = useCategoryGoal(category.id, open);
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -48,7 +48,7 @@ export default function DeleteCategoryDialog({
 							: "This category has transactions or budgeted money. Pick a category to move them to so your balances stay the same."}
 					</DialogDescription>
 				</DialogHeader>
-				{!goalName && (
+				{!loading && !goalName && (
 					<Select value={transferToId} onValueChange={onTransferToChange}>
 						<SelectTrigger className="w-full">
 							<SelectValue placeholder="Transfer to category" />
@@ -61,7 +61,7 @@ export default function DeleteCategoryDialog({
 				<DialogFooter>
 					<Button
 						variant="destructive"
-						disabled={!transferToId || isPending || !!goalName}
+						disabled={loading || !transferToId || isPending || !!goalName}
 						onClick={onConfirm}
 					>
 						Transfer and delete

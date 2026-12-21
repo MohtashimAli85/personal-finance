@@ -1,4 +1,3 @@
-import { formatDistanceToNow } from "date-fns";
 import {
 	ArrowDownLeft,
 	ArrowUpRight,
@@ -10,11 +9,12 @@ import {
 	Wallet,
 } from "lucide-react";
 import AddAccount from "@/components/accounts/add-account";
-import VerifyBalanceDialog from "@/components/balance-check/verify-balance-dialog";
+import VerifyBalanceSheet from "@/components/balance-check/verify-balance-sheet";
 import CashFlowChart from "@/components/dashboard/cash-flow-chart";
 import ChartCard from "@/components/dashboard/chart-card";
 import DashboardMobileScreen from "@/components/dashboard/dashboard-mobile-screen";
 import DashboardResponsive from "@/components/dashboard/dashboard-responsive";
+import { formatVerifiedAt } from "@/components/dashboard/format-verified-at";
 import GoalsCard from "@/components/dashboard/goals-card";
 import HouseSpendDialog from "@/components/dashboard/house-spend-dialog";
 import NetWorthChart from "@/components/dashboard/net-worth-chart";
@@ -108,14 +108,8 @@ export default function DashboardScreen({
 									<Money value={offBudget} />
 								</div>
 								<div className="flex items-center gap-1">
-									{verifiedAt
-										? `Verified ${formatDistanceToNow(new Date(verifiedAt), { addSuffix: true })}`
-										: "Never verified"}{" "}
-									·
-									<VerifyBalanceDialog
-										appTotal={onBudget + offBudget}
-										pendingTotal={pendingTotal}
-									/>
+									{formatVerifiedAt(verifiedAt)} ·
+									<VerifyBalanceSheet pendingTotal={pendingTotal} />
 								</div>
 							</div>
 						}

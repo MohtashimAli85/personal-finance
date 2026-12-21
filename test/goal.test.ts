@@ -46,7 +46,27 @@ describe("computeGoalProgress", () => {
 		});
 		expect(progress.monthsLeft).toBe(3);
 		expect(progress.requiredPerMonth).toBe(30_000_00);
-		expect(progress.status).toBe("behind");
+		expect(progress.status).toBe("to_do");
+	});
+
+	it("is behind when money is budgeted but short, or only this month is left", () => {
+		expect(
+			computeGoalProgress({
+				...base,
+				targetAmount: 90_000_00,
+				available: 10_000_00,
+				budgetedThisMonth: 10_000_00,
+				targetMonth: "2026-12",
+			}).status,
+		).toBe("behind");
+		expect(
+			computeGoalProgress({
+				...base,
+				targetAmount: 90_000_00,
+				available: 0,
+				targetMonth: "2026-10",
+			}).status,
+		).toBe("behind");
 	});
 
 	it("is on track when this month's budget covers the monthly need", () => {

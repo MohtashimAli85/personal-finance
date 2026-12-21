@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -13,18 +14,26 @@ import {
 import { Label } from "@/components/ui/label";
 import { useHouseSpendCategories } from "./use-house-spend-categories";
 
-export default function HouseSpendDialog({ excluded }: { excluded: string[] }) {
+export default function HouseSpendDialog({
+	excluded,
+	trigger,
+}: {
+	excluded: string[];
+	trigger?: ReactNode;
+}) {
 	const { groups, isCounted, toggle } = useHouseSpendCategories(excluded);
 
 	return (
 		<Dialog>
 			<DialogTrigger asChild>
-				<Button
-					variant="link"
-					className="h-auto min-h-11 p-0 text-xs md:min-h-0"
-				>
-					Edit
-				</Button>
+				{trigger ?? (
+					<Button
+						variant="link"
+						className="h-auto min-h-11 p-0 text-xs md:min-h-0"
+					>
+						Edit
+					</Button>
+				)}
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-md">
 				<DialogHeader>

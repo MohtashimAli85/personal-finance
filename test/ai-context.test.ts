@@ -227,7 +227,7 @@ describe("write tools", () => {
 				saved: 0,
 				monthsLeft: 5,
 				requiredPerMonth: 30_000,
-				status: "behind",
+				status: "to_do",
 			},
 		});
 

@@ -20,6 +20,7 @@ hex = "0.4"
 keyring-core = "1.1.0"
 tauri-plugin-dialog = "2.8.4"
 tauri-plugin-fs = "2.7.1"
+tauri-plugin-opener = "2"
 llama-cpp-2 = { version = "0.1.161", default-features = false, features = ["common"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
 sha2 = "0.10"
@@ -32,7 +33,9 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 webpki-roots = "1"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 base64 = "0.22"
-tauri-plugin-http = "2"
+tauri-plugin-http = { version = "2", features = ["unsafe-headers"] }
+tauri-plugin-sms = { path = "plugins/sms" }
+tauri-plugin-system-bars = { path = "plugins/system-bars" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }

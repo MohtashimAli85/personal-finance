@@ -1,4 +1,5 @@
 import type { DriveStep } from "driver.js";
+import type { BankSource } from "@/app/bank-transactions/source-copy";
 import type { RegionExamples } from "@/lib/region";
 
 export const TOUR_IDS = [
@@ -16,5 +17,6 @@ export type TourId = (typeof TOUR_IDS)[number];
 export type TourDefinition = {
 	id: TourId;
 	matches: (pathname: string) => boolean;
-	steps: (examples: RegionExamples) => DriveStep[];
+	requiresAccount?: boolean;
+	steps: (examples: RegionExamples, source: BankSource) => DriveStep[];
 };

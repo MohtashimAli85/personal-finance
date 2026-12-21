@@ -1,4 +1,5 @@
 import { Mail } from "lucide-react";
+import { ExternalLink } from "@/components/external-link";
 import FeedbackText from "@/components/feedback-text";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -51,14 +52,12 @@ export default function ConnectCard({
 					<li>Turn on 2-Step Verification for your Google account.</li>
 					<li>
 						Create an app password at{" "}
-						<a
+						<ExternalLink
 							href={APP_PASSWORDS_URL}
-							target="_blank"
-							rel="noreferrer"
 							className="underline underline-offset-2 hover:text-foreground"
 						>
 							myaccount.google.com/apppasswords
-						</a>
+						</ExternalLink>
 						.
 					</li>
 					<li>Enter your Gmail address and the 16-letter password below.</li>

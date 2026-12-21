@@ -11,10 +11,12 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import StoreProvider from "@/context/store-context";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { getAccounts } from "@/lib/account";
-import { getGroupedCategories } from "@/lib/category";
+import { getFrequentCategoryIds, getGroupedCategories } from "@/lib/category";
 import { applyMoneyLocale } from "@/lib/region";
 import { getRegionSettings } from "@/lib/settings";
 import { MobileShell } from "./components/mobile-shell";
+import { NavigationProgress } from "./components/navigation-progress";
+import { SystemBarAppearance } from "./components/system-bar-appearance";
 import TauriOnboarding from "./components/tauri-onboarding";
 import { TourProvider } from "./components/tour-provider";
 import { useMobileBackHandler } from "./hooks/use-mobile-back-handler";
@@ -22,13 +24,15 @@ import { useScrollFocusedInputIntoView } from "./hooks/use-scroll-focused-input-
 import { getSidebarOpen } from "./lib/sidebar-state";
 
 export async function loader() {
-	const [accounts, groupedCategories, region] = await Promise.all([
-		getAccounts(),
-		getGroupedCategories(),
-		getRegionSettings(),
-	]);
+	const [accounts, groupedCategories, frequentCategoryIds, region] =
+		await Promise.all([
+			getAccounts(),
+			getGroupedCategories(),
+			getFrequentCategoryIds(6),
+			getRegionSettings(),
+		]);
 	applyMoneyLocale(region.currency);
-	return { accounts, groupedCategories, region };
+	return { accounts, groupedCategories, frequentCategoryIds, region };
 }
 
 function useUnloadLlmOnHide() {
@@ -68,9 +72,14 @@ function useUnloadLlmOnHide() {
 	}, []);
 }
 
+const PHONE_TOAST_OFFSET = {
+	top: "calc(0.5rem + env(safe-area-inset-top))",
+};
+
 export default function AppLayout() {
 	const data = useLoaderData() as Awaited<ReturnType<typeof loader>>;
 	const isMobile = useIsMobile();
+	const toasterOffset = isMobile ? PHONE_TOAST_OFFSET : undefined;
 	useUnloadLlmOnHide();
 	useMobileBackHandler();
 	useScrollFocusedInputIntoView();
@@ -81,6 +90,7 @@ export default function AppLayout() {
 			enableSystem
 			disableTransitionOnChange
 		>
+			<SystemBarAppearance />
 			<StoreProvider initialData={data}>
 				<TooltipProvider>
 					<div className="app-shell bg-background">
@@ -117,13 +127,13 @@ export default function AppLayout() {
 							</SidebarProvider>
 						</TourProvider>
 					</div>
+					<NavigationProgress />
 					<TauriOnboarding />
 				</TooltipProvider>
 				<Toaster
-					position={isMobile ? "bottom-center" : "bottom-right"}
-					offset={
-						isMobile ? "calc(4.5rem + env(safe-area-inset-bottom))" : undefined
-					}
+					position={isMobile ? "top-center" : "bottom-right"}
+					offset={toasterOffset}
+					mobileOffset={toasterOffset}
 				/>
 			</StoreProvider>
 		</ThemeProvider>

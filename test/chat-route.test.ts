@@ -15,7 +15,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, refresh: () => {} }));
 let mockModels: ResolvedModel[] = [];
 vi.mock("@/lib/ai/models", async (importOriginal) => {
 	const original = await importOriginal<typeof import("@/lib/ai/models")>();
-	return { ...original, availableModels: () => mockModels };
+	return { ...original, coachModels: () => mockModels };
 });
 
 let ctx: Awaited<ReturnType<typeof createTestDb>>;
@@ -110,10 +110,13 @@ beforeAll(async () => {
 afterAll(() => ctx.cleanup());
 
 describe("POST /api/chat", () => {
-	it("asks for a key when no provider is configured", async () => {
+	it("asks for AI setup when no model is configured", async () => {
 		mockModels = [];
-		const { response } = await post("chat-none", [userMessage("hi")]);
+		const { response, body } = await post("chat-none", [userMessage("hi")]);
 		expect(response.status).toBe(412);
+		expect(JSON.parse(body)).toEqual({
+			error: "Set up AI in Settings to use the AI coach.",
+		});
 	});
 
 	it("falls back to the next model and saves the conversation", async () => {

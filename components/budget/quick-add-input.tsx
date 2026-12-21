@@ -3,15 +3,12 @@
 import { ArrowUp } from "lucide-react";
 import { type KeyboardEvent, useRef } from "react";
 import FeedbackText from "@/components/feedback-text";
-import {
-	InputGroup,
-	InputGroupAddon,
-	InputGroupButton,
-	InputGroupTextarea,
-} from "@/components/ui/input-group";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/tailwindcss/utils";
 import QuickAddResult from "./quick-add-result";
+import QuickAddReview from "./quick-add-review";
 import type { useQuickAdd } from "./use-quick-add";
 
 type QuickAdd = ReturnType<typeof useQuickAdd>;
@@ -19,18 +16,16 @@ type QuickAdd = ReturnType<typeof useQuickAdd>;
 export default function QuickAddInput({
 	quickAdd,
 	className,
-	textareaClassName,
 	autoFocus = false,
 }: {
 	quickAdd: QuickAdd;
 	className?: string;
-	textareaClassName?: string;
 	autoFocus?: boolean;
 }) {
 	const formRef = useRef<HTMLFormElement>(null);
 
 	const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-		if (event.key === "Enter" && !event.shiftKey) {
+		if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
 			event.preventDefault();
 			formRef.current?.requestSubmit();
 		}
@@ -54,47 +49,40 @@ export default function QuickAddInput({
 					isUndoingAll={quickAdd.isUndoingAll}
 				/>
 			)}
-			{quickAdd.progress && (
-				<p className="text-xs text-muted-foreground" aria-live="polite">
-					Adding {quickAdd.progress.current} of {quickAdd.progress.total}…
+			<Textarea
+				{...({ ref: quickAdd.inputRef } as object)}
+				autoFocus={autoFocus}
+				disabled={quickAdd.isSaving}
+				value={quickAdd.text}
+				onChange={(event) => quickAdd.setText(event.target.value)}
+				onKeyDown={onKeyDown}
+				placeholder={quickAdd.placeholder}
+				aria-label="Describe the transactions"
+				maxLength={2000}
+				enterKeyHint="enter"
+				rows={3}
+				className="min-h-[calc(3lh+1rem)] max-h-[calc(8lh+1rem)] text-base"
+			/>
+			<div className="flex items-center justify-between gap-2">
+				<p className="text-xs text-muted-foreground">
+					One per line, like a quick note.
 				</p>
-			)}
-			<InputGroup className="h-auto items-end">
-				<InputGroupTextarea
-					{...({ ref: quickAdd.inputRef } as object)}
-					autoFocus={autoFocus}
-					value={quickAdd.text}
-					onChange={(event) => quickAdd.setText(event.target.value)}
-					onKeyDown={onKeyDown}
-					placeholder={quickAdd.placeholder}
-					aria-label="Describe the transaction"
-					maxLength={2000}
-					enterKeyHint="send"
-					rows={1}
-					className={cn(
-						"min-h-[3.75rem] max-h-[7.5rem] resize-none py-3.5 pr-14",
-						textareaClassName,
-					)}
-				/>
-				<InputGroupAddon
-					align="inline-end"
-					className="absolute right-3 bottom-2 p-0"
+				<Button
+					type="submit"
+					size="icon"
+					disabled={quickAdd.isPending || !quickAdd.text.trim()}
+					aria-label="Send"
 				>
-					<InputGroupButton
-						type="submit"
-						size="icon-xs"
-						variant="default"
-						disabled={quickAdd.isPending || !quickAdd.text.trim()}
-						aria-label="Add transaction"
-						className="size-11 rounded-md [&>svg]:size-4"
-					>
-						{quickAdd.isPending ? <Spinner /> : <ArrowUp />}
-					</InputGroupButton>
-				</InputGroupAddon>
-			</InputGroup>
-			<p className="text-xs text-muted-foreground">
-				Separate entries with commas or new lines
-			</p>
+					{quickAdd.isPending ? <Spinner /> : <ArrowUp />}
+				</Button>
+			</div>
+			{quickAdd.review.drafts.length > 0 && (
+				<QuickAddReview
+					review={quickAdd.review}
+					saving={quickAdd.isPending}
+					onSave={quickAdd.save}
+				/>
+			)}
 			<FeedbackText feedback={quickAdd.error} />
 		</form>
 	);

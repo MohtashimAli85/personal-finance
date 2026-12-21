@@ -57,9 +57,14 @@ route handler, where `refresh()` isn't available, so they
 ## Account balances: computed on read
 
 There is no stored balance. `lib/balance.ts`'s `accountBalance` is a SQL
-expression summing an account's cleared transactions (pending imports don't
-count), selected by `lib/account.ts`. No write path has to keep a cache in
+expression summing an account's transactions, selected by `lib/account.ts`. No write path has to keep a cache in
 sync.
+
+Unreviewed bank imports (`status = 'pending'` and `source = 'email'`, defined
+once in `lib/unreviewed-import.ts`) are excluded from every money total:
+balances, budget activity, Income/Spent, net worth and the Transactions
+footer. Accepting one sets it to cleared, after which it counts everywhere.
+A pending row on a manual entry counts like a cleared one.
 
 ## Money: integer cents
 
@@ -97,8 +102,12 @@ rules; the numbers were checked against a real Actual export.
 
 ## AI layer (`lib/ai/`)
 
-- `models.ts` builds the provider chain from the stored/env keys;
-  `fallback.ts` wraps it in one `LanguageModelV4` that tries each model in
+- `models.ts` builds the cloud chain from the stored/env keys. `coachModels()`
+  adds the local server (`local-server.ts`, Ollama or LM Studio through the
+  OpenAI-compatible API) last in Auto, or returns only it when picked, so an
+  explicit local pick never reaches a cloud provider. Quick add and bank emails
+  use `availableModels()` (cloud only) and the on-device model.
+  `fallback.ts` wraps the list in one `LanguageModelV4` that tries each model in
   order. Provider errors (bad key, 429, outage, offline) surface before any
   tokens stream, so falling through is invisible. A rejected key skips the
   rest of that provider's models.

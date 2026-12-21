@@ -23,13 +23,18 @@ import {
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import type { BankTransactionRow } from "@/lib/bank-transaction";
+import AiSetupAlert from "./ai-setup-alert";
+import BankTransactionsSkeleton from "./bank-transactions-skeleton";
 import ConnectCard from "./connect-card";
 import PendingReviewCard from "./pending-review-card";
 import SendersSheet from "./senders-sheet";
+import SmsAccessCard from "./sms-access-card";
+import { type BankSource, SOURCE_COPY } from "./source-copy";
 import UnparsedCard from "./unparsed-card";
 import { useBankSync } from "./use-bank-sync";
 import { useMonthSpent } from "./use-month-spent";
 import { useSendersSheet } from "./use-senders-sheet";
+import { useSmsAccess } from "./use-sms-access";
 
 const TITLE = "Bank transactions";
 
@@ -43,6 +48,8 @@ export default function BankTransactionsClient({
 	lastSyncAt = null,
 	mailSyncAvailable = true,
 	autoSync = false,
+	source = "gmail",
+	aiReady = true,
 }: {
 	transactions: BankTransactionRow[];
 	historyLimited: boolean;
@@ -53,30 +60,40 @@ export default function BankTransactionsClient({
 	lastSyncAt?: number | null;
 	mailSyncAvailable?: boolean;
 	autoSync?: boolean;
+	source?: BankSource;
+	aiReady?: boolean;
 }) {
+	const copy = SOURCE_COPY[source];
+	const isSms = source === "sms";
+	const sms = useSmsAccess(isSms);
+	const connected = isSms ? sms.granted === true : configured;
 	const activeSenders = senderConfigs.filter((c) => c.enabled).length;
 	const { isPending, isRefining, startTransition, sync } = useBankSync(
 		autoSync
 			? {
 					staleMs: 5 * 60 * 1000,
 					lastSyncAt,
-					enabled: configured && activeSenders > 0,
+					enabled: connected && activeSenders > 0,
 				}
 			: null,
+		source,
 	);
 	const monthSpent = useMonthSpent(transactions);
 	const senders = useSendersSheet();
 	const accepted = transactions.filter((t) => t.status !== "pending");
 	const pendingCount = transactions.length - accepted.length;
 
-	if (!configured) {
+	if (isSms && sms.granted === null) return <BankTransactionsSkeleton />;
+
+	if (!connected) {
 		return (
 			<PageContainer className="max-w-4xl">
-				<PageHeader
-					title={TITLE}
-					description="Import transactions from the alert emails your bank sends."
-				/>
-				<ConnectCard available={mailSyncAvailable} />
+				<PageHeader title={TITLE} description={copy.intro} />
+				{isSms ? (
+					sms.granted === false && <SmsAccessCard onAllow={sms.allow} />
+				) : (
+					<ConnectCard available={mailSyncAvailable} />
+				)}
 			</PageContainer>
 		);
 	}
@@ -104,6 +121,7 @@ export default function BankTransactionsClient({
 				}
 			>
 				<SendersSheet
+					source={source}
 					email={email}
 					configs={senderConfigs}
 					open={senders.open}
@@ -119,19 +137,21 @@ export default function BankTransactionsClient({
 						"Syncing…"
 					) : (
 						<span>
-							Sync<span className="max-sm:sr-only"> bank emails</span>
+							Sync<span className="max-sm:sr-only"> {copy.syncNoun}</span>
 						</span>
 					)}
 				</Button>
 			</PageHeader>
 
-			{!mailSyncAvailable && (
+			{!isSms && !mailSyncAvailable && (
 				<Alert>
 					<AlertDescription>
 						<p>Mail sync isn&apos;t available in this app yet.</p>
 					</AlertDescription>
 				</Alert>
 			)}
+
+			{isSms && !aiReady && <AiSetupAlert />}
 
 			{isRefining && (
 				<p className="-mt-2 flex items-center gap-2 text-sm text-muted-foreground">
@@ -140,7 +160,7 @@ export default function BankTransactionsClient({
 				</p>
 			)}
 
-			<UnparsedCard emails={unparsed} />
+			<UnparsedCard emails={unparsed} source={source} />
 
 			<PendingReviewCard
 				transactions={transactions}
@@ -148,7 +168,11 @@ export default function BankTransactionsClient({
 			/>
 
 			{accepted.length > 0 && (
-				<BankHistoryCard transactions={accepted} limited={historyLimited} />
+				<BankHistoryCard
+					transactions={accepted}
+					limited={historyLimited}
+					sourceNoun={copy.syncNoun}
+				/>
 			)}
 
 			{transactions.length === 0 && (
@@ -161,21 +185,19 @@ export default function BankTransactionsClient({
 							{activeSenders > 0 ? "Nothing imported yet" : "Add a bank sender"}
 						</EmptyTitle>
 						<EmptyDescription>
-							{activeSenders > 0
-								? "Sync to read your bank's alert emails and import the transactions."
-								: "Tell the app which address your bank sends alerts from, then sync."}
+							{activeSenders > 0 ? copy.syncHint : copy.senderHint}
 						</EmptyDescription>
 					</EmptyHeader>
 					<EmptyContent>
 						{activeSenders > 0 ? (
 							<Button onClick={sync} disabled={!mailSyncAvailable || isPending}>
 								{isPending ? <Spinner /> : <RefreshCw />}
-								Sync bank emails
+								Sync {copy.syncNoun}
 							</Button>
 						) : (
 							<Button onClick={senders.show}>Add a sender</Button>
 						)}
-						{!mailSyncAvailable && (
+						{!isSms && !mailSyncAvailable && (
 							<p className="text-sm text-muted-foreground">
 								Mail sync isn&apos;t available in this app yet.
 							</p>

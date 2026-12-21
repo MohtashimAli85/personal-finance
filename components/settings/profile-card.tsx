@@ -1,7 +1,14 @@
 import { UserRound } from "lucide-react";
 import FeedbackText from "@/components/feedback-text";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardFooter,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -14,20 +21,20 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
 		useProfileForm(profile);
 
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle className="flex items-center gap-2 text-base">
-					<UserRound className="size-4" />
-					About you
-				</CardTitle>
-				<p className="text-sm text-muted-foreground">
-					Tell the AI coach about yourself so its advice fits your life. This
-					stays in your local database and is sent to the AI provider with each
-					chat.
-				</p>
-			</CardHeader>
-			<CardContent>
-				<form className="space-y-4" onSubmit={submit}>
+		<form onSubmit={submit}>
+			<Card>
+				<CardHeader>
+					<CardTitle className="flex items-center gap-2 text-base">
+						<UserRound className="size-4" />
+						About you
+					</CardTitle>
+					<CardDescription>
+						Tell the AI coach about yourself so its advice fits your life. This
+						stays in your local database and is sent to the AI provider with
+						each chat.
+					</CardDescription>
+				</CardHeader>
+				<CardContent className="space-y-4">
 					<Field>
 						<FieldLabel>What should the coach call you?</FieldLabel>
 						<Input
@@ -46,10 +53,15 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
 							rows={6}
 							placeholder="Your work and payday, who you support, your goals, and the habits you want help with"
 						/>
-						<FieldDescription>
-							Work and payday, who you support, big plans, habits you want help
-							with. {values.about.length}/{PROFILE_LIMITS.about}
-						</FieldDescription>
+						<div className="flex items-start justify-between gap-3">
+							<FieldDescription>
+								Work and payday, who you support, big plans, habits you want
+								help with.
+							</FieldDescription>
+							<span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+								{values.about.length}/{PROFILE_LIMITS.about}
+							</span>
+						</div>
 					</Field>
 					<Field>
 						<FieldLabel>How should the coach talk to you?</FieldLabel>
@@ -61,15 +73,15 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
 							placeholder="e.g. Be blunt, keep it short, use Roman Urdu sometimes."
 						/>
 					</Field>
-					<div className="flex items-center gap-3">
-						<Button type="submit" disabled={isPending || !dirty}>
-							{isPending && <Spinner />}
-							Save
-						</Button>
-						<FeedbackText feedback={feedback} />
-					</div>
-				</form>
-			</CardContent>
-		</Card>
+				</CardContent>
+				<CardFooter className="justify-between gap-3">
+					<FeedbackText feedback={feedback} />
+					<Button type="submit" disabled={isPending || !dirty}>
+						{isPending && <Spinner />}
+						Save
+					</Button>
+				</CardFooter>
+			</Card>
+		</form>
 	);
 }

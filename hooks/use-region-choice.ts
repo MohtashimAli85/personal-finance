@@ -1,24 +1,25 @@
 import { useState } from "react";
-import type { Region } from "@/lib/region";
+import { DEFAULT_CURRENCY, type Region } from "@/lib/region";
 
-export function useRegionChoice(initial: {
-	region: Region | null;
-	currency: string | null;
-}) {
-	const [region, setRegion] = useState<Region | undefined>(
-		initial.region ?? undefined,
+export function regionPayload(currency: string): {
+	region: Region;
+	currency: string;
+} {
+	const region: Region = currency === DEFAULT_CURRENCY ? "pk" : "intl";
+	return { region, currency };
+}
+
+export function useRegionChoice(initial: { currency: string | null }) {
+	const [currency, setCurrency] = useState(
+		initial.currency ?? DEFAULT_CURRENCY,
 	);
-	const [currency, setCurrency] = useState<string | undefined>(
-		initial.currency ?? undefined,
-	);
-	const ready = region === "pk" || (region === "intl" && !!currency);
+	const payload = regionPayload(currency);
 	return {
-		region,
+		region: payload.region,
 		currency,
-		setRegion,
 		setCurrency,
-		ready,
-		payload: { region, currency },
+		ready: !!currency,
+		payload,
 	};
 }
 

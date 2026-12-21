@@ -3,7 +3,7 @@ import { z } from "zod";
 import { serializeCSV } from "@/lib/csv";
 import { type ImportRow, importCsvRows, planImport } from "@/lib/csv-import";
 import { fromCents } from "@/lib/money";
-import { addTransactionsFromText } from "@/lib/quick-add/add";
+import { draftQuickAdd, saveQuickAddEntries } from "@/lib/quick-add/add";
 import { pickCategory } from "@/lib/quick-add/pick-category";
 import { serverAction } from "@/lib/server-action";
 import { getTransactions } from "@/lib/transaction";
@@ -83,11 +83,32 @@ export const createTransaction = serverAction(
 	},
 );
 
-export const quickAddTransaction = serverAction(
+export const previewQuickAdd = serverAction(
 	z.string().trim().min(1, "Type an amount and a category.").max(2000),
 	async (text) => ({
 		success: true,
-		payload: await addTransactionsFromText(text, { pickCategory }),
+		payload: { drafts: await draftQuickAdd(text, { pickCategory }) },
+	}),
+);
+
+export const saveQuickAdd = serverAction(
+	z.object({
+		entries: z
+			.array(
+				z.object({
+					text: z.string().trim().min(1).max(2000),
+					categoryId: optionalId,
+					accountId: optionalId,
+					amount: z.number().int().positive().nullish(),
+					learn: z.boolean(),
+				}),
+			)
+			.min(1)
+			.max(20),
+	}),
+	async ({ entries }) => ({
+		success: true,
+		payload: await saveQuickAddEntries(entries),
 	}),
 );
 

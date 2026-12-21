@@ -1,0 +1,8 @@
+{
+	"$schema": "../gen/schemas/mobile-schema.json",
+	"identifier": "sms",
+	"description": "Lets the app read the SMS inbox on Android.",
+	"windows": ["main"],
+	"platforms": ["android"],
+	"permissions": ["sms:default"]
+}
