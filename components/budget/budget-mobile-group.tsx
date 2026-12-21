@@ -25,7 +25,7 @@ export default function BudgetMobileGroup({
 	onOpenGroupMenu: (id: string) => void;
 }) {
 	const { toggleCollapsed } = useBudgetContext();
-	const totals = groupTotals(group.categories);
+	const { balance } = groupTotals(group.categories);
 	const longPressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
 		undefined,
 	);
@@ -40,7 +40,7 @@ export default function BudgetMobileGroup({
 		<section className={cn(group.hidden && "opacity-50")}>
 			<div
 				data-tour="budget-group"
-				className="flex min-h-14 items-center gap-2 rounded-lg bg-muted/40 px-2"
+				className="flex min-h-12 items-center gap-2 rounded-lg bg-muted/40 px-2"
 			>
 				<button
 					type="button"
@@ -73,27 +73,15 @@ export default function BudgetMobileGroup({
 					<span className="min-w-0 flex-1 truncate font-semibold">
 						{group.name}
 					</span>
-					<span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
-						<span className="flex flex-col items-end">
-							<span>Budgeted</span>
-							<Money
-								value={totals.budgeted}
-								className="font-medium text-foreground"
-							/>
-						</span>
-						<span className="flex flex-col items-end">
-							<span>Available</span>
-							<Money
-								value={totals.balance}
-								className={cn(
-									"font-medium",
-									totals.balance > 0 && "text-positive",
-									totals.balance < 0 && "text-destructive",
-									totals.balance === 0 && "text-foreground",
-								)}
-							/>
-						</span>
-					</span>
+					<Money
+						value={balance}
+						className={cn(
+							"shrink-0 text-sm font-medium",
+							balance > 0 && "text-positive",
+							balance < 0 && "text-destructive",
+							balance === 0 && "text-foreground",
+						)}
+					/>
 				</button>
 				{!group.is_income && (
 					<Button

@@ -1,6 +1,8 @@
-import { eq } from "drizzle-orm";
+import { eq, min } from "drizzle-orm";
+import { STARTING_BALANCE_CATEGORY } from "@/lib/account-mutations";
 import { parseBankEmail } from "@/lib/bank-email-parse";
 import { cachedAiTransaction } from "@/lib/bank-parsers/ai";
+import { BANK_FEE_TITLE, FALLBACK_TITLE } from "@/lib/bank-parsers/helpers";
 import type {
 	BankEmail,
 	ParsedBankTransaction,
@@ -8,12 +10,18 @@ import type {
 import { isRejectedImport } from "@/lib/bank-review";
 import { toDateKey } from "@/lib/date";
 import { db, type Executor } from "@/lib/db";
-import { accounts, type gmail_messages, transactions } from "@/lib/db/schema";
+import {
+	accounts,
+	categories,
+	type gmail_messages,
+	transactions,
+} from "@/lib/db/schema";
 import {
 	type BankSenderConfig,
 	matchSenderConfig,
 } from "@/lib/mail/bank-sender-config";
 import { markEmailsProcessed } from "@/lib/mail/gmail-store";
+import { isSmsId } from "@/lib/mail/sms-messages";
 import { toCents } from "@/lib/money";
 
 // Hashes the Gmail message id (rather than the parsed date/amount/description)
@@ -79,6 +87,60 @@ export async function resolveAccountId(
 	return id;
 }
 
+// An opening balance already counts everything before the account started, so
+// an older message imported on top of it would be counted twice. The start is
+// the date of the starting-balance row, or the account's creation date if it
+// was opened at zero.
+async function accountStartDates(
+	executor: Executor,
+): Promise<Map<string, string>> {
+	const starts = new Map<string, string>();
+	for (const account of await executor
+		.select({ id: accounts.id, created_at: accounts.created_at })
+		.from(accounts)
+		.all()) {
+		if (account.created_at) {
+			starts.set(account.id, account.created_at.slice(0, 10));
+		}
+	}
+	const openings = await executor
+		.select({
+			accountId: transactions.account_id,
+			date: min(transactions.date),
+		})
+		.from(transactions)
+		.innerJoin(categories, eq(transactions.category_id, categories.id))
+		.where(eq(categories.name, STARTING_BALANCE_CATEGORY))
+		.groupBy(transactions.account_id)
+		.all();
+	for (const opening of openings) {
+		if (opening.accountId && opening.date) {
+			starts.set(opening.accountId, opening.date);
+		}
+	}
+	return starts;
+}
+
+// A message from before the account started is covered by the opening balance,
+// so it is never reported as one the app failed to read.
+function isOnOrAfterStart(
+	receivedAt: string | null | undefined,
+	startDate: string | undefined,
+) {
+	if (!startDate) return true;
+	return Boolean(receivedAt) && toDateKey(receivedAt) >= startDate;
+}
+
+function withSenderTitle(
+	tx: ParsedBankTransaction,
+	email: typeof gmail_messages.$inferSelect,
+): ParsedBankTransaction {
+	if (tx.description !== FALLBACK_TITLE || !isSmsId(email.id)) {
+		return tx;
+	}
+	return { ...tx, description: email.from ?? tx.description };
+}
+
 // Walks stored emails and materialises any bank transaction not yet recorded.
 // Safe to run over already-processed emails: the per-message hash makes it
 // idempotent. A cached AI reading wins over the regex one, so a re-import never
@@ -94,7 +156,9 @@ export async function importEmailTransactions(
 	fetched: number;
 	skipped: number;
 	failedToParse: number;
+	beforeStart: number;
 }> {
+	const starts = await accountStartDates(executor);
 	const known = new Map(
 		(
 			await executor
@@ -113,58 +177,85 @@ export async function importEmailTransactions(
 	let fetched = 0;
 	let skipped = 0;
 	let failedToParse = 0;
+	let beforeStart = 0;
 	const processedIds: string[] = [];
 
 	for (const email of emails) {
 		const config = matchSenderConfig(email.from, configs);
 		if (!config) continue;
 
-		const tx =
-			cachedAiTransaction(email.ai_parse) ??
-			parseBankEmail(toBankEmail(email)).transaction;
+		const startDate = starts.get(config.accountId);
+		const bankEmail = toBankEmail(email);
+		const outcome = parseBankEmail(bankEmail);
+		const tx = cachedAiTransaction(email.ai_parse) ?? outcome.transaction;
 		if (!tx) {
-			failedToParse += 1;
-			continue;
-		}
-		fetched += 1;
-
-		const hash = await hashEmailId(email.id);
-		if (known.has(hash)) {
-			skipped += 1;
-			processedIds.push(email.id);
-			if (repairDescriptions && known.get(hash) !== tx.description) {
-				await executor
-					.update(transactions)
-					.set({ notes: tx.description })
-					.where(eq(transactions.external_hash, hash))
-					.run();
+			if (
+				outcome.failure === "unrecognized-format" &&
+				isOnOrAfterStart(bankEmail.receivedAt, startDate)
+			) {
+				failedToParse += 1;
 			}
 			continue;
 		}
-		if (await isRejectedImport(hash, executor)) {
-			skipped += 1;
-			processedIds.push(email.id);
+		fetched += 1;
+		processedIds.push(email.id);
+
+		if (startDate && toDateKey(tx.date) < startDate) {
+			beforeStart += 1;
 			continue;
 		}
-		known.set(hash, tx.description);
 
-		await executor
-			.insert(transactions)
-			.values({
-				id: crypto.randomUUID(),
-				account_id: await resolveAccountId(config, executor),
-				...transactionFields(tx),
-				source: "email",
-				external_hash: hash,
-				// Lands in the bank-transactions review queue; it affects neither
-				// the budget nor the account balance until accepted.
-				status: "pending",
-			})
-			.run();
-		inserted += 1;
-		processedIds.push(email.id);
+		const rows: { key: string; tx: ParsedBankTransaction }[] = [
+			{ key: email.id, tx: withSenderTitle(tx, email) },
+		];
+		if (tx.fee) {
+			rows.push({
+				key: `${email.id}#fee`,
+				tx: {
+					amount: tx.fee,
+					date: tx.date,
+					type: "expense",
+					description: BANK_FEE_TITLE,
+				},
+			});
+		}
+
+		for (const row of rows) {
+			const hash = await hashEmailId(row.key);
+			if (known.has(hash)) {
+				skipped += 1;
+				if (repairDescriptions && known.get(hash) !== row.tx.description) {
+					await executor
+						.update(transactions)
+						.set({ notes: row.tx.description })
+						.where(eq(transactions.external_hash, hash))
+						.run();
+				}
+				continue;
+			}
+			if (await isRejectedImport(hash, executor)) {
+				skipped += 1;
+				continue;
+			}
+			known.set(hash, row.tx.description);
+
+			await executor
+				.insert(transactions)
+				.values({
+					id: crypto.randomUUID(),
+					account_id: await resolveAccountId(config, executor),
+					...transactionFields(row.tx),
+					source: "email",
+					external_hash: hash,
+					// Lands in the bank-transactions review queue; it affects neither
+					// the budget nor the account balance until accepted.
+					status: "pending",
+				})
+				.run();
+			inserted += 1;
+		}
 	}
 
 	await markEmailsProcessed(processedIds, executor);
-	return { inserted, fetched, skipped, failedToParse };
+	return { inserted, fetched, skipped, failedToParse, beforeStart };
 }

@@ -2,7 +2,6 @@ import { Cpu } from "lucide-react";
 import ConfirmDialog from "@/components/confirm-dialog";
 import FeedbackText from "@/components/feedback-text";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -15,6 +14,7 @@ import {
 } from "@/components/ui/item";
 import { Progress } from "@/components/ui/progress";
 import type { Feedback } from "@/hooks/use-action-feedback";
+import StatusBadge from "./status-badge";
 
 export type LocalModelCardModel = {
 	id: string;
@@ -52,9 +52,9 @@ export default function LocalModelCardView({
 	onDownload,
 	onCancel,
 	onDelete,
-	description = "No key? Download a model that reads bank emails on this computer. It is free, private and works offline, but a key gives better results. It is used only when no key is added, and the AI coach still needs a key.",
+	description = "No key? Download a model that picks quick add categories and reads bank emails on this computer. It is free, private and works offline, but a key gives better results. It is used only when no key is added. It doesn't run the AI coach, which needs an API key or Ollama or LM Studio.",
 	removeTitle = "Remove the on-device model?",
-	removeDescription = "Bank emails won't be read by AI until you download a model again or add a key.",
+	removeDescription = "Quick add and bank emails won't be matched by AI until you download a model again or add a key.",
 }: LocalModelCardProps) {
 	return (
 		<Card>
@@ -72,14 +72,18 @@ export default function LocalModelCardView({
 							<ItemContent>
 								<ItemTitle>
 									{model.name}
-									{model.installed && <Badge>In use</Badge>}
-									{model.downloaded && !model.installed && (
-										<Badge variant="secondary">Downloaded</Badge>
+									{model.installed && (
+										<StatusBadge tone="positive">In use</StatusBadge>
 									)}
-									{model.verified && <Badge variant="outline">Verified</Badge>}
+									{model.downloaded && !model.installed && (
+										<StatusBadge tone="muted">Downloaded</StatusBadge>
+									)}
+									{model.verified && (
+										<StatusBadge tone="muted">Verified</StatusBadge>
+									)}
 								</ItemTitle>
-								<ItemDescription>
-									{model.description} {model.sizeLabel} download.
+								<ItemDescription className="line-clamp-none">
+									About {model.sizeLabel} · {model.description}
 								</ItemDescription>
 							</ItemContent>
 							<ItemActions>

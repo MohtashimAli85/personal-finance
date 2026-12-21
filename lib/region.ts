@@ -9,7 +9,9 @@ export const DEFAULT_CURRENCY = "PKR";
 const LAKH_CURRENCIES = ["PKR", "INR", "BDT", "NPR"];
 
 export function numberLocaleFor(currency: string | null): string {
-	return currency && LAKH_CURRENCIES.includes(currency) ? "en-IN" : "en-US";
+	return LAKH_CURRENCIES.includes(currency ?? DEFAULT_CURRENCY)
+		? "en-IN"
+		: "en-US";
 }
 
 export function applyMoneyLocale(currency: string | null) {
@@ -33,14 +35,14 @@ export const REGION_EXAMPLES: Record<
 	}
 > = {
 	pk: {
-		wallet: "JazzCash or Easypaisa",
-		bank: "HBL or Meezan",
+		wallet: "mobile wallet",
+		bank: "your bank",
 		quickAdd: "3000 fast food",
 		quickAddByName: "3000 groceries",
 		goal: "Eid or a new phone",
 	},
 	intl: {
-		wallet: "PayPal or Revolut",
+		wallet: "mobile wallet",
 		bank: "your bank",
 		quickAdd: "12 lunch",
 		quickAddByName: "40 groceries",

@@ -1,6 +1,11 @@
 import type { AiProvider } from "@/lib/settings";
+import type { ModelEntry, ModelProvider } from "./models";
 
 export const AUTO_MODEL = "auto";
+
+export const LOCAL_SERVER_VALUE = "local-server";
+
+export const SET_UP_AI_MESSAGE = "Set up AI in Settings to use the AI coach.";
 
 export const API_KEY_ENV_VARS: Record<AiProvider, string> = {
 	groq: "GROQ_API_KEY",
@@ -9,12 +14,21 @@ export const API_KEY_ENV_VARS: Record<AiProvider, string> = {
 	openai: "OPENAI_API_KEY",
 };
 
-export const PROVIDER_LABELS: Record<AiProvider, string> = {
+export const PROVIDER_LABELS: Record<ModelProvider, string> = {
 	groq: "Groq",
 	gemini: "Gemini",
 	anthropic: "Claude",
 	openai: "OpenAI",
+	local: "Local server",
 };
+
+export const modelOptionValue = (entry: ModelEntry) =>
+	entry.provider === "local" ? LOCAL_SERVER_VALUE : entry.model;
+
+export const modelPickerLabel = (entry: ModelEntry) =>
+	entry.provider === "local"
+		? `${entry.model} (this computer)`
+		: modelLabel(entry.model);
 
 export function modelLabel(model: string): string {
 	const gptOss = model.match(/gpt-oss-(\d+)b/i);

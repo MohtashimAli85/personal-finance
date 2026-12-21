@@ -9,9 +9,6 @@ import { pickCloudCategory } from "@/lib/quick-add/pick-category-cloud";
 import { UserError } from "@/lib/user-error";
 import { readyLocalModelId } from "../lib/local-model";
 
-const NOT_DOWNLOADED_MESSAGE =
-	"Download the on-device model in Settings to match categories automatically.";
-
 export async function pickCategory(
 	text: string,
 	names: [string, ...string[]],
@@ -19,7 +16,7 @@ export async function pickCategory(
 	const cloud = await pickCloudCategory(text, names);
 	if (cloud !== undefined) return cloud;
 	const modelId = await readyLocalModelId();
-	if (!modelId) throw new UserError(NOT_DOWNLOADED_MESSAGE);
+	if (!modelId) return null;
 	let raw: string;
 	try {
 		raw = await invoke<string>("llm_complete_json", {
@@ -33,9 +30,7 @@ export async function pickCategory(
 	} catch (error) {
 		if (error instanceof UserError) throw error;
 		const message = error instanceof Error ? error.message : String(error);
-		if (message.toLowerCase().includes("not downloaded")) {
-			throw new UserError(NOT_DOWNLOADED_MESSAGE);
-		}
+		if (message.toLowerCase().includes("not downloaded")) return null;
 		throw new UserError(
 			"The on-device model couldn't pick a category. Try naming a category.",
 		);

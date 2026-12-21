@@ -1,4 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
+import { Upload } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -70,9 +71,11 @@ export default function RestoreButton() {
 		<>
 			<Button
 				variant="outline"
+				className="w-full"
 				disabled={restoring}
 				onClick={() => void pickFile()}
 			>
+				<Upload className="size-4" />
 				{restoring ? "Restoring…" : "Restore"}
 			</Button>
 			<PassphraseDialog
@@ -109,8 +112,7 @@ export default function RestoreButton() {
 						<DialogTitle>Confirm restore</DialogTitle>
 						<DialogDescription>
 							Restoring replaces your current data in this app with the backup.
-							Secrets (API keys, mail password) are not in the backup and stay
-							in your secure store.
+							API keys are not in the backup and stay in your secure store.
 						</DialogDescription>
 					</DialogHeader>
 					{plan && (

@@ -1,9 +1,12 @@
 import type { AiProvider, ApiKeySource } from "@/lib/settings";
+import type { StatusTone } from "./status-badge";
 
 export interface ProviderInfo {
 	id: AiProvider;
 	name: string;
 	description: string;
+	model: string;
+	free: boolean;
 	keyUrl: string;
 }
 
@@ -11,25 +14,33 @@ export const PROVIDERS: ProviderInfo[] = [
 	{
 		id: "groq",
 		name: "Groq",
-		description: "Primary model: GPT-OSS 120B, falling back to GPT-OSS 20B.",
+		description: "Fast and free. Used first.",
+		model: "GPT-OSS 120B, then GPT-OSS 20B",
+		free: true,
 		keyUrl: "https://console.groq.com/keys",
 	},
 	{
 		id: "gemini",
 		name: "Google Gemini",
-		description: "Fallback when Groq is unavailable or rate limited.",
+		description: "Free. Used when Groq is busy.",
+		model: "Gemini 3.5 Flash",
+		free: true,
 		keyUrl: "https://aistudio.google.com/apikey",
 	},
 	{
 		id: "anthropic",
 		name: "Anthropic Claude",
-		description: "Claude Haiku, used when the providers above fail.",
+		description: "Paid. Used as a last resort.",
+		model: "Claude Haiku",
+		free: false,
 		keyUrl: "https://console.anthropic.com/settings/keys",
 	},
 	{
 		id: "openai",
 		name: "OpenAI",
-		description: "GPT-5.4 Nano, the last fallback.",
+		description: "Paid. Used as a last resort.",
+		model: "GPT-5.4 Nano",
+		free: false,
 		keyUrl: "https://platform.openai.com/api-keys",
 	},
 ];
@@ -38,11 +49,11 @@ export const SOURCE_BADGE: Record<
 	ApiKeySource,
 	{
 		label: string;
-		variant: "default" | "secondary" | "destructive" | "outline";
+		tone: StatusTone;
 	}
 > = {
-	env: { label: "Set via environment", variant: "secondary" },
-	stored: { label: "Saved (encrypted)", variant: "default" },
-	unreadable: { label: "Can't decrypt - re-enter", variant: "destructive" },
-	none: { label: "Not set", variant: "outline" },
+	env: { label: "From environment", tone: "positive" },
+	stored: { label: "Connected", tone: "positive" },
+	unreadable: { label: "Re-enter key", tone: "destructive" },
+	none: { label: "Not set", tone: "muted" },
 };

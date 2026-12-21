@@ -1,7 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
+import { Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+	Card,
+	CardAction,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
@@ -47,13 +55,28 @@ export default function EraseAllData() {
 
 	return (
 		<>
-			<Button
-				variant="destructive"
-				disabled={running}
-				onClick={() => setOpen(true)}
-			>
-				Erase all data
-			</Button>
+			<Card className="border-destructive/40">
+				<CardHeader>
+					<CardTitle className="flex items-center gap-2 text-base text-destructive">
+						<TriangleAlert className="size-4" />
+						Erase all data
+					</CardTitle>
+					<CardDescription>
+						Delete every account, transaction and setting on this device. This
+						can&apos;t be undone.
+					</CardDescription>
+					<CardAction>
+						<Button
+							variant="destructive"
+							disabled={running}
+							onClick={() => setOpen(true)}
+						>
+							<Trash2 className="size-4" />
+							Erase all data
+						</Button>
+					</CardAction>
+				</CardHeader>
+			</Card>
 			<Dialog
 				open={open}
 				onOpenChange={(next) => {

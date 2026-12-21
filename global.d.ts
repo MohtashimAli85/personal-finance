@@ -26,6 +26,7 @@ declare global {
 	interface TransactionRow extends Transaction {
 		account_name: string | null;
 		category_name: string | null;
+		counterpart_account_name: string | null;
 	}
 	interface ActionState {
 		success: boolean;

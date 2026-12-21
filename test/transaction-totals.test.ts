@@ -72,4 +72,41 @@ describe("getTransactionTotals", () => {
 			}),
 		).toMatchObject({ count: 2, payment: 300 });
 	});
+
+	it("leaves transfers out across all accounts but counts them on one account", async () => {
+		const { getTransactionTotals, getTransactions } = await import(
+			"@/lib/transaction"
+		);
+		const from = ctx.makeAccount({ name: "Cash" });
+		const to = ctx.makeAccount({ name: "Bank" });
+		const transfer_id = randomUUID();
+		const date = "2027-01-05";
+		const range = { from: "2027-01-01", to: "2027-02-01" };
+		addTransaction(from, {
+			payment: 3000,
+			notes: "Transfer",
+			transfer_id,
+			date,
+		});
+		addTransaction(to, { deposit: 3000, notes: "Transfer", transfer_id, date });
+		addTransaction(from, { payment: 500, notes: "lunch", date });
+
+		expect(await getTransactionTotals(range)).toMatchObject({
+			count: 1,
+			payment: 500,
+			deposit: 0,
+		});
+
+		expect(
+			await getTransactionTotals({ ...range, accountId: from }),
+		).toMatchObject({ count: 2, payment: 3500 });
+		expect(
+			await getTransactionTotals({ ...range, accountId: to }),
+		).toMatchObject({ count: 1, deposit: 3000 });
+
+		const [outgoing] = (
+			await getTransactions({ ...range, accountId: from })
+		).data.filter((row) => row.transfer_id === transfer_id);
+		expect(outgoing.counterpart_account_name).toBe("Bank");
+	});
 });

@@ -1,6 +1,9 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { createTransaction } from "@/app/actions/transaction/mutations";
+import {
+	createTransaction,
+	createTransfer,
+} from "@/app/actions/transaction/mutations";
 import { useServerAction } from "@/hooks/use-server-action";
 import { toDateKey } from "@/lib/date";
 
@@ -12,8 +15,16 @@ export interface TransactionDraft {
 	date: string;
 	notes: string;
 	account_id: string;
+	transfer_to_account_id: string | null;
 	category_id: string | null;
 }
+
+const transferError = (from: string, to: string, amount: number) => {
+	if (!from || !to) return "Choose both accounts for this transfer.";
+	if (from === to) return "Pick two different accounts.";
+	if (!(amount > 0)) return "Enter an amount.";
+	return null;
+};
 
 export interface TransactionDraftOptions {
 	accountId?: string;
@@ -36,6 +47,7 @@ export function useTransactionDraft({
 		notes: "",
 		date: initialDate ?? toDateKey(new Date()),
 		account_id: accountId || initialAccountId,
+		transfer_to_account_id: null,
 		category_id: initialCategoryId || null,
 	});
 	const [transaction, setTransaction] = useState<TransactionDraft | undefined>(
@@ -56,14 +68,32 @@ export function useTransactionDraft({
 	const addTransaction = (keepOpen = true) => {
 		const tx = latest.current;
 		if (!tx) return;
+		const done = keepOpen ? initializeTransaction : cancelTransaction;
+		const to = tx.transfer_to_account_id;
+		if (to !== null) {
+			const error = transferError(tx.account_id, to, tx.payment);
+			if (error) {
+				toast.error(error);
+				return;
+			}
+			run(
+				() =>
+					createTransfer({
+						fromAccountId: tx.account_id,
+						toAccountId: to,
+						amount: tx.payment,
+						date: tx.date,
+						notes: tx.notes,
+					}),
+				done,
+			);
+			return;
+		}
 		if (!tx.account_id) {
 			toast.error("Choose an account for this transaction.");
 			return;
 		}
-		run(
-			() => createTransaction(tx),
-			keepOpen ? initializeTransaction : cancelTransaction,
-		);
+		run(() => createTransaction(tx), done);
 	};
 
 	return {

@@ -2,6 +2,7 @@
 
 import { type ComponentProps, createElement } from "react";
 import { type Components, Streamdown } from "streamdown";
+import { ExternalLink } from "@/components/external-link";
 import "streamdown/styles.css";
 
 const PLAIN_TAGS = [
@@ -41,13 +42,9 @@ const plainComponents = Object.fromEntries(
 
 const components: Components = {
 	...plainComponents,
-	a: (props: ComponentProps<"a"> & { node?: unknown }) =>
-		createElement("a", {
-			...props,
-			node: undefined,
-			target: "_blank",
-			rel: "noreferrer",
-		}),
+	a: ({ node: _node, ...props }: ComponentProps<"a"> & { node?: unknown }) => (
+		<ExternalLink {...props} />
+	),
 };
 
 export default function Markdown({

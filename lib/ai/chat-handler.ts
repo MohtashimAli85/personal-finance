@@ -10,20 +10,17 @@ import {
 import { writeToolApproval } from "@/lib/ai/approval";
 import { toolApprovalSecret } from "@/lib/ai/approval-secret";
 import { createFallbackModel, describeChatError } from "@/lib/ai/fallback";
+import { SET_UP_AI_MESSAGE } from "@/lib/ai/labels";
 import {
 	type CoachUIMessage,
 	coachMetadataSchema,
 } from "@/lib/ai/message-types";
-import {
-	availableModels,
-	MODEL_CHAIN,
-	type ResolvedModel,
-} from "@/lib/ai/models";
+import { coachModels, type ResolvedModel } from "@/lib/ai/models";
 import { buildSystemPrompt } from "@/lib/ai/system-prompt";
 import { generateChatTitle } from "@/lib/ai/title";
 import { financeTools } from "@/lib/ai/tools";
 import { CHAT_ID_RE, ensureChat, getChat, saveChatMessages } from "@/lib/chat";
-import { getApiKeySource } from "@/lib/settings";
+import { getApiKeySource, isAiProvider } from "@/lib/settings";
 
 const MAX_HISTORY_MESSAGES = 20;
 
@@ -50,16 +47,15 @@ export async function handleChatRequest(request: Request): Promise<Response> {
 
 	const preferredModel =
 		typeof body?.model === "string" ? body.model : undefined;
-	const models = await availableModels(MODEL_CHAIN, preferredModel);
+	const models = await coachModels(preferredModel);
 	if (models.length === 0) {
-		return badRequest(
-			"Add an AI provider API key in Settings to use the AI coach.",
-			412,
-		);
+		return badRequest(SET_UP_AI_MESSAGE, 412);
 	}
 	const keySources = new Map(
 		await Promise.all(
-			[...new Set(models.map((model) => model.provider))].map(
+			[
+				...new Set(models.map((model) => model.provider).filter(isAiProvider)),
+			].map(
 				async (provider) =>
 					[provider, await getApiKeySource(provider)] as const,
 			),

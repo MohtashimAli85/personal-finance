@@ -25,6 +25,7 @@ import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/tailwindcss/utils";
 import GoalDialog from "./goal-dialog";
 import { formatMonthLabel } from "./month-label";
+import { useGoalFunding } from "./use-goal-funding";
 
 const STATUS_META: Record<
 	GoalStatus,
@@ -39,6 +40,11 @@ const STATUS_META: Record<
 		label: "On track",
 		className: "bg-info/15 text-info",
 		bar: "*:data-[slot=progress-indicator]:bg-info",
+	},
+	to_do: {
+		label: "To do",
+		className: "bg-muted text-muted-foreground",
+		bar: "",
 	},
 	behind: {
 		label: "Behind",
@@ -57,11 +63,26 @@ const STATUS_META: Record<
 	},
 };
 
-export default function GoalCard({ goal }: { goal: GoalView }) {
+export default function GoalCard({
+	goal,
+	leftToPlan,
+}: {
+	goal: GoalView;
+	leftToPlan: number;
+}) {
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const { isPending, run } = useServerAction();
 	const meta = STATUS_META[goal.status];
 	const inactive = Boolean(goal.archivedAt || goal.achievedAt);
+	const {
+		canFund,
+		neededThisMonth,
+		fundAmount,
+		isPartial,
+		nothingLeft,
+		isPending: isFunding,
+		fund,
+	} = useGoalFunding(goal, leftToPlan);
 
 	return (
 		<Card className={cn(inactive && "opacity-70")} data-tour="goal-card">
@@ -174,12 +195,19 @@ export default function GoalCard({ goal }: { goal: GoalView }) {
 						Budgeted{" "}
 						<span data-money>{formatMoney(goal.budgetedThisMonth)}</span> this
 						month - budget{" "}
-						<span data-money>
-							{formatMoney(
-								(goal.requiredPerMonth ?? 0) - goal.budgetedThisMonth,
-							)}
-						</span>{" "}
-						more into &quot;{goal.categoryName}&quot; to stay on track.
+						<span data-money>{formatMoney(neededThisMonth)}</span> more into
+						&quot;{goal.categoryName}&quot; to stay on track.
+					</p>
+				)}
+				{canFund && !inactive && (
+					<Button className="w-full" disabled={isFunding} onClick={fund}>
+						Budget <span data-money>{formatMoney(fundAmount)}</span>
+						{isPartial && " (all that&apos;s left)"}
+					</Button>
+				)}
+				{nothingLeft && !inactive && (
+					<p className="text-sm text-muted-foreground">
+						Nothing left to plan this month.
 					</p>
 				)}
 				{goal.notes && (

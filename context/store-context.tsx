@@ -5,6 +5,7 @@ import { applyMoneyLocale, type RegionSettings } from "@/lib/region";
 export type StoreData = {
 	accounts: Account[];
 	groupedCategories: GroupedCategory[];
+	frequentCategoryIds: string[];
 	region: RegionSettings;
 };
 

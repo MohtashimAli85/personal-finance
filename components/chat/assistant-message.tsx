@@ -11,17 +11,20 @@ import Markdown from "./markdown";
 import MessageActions from "./message-actions";
 import { messageText } from "./message-text";
 import ReasoningPart from "./reasoning-part";
+import ThinkingIndicator from "./thinking-indicator";
 import ToolActivity from "./tool-activity";
 
 export default function AssistantMessage({
 	message,
 	isStreaming,
+	thinking,
 	canRetry,
 	onApprovalResponse,
 	onRetry,
 }: {
 	message: CoachUIMessage;
 	isStreaming: boolean;
+	thinking: boolean;
 	canRetry: boolean;
 	onApprovalResponse: (id: string, approved: boolean) => void;
 	onRetry: () => void;
@@ -59,6 +62,7 @@ export default function AssistantMessage({
 					}
 					return null;
 				})}
+				{thinking && <ThinkingIndicator />}
 				{!isStreaming && messageText(message) && (
 					<MessageFooter className="px-0">
 						<MessageActions

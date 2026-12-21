@@ -1,67 +1,35 @@
 "use client";
 
-import { useState } from "react";
-import { createBudgetCategory } from "@/app/actions/budget/mutations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputNumber } from "@/components/ui/input-number";
 import { Label } from "@/components/ui/label";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
-import { useServerAction } from "@/hooks/use-server-action";
-import { useBackClose } from "@/tauri/src/hooks/use-back-close";
+import BudgetGroupSelect from "./budget-group-select";
+import { useMobileAddCategory } from "./use-mobile-add-category";
 
 export default function BudgetMobileAddCategory({
+	open,
 	groupId,
-	groups,
 	onOpenChange,
 }: {
+	open: boolean;
 	groupId: string | null;
-	groups: BudgetGroup[];
 	onOpenChange: (open: boolean) => void;
 }) {
-	const open = groupId !== null;
-	const [name, setName] = useState("");
-	const [selectedGroupId, setSelectedGroupId] = useState(groupId ?? "");
-	const [prevOpen, setPrevOpen] = useState(open);
-	const [prevGroupId, setPrevGroupId] = useState(groupId);
-	const { isPending, run } = useServerAction();
-	useBackClose(open, () => onOpenChange(false));
-
-	if (open !== prevOpen || groupId !== prevGroupId) {
-		setPrevOpen(open);
-		setPrevGroupId(groupId);
-		if (open) {
-			setName("");
-			setSelectedGroupId(groupId ?? groups[0]?.id ?? "");
-		}
-	}
+	const add = useMobileAddCategory(open, groupId);
 
 	return (
 		<ResponsiveSheet
 			open={open}
 			onOpenChange={onOpenChange}
 			title="Add category"
-			description="Create a new category in a budget group."
+			description="Name it, then optionally set this month's amount."
 			footer={
 				<Button
 					className="h-11 min-h-11 w-full"
-					disabled={isPending || !name.trim() || !selectedGroupId}
-					onClick={() =>
-						run(
-							() =>
-								createBudgetCategory({
-									groupId: selectedGroupId,
-									name: name.trim(),
-								}),
-							() => onOpenChange(false),
-						)
-					}
+					disabled={!add.canSubmit}
+					onClick={() => add.submit(() => onOpenChange(false))}
 				>
 					Add category
 				</Button>
@@ -69,34 +37,46 @@ export default function BudgetMobileAddCategory({
 		>
 			<div className="space-y-4 py-1">
 				<div className="space-y-2">
-					<Label htmlFor="mobile-add-category-group">Group</Label>
-					<Select value={selectedGroupId} onValueChange={setSelectedGroupId}>
-						<SelectTrigger
-							id="mobile-add-category-group"
-							className="h-11 min-h-11 w-full"
-						>
-							<SelectValue placeholder="Select a group" />
-						</SelectTrigger>
-						<SelectContent>
-							{groups.map((group) => (
-								<SelectItem key={group.id} value={group.id}>
-									{group.name}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</div>
-				<div className="space-y-2">
-					<Label htmlFor="mobile-add-category-name">Category name</Label>
+					<Label htmlFor="mobile-add-category-name">Name</Label>
 					<Input
 						id="mobile-add-category-name"
-						value={name}
-						onChange={(e) => setName(e.target.value)}
-						placeholder="New category name"
+						value={add.name}
+						onChange={(e) => add.setName(e.target.value)}
+						placeholder="e.g. Groceries"
 						className="h-11 min-h-11"
 						autoFocus
 					/>
 				</div>
+				<div className="space-y-2">
+					<Label htmlFor="mobile-add-category-amount">Monthly amount</Label>
+					<InputNumber
+						id="mobile-add-category-amount"
+						value={add.amount}
+						onChange={add.setAmount}
+						placeholder="Optional"
+						className="h-11 min-h-11"
+					/>
+				</div>
+				<div className="flex items-center gap-1 text-sm text-muted-foreground">
+					<span>In: {add.selectedGroupName}</span>
+					<span aria-hidden>·</span>
+					<Button
+						type="button"
+						variant="link"
+						size="sm"
+						className="h-auto p-0"
+						onClick={() => add.setChangingGroup(!add.changingGroup)}
+					>
+						Change
+					</Button>
+				</div>
+				{add.changingGroup && (
+					<BudgetGroupSelect
+						id="mobile-add-category-group"
+						value={add.selectedGroupId}
+						onValueChange={add.selectGroup}
+					/>
+				)}
 			</div>
 		</ResponsiveSheet>
 	);

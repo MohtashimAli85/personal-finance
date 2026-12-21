@@ -1,58 +1,60 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { setBudgetedAmount } from "@/app/actions/budget/mutations";
 import {
-	getCategoryBudgetSuggestions,
-	setBudgetedAmount,
-} from "@/app/actions/budget/mutations";
+	overspentBy,
+	previewAvailable,
+} from "@/components/budget/budget-category-amounts";
+import { budgetQuickSteps } from "@/components/budget/budget-quick-steps";
+import { useBudgetCategorySuggestions } from "@/components/budget/use-budget-category-suggestions";
+import { useStore } from "@/context/store-context";
 import { useServerAction } from "@/hooks/use-server-action";
-import { fromCents } from "@/lib/money";
-
-type Suggestions = { lastMonth: number; avg3Months: number } | null;
+import { fromCents, toCents } from "@/lib/money";
 
 export function useBudgetCategoryDrawer(
-	category: BudgetCategoryRow | null,
+	category: BudgetCategoryRow,
 	month: string,
-	open: boolean,
 ) {
-	const [amount, setAmount] = useState("0");
-	const [suggestions, setSuggestions] = useState<Suggestions>(null);
-	const [prevOpen, setPrevOpen] = useState(open);
-	const [prevCategoryId, setPrevCategoryId] = useState(category?.id);
-	const [prevMonth, setPrevMonth] = useState(month);
+	const [amount, setAmount] = useState(String(fromCents(category.budgeted)));
+	const suggestions = useBudgetCategorySuggestions(category.id, month);
 	const { isPending, run } = useServerAction();
+	const { currency } = useStore((state) => state.region);
 
-	if (
-		open !== prevOpen ||
-		category?.id !== prevCategoryId ||
-		month !== prevMonth
-	) {
-		setPrevOpen(open);
-		setPrevCategoryId(category?.id);
-		setPrevMonth(month);
-		if (open && category) {
-			setAmount(String(fromCents(category.budgeted)));
-			setSuggestions(null);
-		}
-	}
+	const draftCents = toCents(amount);
+	const available = previewAvailable(
+		category.balance,
+		category.budgeted,
+		draftCents,
+	);
+	const coverCents = overspentBy(available);
 
-	useEffect(() => {
-		if (!open || !category) return;
-		let cancelled = false;
-		void getCategoryBudgetSuggestions(category.id, month).then((value) => {
-			if (!cancelled) setSuggestions(value);
-		});
-		return () => {
-			cancelled = true;
-		};
-	}, [open, category, month]);
+	const setDraftCents = (cents: number) =>
+		setAmount(String(fromCents(Math.max(0, cents))));
 
-	const setQuickAmount = (next: number) => {
-		setAmount(String(Math.max(0, fromCents(next))));
-	};
+	const suggestionAmounts = [
+		{ label: "Same as last month", value: suggestions?.lastMonth },
+		{ label: "Average of 3 months", value: suggestions?.avg3Months },
+	]
+		.filter((item) => item.value === undefined || item.value > 0)
+		.map((item) => ({
+			label: item.label,
+			disabled: item.value === undefined,
+			onSelect: () => setDraftCents(item.value ?? 0),
+		}));
 
-	const save = (onDone: () => void) => {
-		if (!category) return;
+	const quickAmounts = [
+		...budgetQuickSteps(currency).map((quick) => ({
+			label: quick.label,
+			disabled: false,
+			onSelect: () => setDraftCents(draftCents + toCents(quick.step)),
+		})),
+		...suggestionAmounts,
+	];
+
+	const cover = () => setDraftCents(draftCents + coverCents);
+
+	const save = (onDone: () => void) =>
 		run(
 			() =>
 				setBudgetedAmount({
@@ -62,7 +64,15 @@ export function useBudgetCategoryDrawer(
 				}),
 			onDone,
 		);
-	};
 
-	return { amount, setAmount, suggestions, setQuickAmount, save, isPending };
+	return {
+		amount,
+		setAmount,
+		quickAmounts,
+		available,
+		coverCents,
+		cover,
+		save,
+		isPending,
+	};
 }

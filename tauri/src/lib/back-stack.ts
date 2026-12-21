@@ -6,17 +6,17 @@ type BackEntry = {
 const stack: BackEntry[] = [];
 let ignorePop = 0;
 let sentinelMode = false;
+let sentinelSeq = 0;
 
 export function setBackSentinelMode(enabled: boolean) {
 	sentinelMode = enabled;
 }
 
 function pushSentinel() {
-	window.history.pushState(
-		{ __pfBack: stack.length },
-		"",
-		window.location.href,
-	);
+	sentinelSeq += 1;
+	const token = `sentinel-${sentinelSeq}`;
+	window.history.pushState({ __pfBack: token }, "", window.location.href);
+	return token;
 }
 
 export function pushBackEntry(entry: BackEntry) {
@@ -33,7 +33,7 @@ export function registerBackClose(
 	options?: { skipHistoryPop?: boolean | (() => boolean) },
 ) {
 	pushBackEntry({ id, close });
-	if (sentinelMode) pushSentinel();
+	const token = sentinelMode ? pushSentinel() : undefined;
 	return () => {
 		const index = stack.findIndex((item) => item.id === id);
 		if (index === -1) return;
@@ -42,7 +42,11 @@ export function registerBackClose(
 			typeof options?.skipHistoryPop === "function"
 				? options.skipHistoryPop()
 				: options?.skipHistoryPop;
-		if (sentinelMode && !skipPop) {
+		const onOwnSentinel =
+			token !== undefined &&
+			(window.history.state as { __pfBack?: string } | null)?.__pfBack ===
+				token;
+		if (onOwnSentinel && !skipPop) {
 			ignorePop += 1;
 			window.history.back();
 		}

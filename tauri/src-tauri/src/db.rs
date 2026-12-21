@@ -68,7 +68,6 @@ impl SecureStore for KeyringStore {
     }
 }
 
-const SECRET_SERVICE: &str = "com.personal-finance.app";
 const MAX_SECRET_VALUE_BYTES: usize = 8192;
 
 fn validate_secret_name(name: &str) -> Result<(), String> {
@@ -105,7 +104,7 @@ pub fn secret_get_with_store(
     name: &str,
 ) -> Result<Option<String>, String> {
     let user = secret_user(name)?;
-    let value = store.get_secret(SECRET_SERVICE, &user)?;
+    let value = store.get_secret(crate::profile::secret_service(), &user)?;
     match value {
         Some(bytes) => String::from_utf8(bytes)
             .map(Some)
@@ -123,12 +122,12 @@ pub fn secret_set_with_store(
     if value.len() > MAX_SECRET_VALUE_BYTES {
         return Err("secret value is too large".to_string());
     }
-    store.set_secret(SECRET_SERVICE, &user, value.as_bytes())
+    store.set_secret(crate::profile::secret_service(), &user, value.as_bytes())
 }
 
 pub fn secret_delete_with_store(store: &dyn SecureStore, name: &str) -> Result<(), String> {
     let user = secret_user(name)?;
-    store.delete(SECRET_SERVICE, &user)
+    store.delete(crate::profile::secret_service(), &user)
 }
 
 pub fn secret_get(name: &str) -> Result<Option<String>, String> {
@@ -160,7 +159,7 @@ impl KeychainKeySource {
         let app_data = app_data.into();
         Self {
             store,
-            service: "com.personal-finance.app".to_string(),
+            service: crate::profile::secret_service().to_string(),
             user: "sqlcipher-db-key".to_string(),
             interim_key_path: app_data.join("db.key"),
             database_path: app_data.join("finance.sqlite"),
@@ -973,7 +972,7 @@ mod tests {
                 .lock()
                 .unwrap()
                 .get(&(
-                    "com.personal-finance.app".to_string(),
+                    crate::profile::secret_service().to_string(),
                     "sqlcipher-db-key".to_string(),
                 ))
                 .cloned()
@@ -1104,7 +1103,7 @@ mod tests {
         let store = MemoryStore::default();
         store.secrets.lock().unwrap().insert(
             (
-                "com.personal-finance.app".to_string(),
+                crate::profile::secret_service().to_string(),
                 "sqlcipher-db-key".to_string(),
             ),
             vec![1; 31],
@@ -1131,7 +1130,7 @@ mod tests {
         let store = MemoryStore::default();
         store.secrets.lock().unwrap().insert(
             (
-                "com.personal-finance.app".to_string(),
+                crate::profile::secret_service().to_string(),
                 "sqlcipher-db-key".to_string(),
             ),
             vec![8; 32],

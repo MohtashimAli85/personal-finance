@@ -101,7 +101,12 @@ beforeEach(async () => {
 	await ctx.db.delete(ctx.schema.bank_sender_configs).run();
 	await ctx.db.delete(ctx.schema.accounts).run();
 
-	await senders.addBankSenderConfig(SENDER, "Bank");
+	await senders.addBankSenderConfig(SENDER, {
+		accountId: ctx.makeAccount({
+			name: "Bank",
+			created_at: "2000-01-01 00:00:00",
+		}),
+	});
 	await ctx.db
 		.insert(ctx.schema.gmail_messages)
 		.values({

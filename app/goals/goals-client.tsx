@@ -25,9 +25,11 @@ import type { GoalView } from "@/lib/goal";
 export default function GoalsClient({
 	goals,
 	linkableCategories,
+	toBudget,
 }: {
 	goals: GoalView[];
 	linkableCategories: LinkableCategory[];
+	toBudget: number;
 }) {
 	const [showInactive, setShowInactive] = useState(false);
 	const active = goals.filter((goal) => !goal.archivedAt && !goal.achievedAt);
@@ -103,7 +105,7 @@ export default function GoalsClient({
 			) : (
 				<div className="grid gap-4 md:grid-cols-2">
 					{active.map((goal) => (
-						<GoalCard key={goal.id} goal={goal} />
+						<GoalCard key={goal.id} goal={goal} leftToPlan={toBudget} />
 					))}
 				</div>
 			)}
@@ -122,7 +124,7 @@ export default function GoalsClient({
 					{showInactive && (
 						<div className="grid gap-4 md:grid-cols-2">
 							{inactive.map((goal) => (
-								<GoalCard key={goal.id} goal={goal} />
+								<GoalCard key={goal.id} goal={goal} leftToPlan={toBudget} />
 							))}
 						</div>
 					)}

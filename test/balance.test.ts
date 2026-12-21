@@ -73,6 +73,7 @@ describe("account balance", () => {
 				account_id: b,
 				payment: 30_00,
 				date: "2026-10-03",
+				source: "email",
 				status: "pending",
 			})
 			.run();

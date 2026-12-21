@@ -3,6 +3,7 @@ import {
 	formatCompactMoney,
 	formatMoney,
 	fromCents,
+	groupDigits,
 	setMoneyLocale,
 	sumCents,
 	toCents,
@@ -86,5 +87,47 @@ describe("money locale", () => {
 		setMoneyLocale("en-US");
 		expect(formatMoney(1234567850)).toBe("12,345,678.5");
 		expect(formatCompactMoney(23456789)).toBe("23.5M");
+	});
+});
+
+describe("groupDigits", () => {
+	afterEach(() => setMoneyLocale("en-US"));
+
+	it("groups with lakh style in en-IN while typing", () => {
+		setMoneyLocale("en-IN");
+		expect(groupDigits("100000")).toBe("1,00,000");
+		expect(groupDigits("12345678")).toBe("1,23,45,678");
+		expect(groupDigits("999")).toBe("999");
+	});
+
+	it("groups thousands in en-US", () => {
+		setMoneyLocale("en-US");
+		expect(groupDigits("100000")).toBe("100,000");
+		expect(groupDigits("1234567")).toBe("1,234,567");
+	});
+
+	it("keeps the decimal part exactly as typed", () => {
+		setMoneyLocale("en-US");
+		expect(groupDigits("1234.")).toBe("1,234.");
+		expect(groupDigits("1234.50")).toBe("1,234.50");
+		expect(groupDigits("1234.5000")).toBe("1,234.5000");
+		expect(groupDigits(".5")).toBe(".5");
+		expect(groupDigits(".")).toBe(".");
+	});
+
+	it("handles empty, zero and leading zeros without NaN", () => {
+		setMoneyLocale("en-IN");
+		expect(groupDigits("")).toBe("");
+		expect(groupDigits("0")).toBe("0");
+		expect(groupDigits("0.")).toBe("0.");
+		expect(groupDigits("00012")).toBe("12");
+		expect(groupDigits("0000")).toBe("0");
+	});
+
+	it("does not lose precision on very large typed amounts", () => {
+		setMoneyLocale("en-US");
+		expect(groupDigits("12345678901234567890")).toBe(
+			"12,345,678,901,234,567,890",
+		);
 	});
 });

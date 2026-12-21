@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Calendar } from "@/components/ui/calendar";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { useBudgetContext } from "@/context/budget-context";
 import { useQueryState } from "@/hooks/use-query-state";
 import { getMonthKey, parseMonthKey } from "@/lib/date";
-import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 
 export default function BudgetMonthDrawer({
 	open,
@@ -21,21 +20,12 @@ export default function BudgetMonthDrawer({
 	const [calendarMonth, setCalendarMonth] = useState(selectedMonth);
 	const [prevOpen, setPrevOpen] = useState(open);
 	const [prevMonth, setPrevMonth] = useState(month);
-	const navigatingRef = useRef(false);
 
 	if (open !== prevOpen || month !== prevMonth) {
 		setPrevOpen(open);
 		setPrevMonth(month);
 		if (open) setCalendarMonth(selectedMonth);
 	}
-
-	useEffect(() => {
-		if (open) navigatingRef.current = false;
-	}, [open]);
-
-	useBackClose(open, () => onOpenChange(false), {
-		skipHistoryPop: () => navigatingRef.current,
-	});
 
 	return (
 		<ResponsiveSheet
@@ -56,7 +46,6 @@ export default function BudgetMonthDrawer({
 					onMonthChange={setCalendarMonth}
 					onSelect={(date) => {
 						if (!date) return;
-						navigatingRef.current = true;
 						setMonth(
 							getMonthKey(new Date(date.getFullYear(), date.getMonth(), 1)),
 						);

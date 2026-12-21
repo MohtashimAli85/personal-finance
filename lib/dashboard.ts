@@ -4,6 +4,7 @@ import { getMonthKey, getMonthRange, toDateKey } from "@/lib/date";
 import { db, type Executor } from "@/lib/db";
 import { transactions } from "@/lib/db/schema";
 import { getSummary } from "@/lib/summary";
+import { excludeUnreviewedImports } from "@/lib/unreviewed-import";
 
 export interface MonthPoint {
 	month: string;
@@ -49,6 +50,7 @@ export async function getNetWorthTrend(count = 12, executor: Executor = db) {
 			change: sql<number>`coalesce(sum(coalesce(${transactions.deposit}, 0) - coalesce(${transactions.payment}, 0)), 0)`,
 		})
 		.from(transactions)
+		.where(excludeUnreviewedImports)
 		.groupBy(sql`1`)
 		.all();
 

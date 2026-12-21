@@ -29,52 +29,41 @@ async function makeCategory() {
 }
 
 describe("balance check", () => {
-	it("books adjustments as cleared transactions and marks verified", async () => {
+	it("books each account's adjustment on that account and marks verified", async () => {
 		const { saveBalanceCheck } = await import(
 			"@/app/actions/balance-check/mutations"
 		);
 		const { getBalanceVerifiedAt } = await import("@/lib/balance-check");
-		const accountId = makeAccount(100000);
+		const bank = makeAccount(100000);
+		const cash = makeAccount(50000);
 		const food = await makeCategory();
 		const salary = await makeCategory();
 
 		const result = await saveBalanceCheck({
-			accountId,
 			adjustments: [
-				{ categoryId: food, amount: -30 },
-				{ categoryId: salary, amount: 5 },
+				{ accountId: bank, categoryId: food, amount: -30 },
+				{ accountId: cash, categoryId: salary, amount: 5 },
 			],
 		});
 
 		expect(result.success).toBe(true);
-		expect(ctx.balanceOf(accountId)).toBe(97500);
+		expect(ctx.balanceOf(bank)).toBe(97000);
+		expect(ctx.balanceOf(cash)).toBe(50500);
 		const rows = (
 			await ctx.db
 				.select()
 				.from(ctx.schema.transactions)
-				.where(eq(ctx.schema.transactions.account_id, accountId))
+				.where(eq(ctx.schema.transactions.account_id, bank))
 				.all()
 		).filter((row) => row.notes === "Balance adjustment");
-		expect(rows).toHaveLength(2);
-		expect(rows.find((row) => row.category_id === food)).toMatchObject({
+		expect(rows).toHaveLength(1);
+		expect(rows[0]).toMatchObject({
+			category_id: food,
 			payment: 3000,
 			deposit: null,
 			status: "cleared",
-			notes: "Balance adjustment",
 		});
-		expect(rows.find((row) => row.category_id === salary)?.deposit).toBe(500);
 		expect(await getBalanceVerifiedAt()).not.toBeNull();
-	});
-
-	it("requires an account when there are adjustments", async () => {
-		const { saveBalanceCheck } = await import(
-			"@/app/actions/balance-check/mutations"
-		);
-		const result = await saveBalanceCheck({
-			accountId: null,
-			adjustments: [{ categoryId: null, amount: -1 }],
-		});
-		expect(result.success).toBe(false);
 	});
 
 	it("sums pending rows of open accounts only", async () => {
@@ -93,6 +82,7 @@ describe("balance check", () => {
 					account_id: accountId,
 					payment,
 					date: "2026-10-01",
+					source: "email",
 					status: "pending",
 				})
 				.run();
@@ -110,7 +100,7 @@ describe("balance check", () => {
 		);
 		try {
 			await expect(
-				saveBalanceCheckRecord(accountId, [{ categoryId, amount: -30 }]),
+				saveBalanceCheckRecord([{ accountId, categoryId, amount: -3000 }]),
 			).rejects.toThrow();
 		} finally {
 			ctx.sqlite.exec(`DROP TRIGGER ${trigger}`);

@@ -7,6 +7,7 @@ import { REGION_EXAMPLES } from "@/lib/region";
 import { findTour } from "@/lib/tours";
 import { isTourSeen } from "@/lib/tours/seen";
 import { createTour } from "../lib/create-tour";
+import { bankSource } from "../lib/platform";
 import { isTourReady } from "../lib/tour-ready";
 
 const AUTO_START_DELAY_MS = 600;
@@ -15,8 +16,13 @@ export function useRouteTour() {
 	const { pathname } = useLocation();
 	const isMobile = useIsMobile();
 	const { region, onboardingDone } = useStore((state) => state.region);
+	const hasAccounts = useStore((state) => state.accounts.length > 0);
 	const tour = findTour(pathname);
-	const available = !!tour && isMobile && onboardingDone;
+	const available =
+		!!tour &&
+		isMobile &&
+		onboardingDone &&
+		(!tour.requiresAccount || hasAccounts);
 	const examples = REGION_EXAMPLES[region ?? "pk"];
 	const [active, setActive] = useState(false);
 	const driverRef = useRef<Driver | null>(null);
@@ -38,7 +44,7 @@ export function useRouteTour() {
 	useEffect(() => {
 		if (!available || !tour || isTourSeen(tour.id)) return stop;
 		const timer = setTimeout(() => {
-			if (isTourReady(tour.steps(examples))) start();
+			if (isTourReady(tour.steps(examples, bankSource()))) start();
 		}, AUTO_START_DELAY_MS);
 		return () => {
 			clearTimeout(timer);

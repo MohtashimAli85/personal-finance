@@ -2,13 +2,15 @@
 
 import { type FormEvent, type RefObject, useRef, useState } from "react";
 import {
-	bulkDeleteTransactions,
-	quickAddTransaction,
+	previewQuickAdd,
+	saveQuickAdd,
 } from "@/app/actions/transaction/mutations";
 import { useStore } from "@/context/store-context";
 import type { Feedback } from "@/hooks/use-action-feedback";
-import { splitQuickAddEntries } from "@/lib/quick-add/split";
+import type { QuickAddDraft } from "@/lib/quick-add/add";
 import { REGION_EXAMPLES } from "@/lib/region";
+import { useQuickAddReview } from "./use-quick-add-review";
+import { useQuickAddUndo } from "./use-quick-add-undo";
 
 export interface QuickAdded {
 	id: string;
@@ -21,7 +23,8 @@ export interface QuickAdded {
 
 export type QuickAddFailure = { text: string; message: string };
 
-export type QuickAddProgress = { current: number; total: number };
+const errorText = (error: unknown, fallback: string) =>
+	error instanceof Error ? error.message : fallback;
 
 export function useQuickAdd(options?: {
 	open?: boolean;
@@ -29,18 +32,19 @@ export function useQuickAdd(options?: {
 }) {
 	const [internalOpen, setInternalOpen] = useState(false);
 	const open = options?.open ?? internalOpen;
-	const [text, setText] = useState("");
+	const [text, setTextValue] = useState("");
 	const [added, setAdded] = useState<QuickAdded[]>([]);
 	const [failed, setFailed] = useState<QuickAddFailure[]>([]);
-	const [progress, setProgress] = useState<QuickAddProgress | null>(null);
-	const [isPending, setIsPending] = useState(false);
 	const [feedback, setFeedback] = useState<Feedback>(null);
-	const [undoingIds, setUndoingIds] = useState<Set<string>>(new Set());
-	const [undoingAll, setUndoingAll] = useState(false);
+	const [previewing, setPreviewing] = useState(false);
+	const [saving, setSaving] = useState(false);
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
-	const submitIdRef = useRef(0);
+	const previewRunRef = useRef(0);
+	const saveRunRef = useRef(0);
+	const review = useQuickAddReview();
 	const region = useStore((state) => state.region.region);
-	const placeholder = `${REGION_EXAMPLES[region ?? "pk"].quickAdd} yesterday`;
+	const examples = REGION_EXAMPLES[region ?? "pk"];
+	const placeholder = `${examples.quickAddByName}\n500 petrol yesterday\n${examples.quickAdd}`;
 
 	const focusTextarea = () => {
 		requestAnimationFrame(() => textareaRef.current?.focus());
@@ -48,111 +52,115 @@ export function useQuickAdd(options?: {
 
 	const clear = () => setFeedback(null);
 
-	const changeText = (value: string) => {
-		setText(value);
+	const setText = (value: string) => {
+		setTextValue(value);
 		clear();
+		review.clear();
+		previewRunRef.current += 1;
+		setPreviewing(false);
 	};
+
+	const undo = useQuickAddUndo({
+		added,
+		setAdded,
+		onUndone: focusTextarea,
+	});
 
 	const changeOpen = (value: boolean) => {
 		if (options?.onOpenChange) options.onOpenChange(value);
 		else setInternalOpen(value);
 		if (!value) {
-			submitIdRef.current += 1;
+			previewRunRef.current += 1;
+			saveRunRef.current += 1;
 			clear();
 			setAdded([]);
 			setFailed([]);
-			setProgress(null);
-			setIsPending(false);
+			setPreviewing(false);
+			setSaving(false);
+			review.clear();
 		}
 	};
 
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
-		if (!text.trim() || isPending) return;
-		let entries: string[];
-		try {
-			entries = splitQuickAddEntries(text);
-		} catch (error) {
-			setFeedback({
-				tone: "error",
-				text:
-					error instanceof Error
-						? error.message
-						: "Could not add transactions.",
-			});
-			return;
-		}
-		if (entries.length === 0) return;
+		if (!text.trim() || previewing || saving) return;
+		clear();
 		setAdded([]);
 		setFailed([]);
-		clear();
-		const submitId = ++submitIdRef.current;
-		setIsPending(true);
+		const runId = ++previewRunRef.current;
+		setPreviewing(true);
 		void (async () => {
-			const allAdded: QuickAdded[] = [];
-			const allFailed: QuickAddFailure[] = [];
-			for (let i = 0; i < entries.length; i++) {
-				if (submitIdRef.current !== submitId) return;
-				setProgress({ current: i + 1, total: entries.length });
-				try {
-					const result = await quickAddTransaction(entries[i]);
-					if (!result.success) {
-						allFailed.push({
-							text: entries[i],
-							message: result.message ?? "Could not add this transaction.",
-						});
-						continue;
-					}
+			try {
+				const result = await previewQuickAdd(text);
+				if (previewRunRef.current !== runId) return;
+				if (result.success) {
+					const payload = result.payload as unknown as {
+						drafts: QuickAddDraft[];
+					};
+					review.show(payload.drafts);
+				} else {
+					setFeedback({
+						tone: "error",
+						text: result.message ?? "Could not read these entries.",
+					});
+				}
+			} catch (error) {
+				if (previewRunRef.current === runId) {
+					setFeedback({
+						tone: "error",
+						text: errorText(error, "Could not read these entries."),
+					});
+				}
+			} finally {
+				if (previewRunRef.current === runId) setPreviewing(false);
+			}
+		})();
+	};
+
+	const save = () => {
+		const { saveable, unsaved } = review;
+		if (saveable.length === 0 || previewing || saving) return;
+		const entries = saveable.map((draft) => ({
+			text: draft.text,
+			categoryId: draft.categoryId,
+			accountId: draft.accountId,
+			amount: draft.amount,
+			learn: draft.picked,
+		}));
+		const runId = ++saveRunRef.current;
+		setSaving(true);
+		clear();
+		void (async () => {
+			try {
+				const result = await saveQuickAdd({ entries });
+				if (saveRunRef.current !== runId) return;
+				if (result.success) {
 					const payload = result.payload as unknown as {
 						added: QuickAdded[];
 						failed: QuickAddFailure[];
 					};
-					allAdded.push(...payload.added);
-					allFailed.push(...payload.failed);
-				} catch (error) {
-					allFailed.push({
-						text: entries[i],
-						message:
-							error instanceof Error
-								? error.message
-								: "Could not add this transaction.",
+					setAdded(payload.added);
+					setFailed(payload.failed);
+					review.replace(unsaved);
+					setTextValue(unsaved.map((draft) => draft.text).join("\n"));
+					focusTextarea();
+				} else {
+					setFeedback({
+						tone: "error",
+						text: result.message ?? "Could not add these transactions.",
 					});
 				}
+			} catch (error) {
+				if (saveRunRef.current === runId) {
+					setFeedback({
+						tone: "error",
+						text: errorText(error, "Could not add these transactions."),
+					});
+				}
+			} finally {
+				if (saveRunRef.current === runId) setSaving(false);
 			}
-			if (submitIdRef.current !== submitId) return;
-			setProgress(null);
-			setAdded(allAdded);
-			setFailed(allFailed);
-			setText(allFailed.map((entry) => entry.text).join("\n"));
-			setIsPending(false);
-			focusTextarea();
 		})();
-	};
-
-	const undoIds = async (ids: string[]) => {
-		const result = await bulkDeleteTransactions(ids);
-		if (!result.success) return false;
-		setAdded((current) => current.filter((entry) => !ids.includes(entry.id)));
-		focusTextarea();
-		return true;
-	};
-
-	const undoEntry = (id: string) => {
-		setUndoingIds((current) => new Set(current).add(id));
-		void undoIds([id]).finally(() => {
-			setUndoingIds((current) => {
-				const next = new Set(current);
-				next.delete(id);
-				return next;
-			});
-		});
-	};
-
-	const undoAll = () => {
-		const ids = added.map((entry) => entry.id);
-		if (ids.length === 0) return;
-		setUndoingAll(true);
-		void undoIds(ids).finally(() => setUndoingAll(false));
 	};
 
 	return {
@@ -160,17 +168,16 @@ export function useQuickAdd(options?: {
 		setOpen: changeOpen,
 		text,
 		placeholder,
-		setText: changeText,
+		setText,
 		inputRef: textareaRef as RefObject<HTMLTextAreaElement | null>,
 		error: feedback?.tone === "error" ? feedback : null,
-		isPending,
-		progress,
+		isPending: previewing || saving,
+		isSaving: saving,
 		submit,
+		save,
+		review,
 		added,
 		failed,
-		undoEntry,
-		undoAll,
-		isUndoing: (id: string) => undoingIds.has(id),
-		isUndoingAll: undoingAll,
+		...undo,
 	};
 }

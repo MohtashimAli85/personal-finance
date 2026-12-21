@@ -1,31 +1,23 @@
 import { useState, useTransition } from "react";
 import { saveBalanceCheck } from "@/app/actions/balance-check/mutations";
-import { useIsOffBudget } from "@/components/transactions/use-is-off-budget";
 import { actionError } from "@/lib/action-result";
-import { useAmountRows } from "./use-amount-rows";
+import { fromCents } from "@/lib/money";
+import { useBalanceRows } from "./use-balance-rows";
 
-export function useBalanceCheck(appTotal: number, pendingTotal: number) {
-	const actual = useAmountRows();
-	const splits = useAmountRows();
+export function useBalanceCheck(pendingTotal: number) {
+	const balances = useBalanceRows();
 	const [open, setOpen] = useState(false);
-	const [accountId, setAccountId] = useState<string>();
+	const [categories, setCategories] = useState<Record<string, string>>({});
 	const [error, setError] = useState<string>();
 	const [isSaving, startTransition] = useTransition();
-	const offBudget = useIsOffBudget(accountId);
 
-	const hasActual = actual.filled.length > 0;
-	const difference = actual.total - appTotal;
-	const differenceWithPending = difference - pendingTotal;
-	const remaining = Math.abs(difference) - splits.total;
-	const categorized = offBudget || splits.filled.every((row) => row.target);
-	const canSave =
-		hasActual &&
-		remaining === 0 &&
-		(difference === 0 || (!!accountId && categorized));
+	const changed = balances.rows.filter((row) => row.difference !== 0);
+	const differenceWithPending = balances.difference - pendingTotal;
+	const canSave = changed.every((row) => row.offBudget || categories[row.id]);
 
 	const reset = () => {
-		actual.reset();
-		splits.reset();
+		balances.reset();
+		setCategories({});
 		setError(undefined);
 	};
 
@@ -34,20 +26,17 @@ export function useBalanceCheck(appTotal: number, pendingTotal: number) {
 		if (!next) reset();
 	};
 
+	const setCategory = (accountId: string, categoryId: string) =>
+		setCategories((current) => ({ ...current, [accountId]: categoryId }));
+
 	const save = () => {
-		const sign = difference < 0 ? -1 : 1;
-		const adjustments =
-			difference === 0
-				? []
-				: splits.filled.map((row) => ({
-						categoryId: offBudget ? null : row.target,
-						amount: sign * Number(row.amount),
-					}));
+		const adjustments = changed.map((row) => ({
+			accountId: row.id,
+			categoryId: row.offBudget ? null : (categories[row.id] ?? null),
+			amount: fromCents(row.difference),
+		}));
 		startTransition(async () => {
-			const result = await saveBalanceCheck({
-				accountId: accountId ?? null,
-				adjustments,
-			});
+			const result = await saveBalanceCheck({ adjustments });
 			if (!result.success) {
 				setError(actionError(result));
 				return;
@@ -57,16 +46,13 @@ export function useBalanceCheck(appTotal: number, pendingTotal: number) {
 	};
 
 	return {
-		actual,
-		splits,
+		...balances,
 		open,
 		changeOpen,
-		accountId,
-		setAccountId,
-		hasActual,
-		difference,
+		changed,
+		categories,
+		setCategory,
 		differenceWithPending,
-		remaining,
 		canSave,
 		isSaving,
 		error,

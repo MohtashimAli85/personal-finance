@@ -1,4 +1,6 @@
+import { getBudgetView } from "@/lib/budget";
 import { getGroupedCategories } from "@/lib/category";
+import { getMonthKey } from "@/lib/date";
 import { type GoalView, getGoals } from "@/lib/goal";
 
 export type LinkableCategory = {
@@ -10,10 +12,12 @@ export type LinkableCategory = {
 export type GoalsPageData = {
 	goals: GoalView[];
 	linkableCategories: LinkableCategory[];
+	toBudget: number;
 };
 
 export async function loadGoalsPage(): Promise<GoalsPageData> {
-	const goals = await getGoals({ includeArchived: true });
+	const budget = await getBudgetView(getMonthKey());
+	const goals = await getGoals({ includeArchived: true, budget });
 	const linked = new Set(goals.map((goal) => goal.categoryId));
 	const linkableCategories = (await getGroupedCategories())
 		.filter((group) => !group.is_income)
@@ -26,5 +30,5 @@ export async function loadGoalsPage(): Promise<GoalsPageData> {
 					groupName: group.name,
 				})),
 		);
-	return { goals, linkableCategories };
+	return { goals, linkableCategories, toBudget: budget.toBudget };
 }

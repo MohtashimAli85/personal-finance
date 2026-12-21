@@ -1,9 +1,11 @@
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { syncBankTransactions } from "@/app/actions/bank/sync";
 import { actionError } from "@/lib/action-result";
 import { plural } from "@/lib/helper";
+import type { BankSource } from "./source-copy";
 import { useAiRefine } from "./use-ai-refine";
+import { useSmsSync } from "./use-sms-sync";
 
 export interface AutoSyncOptions {
 	staleMs: number;
@@ -11,37 +13,47 @@ export interface AutoSyncOptions {
 	enabled: boolean;
 }
 
-export function useBankSync(autoSync?: AutoSyncOptions | null) {
-	const [isPending, startTransition] = useTransition();
+export function useBankSync(
+	autoSync: AutoSyncOptions | null | undefined,
+	source: BankSource,
+) {
+	const [, startTransition] = useTransition();
+	const [isPending, setIsPending] = useState(false);
+	const pendingRef = useRef(false);
 	const { isRefining, refine } = useAiRefine();
+	const runSmsSync = useSmsSync(autoSync?.lastSyncAt ?? null);
 
-	const sync = () => {
-		startTransition(async () => {
-			const result = await syncBankTransactions();
+	const sync = async () => {
+		if (pendingRef.current) return;
+		pendingRef.current = true;
+		setIsPending(true);
+		try {
+			const result =
+				source === "sms" ? await runSmsSync() : await syncBankTransactions();
 			if (!result.success) {
 				toast.error(actionError(result));
 				return;
 			}
 			const inserted = Number(result.payload?.inserted ?? 0);
-			const skipped = Number(result.payload?.skipped ?? 0);
 			const failedToParse = Number(result.payload?.failedToParse ?? 0);
-			const summary =
+			const beforeStart = Number(result.payload?.beforeStart ?? 0);
+			const title =
 				inserted > 0
 					? `Imported ${plural(inserted, "new transaction")}`
-					: failedToParse > 0
-						? "No new transactions."
-						: "You're all caught up. No new transactions.";
-			const details: string[] = [];
-			if (skipped > 0) details.push(`${skipped} already imported`);
-			if (failedToParse > 0) {
-				details.push(`${failedToParse} couldn't be read`);
-			}
-			toast.success(
-				details.length ? `${summary} · ${details.join(" · ")}` : summary,
-			);
+					: "No new transactions";
+			const description =
+				failedToParse > 0
+					? `${plural(failedToParse, "message")} couldn't be read`
+					: beforeStart > 0
+						? "Older messages skipped: your starting balance covers them."
+						: undefined;
+			toast.success(title, { description });
 			// Not awaited: names improve in the background without holding the button.
 			void refine();
-		});
+		} finally {
+			pendingRef.current = false;
+			setIsPending(false);
+		}
 	};
 
 	const autoRan = useRef(false);

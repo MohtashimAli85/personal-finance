@@ -1,8 +1,7 @@
 # Mobile onboarding plan
 
-Status: built on branch `feat/mobile-onboarding` (2026-12-14), not yet
-committed or released. See "What changed from the plan" below. Project
-context: [PROJECT_STATUS](PROJECT_STATUS.md).
+Status: shipped in 0.3.7 (2026-12-15). See "What changed from the plan" below.
+Project context: [PROJECT_STATUS](PROJECT_STATUS.md).
 
 ## Why
 
@@ -119,7 +118,7 @@ the rest of `Intl.supportedValuesOf("currency")`, searchable.
 > 3. **Write down what you spend.** Tap **+** and type the amount and a
 >    category name, like `3000 groceries`.
 > 4. **Let AI pick the category (optional).** Then `3000 fast food` goes to the
->    right place on its own. Turn it on in Settings under AI providers. An
+>    right place on its own. Turn it on in Settings under AI. An
 >    online AI sees what you type.
 >
 > [Add my first account] [Look around first]
@@ -224,7 +223,7 @@ short title plus one or two sentences, and `{wallet}`, `{bank}`, `{quickAdd}`,
 | Bank transactions `/bank-transactions` | `bank-transactions.ts` | intro card, Connect Gmail (before connecting), bank senders, Sync, the review list |
 | Goals `/goals` | `goals.ts` | intro card, New goal, a goal card |
 | AI Coach `/chat` | `chat.ts` | the message box, "you stay in charge" card, History |
-| More `/settings` | `more.ts` | Bank/Goals/AI Coach links, Accounts, Hide amounts, Region and currency, AI providers, Back up |
+| More `/settings` | `more.ts` | Bank/Goals/AI Coach links, Accounts, Hide amounts, Currency, AI, Back up |
 
 Steps whose target isn't on screen (no goals yet, Gmail already connected) are
 skipped by driver.js (`skipMissingElement`).
@@ -294,7 +293,7 @@ skipped by driver.js (`skipMissingElement`).
 - **Welcome "How it works" (task 6):** item 3 now says to type the amount and a
   category name (`3000 groceries`, `40 groceries`). New item 4 says AI is
   optional and needed for entries without a category name (`3000 fast food`),
-  set up in Settings → AI providers (on-device model or online key; an online
+  set up in Settings → AI (on-device model or online key; an online
   AI sees what you type). `REGION_EXAMPLES` gained `quickAddByName`.
 - **Tours (task 6):** the Dashboard "Add spending" step and a new More step,
   "AI helper (optional)", say the same. Steps whose target isn't on screen are

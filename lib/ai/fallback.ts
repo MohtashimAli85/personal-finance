@@ -5,10 +5,11 @@ import type {
 import { InvalidToolApprovalSignatureError } from "ai";
 import type { AiProvider, ApiKeySource } from "@/lib/settings";
 import { describeAiError, isKeyRejected } from "./errors";
-import type { ResolvedModel } from "./models";
+import { SET_UP_AI_MESSAGE } from "./labels";
+import type { ModelProvider, ResolvedModel } from "./models";
 
 export interface FailedAttempt {
-	provider: AiProvider;
+	provider: ModelProvider;
 	model: string;
 	error: unknown;
 }
@@ -39,7 +40,7 @@ export function createFallbackModel(
 	onModelUsed?: (model: ResolvedModel) => void,
 ): LanguageModelV4 {
 	let startIndex = 0;
-	const deadProviders = new Set<AiProvider>();
+	const deadProviders = new Set<ModelProvider>();
 
 	async function attempt<T>(
 		options: LanguageModelV4CallOptions,
@@ -83,10 +84,13 @@ export function describeChatError(
 	keySource?: (provider: AiProvider) => ApiKeySource,
 ): string {
 	if (error instanceof AllModelsFailedError) {
-		const last = error.last;
-		if (!last) return "No AI provider key is set. Add one in Settings.";
+		const cloudFailures = error.attempts.filter((a) => a.provider !== "local");
+		const last = cloudFailures.at(-1) ?? error.last;
+		if (!last) return SET_UP_AI_MESSAGE;
 		const message = describeAiError(last.error, last.provider, {
-			source: keySource?.(last.provider),
+			source:
+				last.provider === "local" ? undefined : keySource?.(last.provider),
+			model: last.model,
 		});
 		return error.attempts.length > 1
 			? `${message} (tried ${error.attempts.length} models)`

@@ -1,8 +1,8 @@
-import CategoryCombobox from "@/components/categories/category-combobox";
 import SignedAmount from "@/components/signed-amount";
 import TransactionCheckbox from "@/components/transactions/transaction-checkbox";
 import type { BankTransactionRow } from "@/lib/bank-transaction";
 import { formatShortDate } from "@/lib/date";
+import PendingCategoryPicker from "./pending-category-picker";
 import PendingRowActions from "./pending-row-actions";
 
 export default function PendingReviewRow({
@@ -40,11 +40,10 @@ export default function PendingReviewRow({
 			/>
 			<div className="flex w-full items-center gap-2 pl-7 md:w-auto md:pl-0">
 				<div className="min-w-0 flex-1 md:w-48 md:flex-none">
-					<CategoryCombobox
+					<PendingCategoryPicker
 						value={category}
 						label={t.category_name ?? undefined}
 						onChange={onCategoryChange}
-						variant="default"
 					/>
 				</div>
 				<PendingRowActions

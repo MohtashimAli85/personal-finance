@@ -48,7 +48,10 @@ export default function TransactionCategorySheet({
 
 	return (
 		<Drawer open={open} onOpenChange={onOpenChange}>
-			<DrawerContent className="max-h-[85svh] md:hidden">
+			<DrawerContent
+				className="max-h-[85svh] md:hidden"
+				onOpenAutoFocus={(e) => e.preventDefault()}
+			>
 				<DrawerHeader>
 					<DrawerTitle>Category</DrawerTitle>
 					<DrawerDescription>

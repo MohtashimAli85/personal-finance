@@ -1,43 +1,53 @@
-import {
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
+import { ListChecksIcon } from "lucide-react";
+import { Kbd } from "@/components/ui/kbd";
 import { REGION_EXAMPLES, type Region } from "@/lib/region";
+import OnboardingStep from "./onboarding-step";
 
 export default function HowItWorksStep({ region }: { region?: Region }) {
 	const examples = REGION_EXAMPLES[region ?? "pk"];
+	const steps = [
+		{
+			title: "Add your accounts",
+			detail: `Bank, cash, ${examples.wallet}.`,
+		},
+		{
+			title: "Plan your money",
+			detail: "Food, rent, bills, savings.",
+		},
+		{
+			title: "Log what you spend",
+			detail: (
+				<>
+					Tap + and type <Kbd>{examples.quickAddByName}</Kbd>
+				</>
+			),
+		},
+	];
 	return (
-		<>
-			<DialogHeader>
-				<DialogTitle className="text-2xl font-semibold">
-					How it works
-				</DialogTitle>
-			</DialogHeader>
-			<DialogDescription asChild className="text-base text-foreground">
-				<ol className="flex list-decimal flex-col gap-4 pl-5">
-					<li>
-						<strong>Add your accounts.</strong> Your bank, the cash in your
-						wallet, and apps like {examples.wallet}.
+		<OnboardingStep
+			icon={ListChecksIcon}
+			title="How it works"
+			description="Three quick steps and you're set."
+		>
+			<ol className="flex flex-col">
+				{steps.map((step, index) => (
+					<li key={step.title} className="relative flex gap-4 pb-6 last:pb-0">
+						{index < steps.length - 1 && (
+							<span
+								aria-hidden
+								className="absolute top-8 bottom-0 left-4 w-px bg-border"
+							/>
+						)}
+						<span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">
+							{index + 1}
+						</span>
+						<div className="flex flex-col gap-1 pt-1">
+							<p className="font-semibold">{step.title}</p>
+							<p className="text-sm text-muted-foreground">{step.detail}</p>
+						</div>
 					</li>
-					<li>
-						<strong>Plan your money.</strong> Decide how much goes to food,
-						rent, bills and savings.
-					</li>
-					<li>
-						<strong>Write down what you spend.</strong> Tap + and type the
-						amount and a category name, like &quot;{examples.quickAddByName}
-						&quot;.
-					</li>
-					<li>
-						<strong>Let AI pick the category (optional).</strong> Then &quot;
-						{examples.quickAdd}&quot; goes to the right place on its own. Turn
-						it on in Settings under AI providers: download an AI that runs on
-						this device, or add a key for an online AI. An online AI sees what
-						you type.
-					</li>
-				</ol>
-			</DialogDescription>
-		</>
+				))}
+			</ol>
+		</OnboardingStep>
 	);
 }

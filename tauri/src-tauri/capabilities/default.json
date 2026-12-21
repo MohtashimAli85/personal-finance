@@ -20,6 +20,10 @@
 		"fs:allow-read-dir",
 		"fs:allow-rename",
 		{
+			"identifier": "opener:allow-open-url",
+			"allow": [{ "url": "https://*" }]
+		},
+		{
 			"identifier": "fs:scope",
 			"allow": ["**"]
 		},

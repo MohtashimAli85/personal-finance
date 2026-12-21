@@ -1,124 +1,73 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
-import {
-	renameBudgetGroup,
-	reorderBudgetGroups,
-	setGroupHidden,
-} from "@/app/actions/budget/mutations";
+import { setGroupHidden } from "@/app/actions/budget/mutations";
 import ConfirmDialog from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
-import { useBudgetContext } from "@/context/budget-context";
-import { useServerAction } from "@/hooks/use-server-action";
-import { toastOnError } from "@/lib/action-result";
-import { useBackClose } from "@/tauri/src/hooks/use-back-close";
+import { cn } from "@/lib/tailwindcss/utils";
+import { useBudgetGroupForm } from "./use-budget-group-form";
 import { useDeleteGroup } from "./use-delete-group";
+import { useGroupMove } from "./use-group-move";
+import { useHiddenToggle } from "./use-hidden-toggle";
 
 export default function BudgetGroupDrawer({
 	group,
-	open,
-	onOpenChange,
+	onClose,
 	onAddCategory,
 }: {
-	group: BudgetGroup | null;
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
+	group: BudgetGroup;
+	onClose: () => void;
 	onAddCategory: (groupId: string) => void;
 }) {
-	useBackClose(open, () => onOpenChange(false));
-	const { orderedGroups, reorderGroups } = useBudgetContext();
-	const [name, setName] = useState("");
-	const [prevOpen, setPrevOpen] = useState(open);
-	const [prevId, setPrevId] = useState(group?.id);
-	const hideAction = useServerAction();
-	const renameAction = useServerAction();
-	const remove = useDeleteGroup(group?.id ?? "");
-
-	if (open !== prevOpen || group?.id !== prevId) {
-		setPrevOpen(open);
-		setPrevId(group?.id);
-		if (open && group) setName(group.name);
-	}
-
-	if (!group) return null;
-
-	const expenseGroups = orderedGroups.filter((g) => !g.is_income);
-	const index = expenseGroups.findIndex((g) => g.id === group.id);
-	const canMoveUp = index > 0;
-	const canMoveDown = index >= 0 && index < expenseGroups.length - 1;
-
-	const move = (direction: -1 | 1) => {
-		const next = [...expenseGroups];
-		const targetIndex = index + direction;
-		if (targetIndex < 0 || targetIndex >= next.length) return;
-		const [moved] = next.splice(index, 1);
-		next.splice(targetIndex, 0, moved);
-		const ids = next.map((g) => g.id);
-		reorderGroups(ids);
-		void toastOnError(reorderBudgetGroups(ids));
-	};
+	const [moreOpen, setMoreOpen] = useState(false);
+	const form = useBudgetGroupForm(group, onClose);
+	const hide = useHiddenToggle(
+		group.hidden ?? false,
+		(hidden) => setGroupHidden({ groupId: group.id, hidden }),
+		onClose,
+	);
+	const move = useGroupMove(group.id);
+	const remove = useDeleteGroup(group.id);
 
 	return (
 		<>
 			<ResponsiveSheet
-				open={open}
-				onOpenChange={onOpenChange}
+				open
+				onOpenChange={(open) => {
+					if (!open) onClose();
+				}}
 				title={group.name}
-				description="Manage this budget group."
+				description="Rename, add categories, or hide and delete this group."
 			>
 				<div className="space-y-4 py-1">
 					<div className="space-y-2">
 						<Label htmlFor="mobile-group-name">Name</Label>
-						<Input
-							id="mobile-group-name"
-							value={name}
-							onChange={(e) => setName(e.target.value)}
-							className="h-11 min-h-11"
-						/>
-						<Button
-							type="button"
-							variant="outline"
-							className="h-11 min-h-11 w-full"
-							disabled={renameAction.isPending}
-							onClick={() => {
-								const trimmed = name.trim();
-								if (!trimmed || trimmed === group.name) return;
-								renameAction.run(
-									() =>
-										renameBudgetGroup({
-											groupId: group.id,
-											name: trimmed,
-										}),
-									() => onOpenChange(false),
-								);
-							}}
-						>
-							Rename
-						</Button>
-					</div>
-
-					<div className="grid grid-cols-2 gap-2">
-						<Button
-							type="button"
-							variant="outline"
-							className="h-11 min-h-11"
-							disabled={!canMoveUp}
-							onClick={() => move(-1)}
-						>
-							Move up
-						</Button>
-						<Button
-							type="button"
-							variant="outline"
-							className="h-11 min-h-11"
-							disabled={!canMoveDown}
-							onClick={() => move(1)}
-						>
-							Move down
-						</Button>
+						<div className="flex gap-2">
+							<Input
+								id="mobile-group-name"
+								value={form.name}
+								onChange={(e) => form.setName(e.target.value)}
+								className="h-11 min-h-11"
+							/>
+							<Button
+								type="button"
+								variant="outline"
+								className="h-11 min-h-11"
+								disabled={form.isPending}
+								onClick={form.rename}
+							>
+								Rename
+							</Button>
+						</div>
 					</div>
 
 					<Button
@@ -135,17 +84,8 @@ export default function BudgetGroupDrawer({
 							type="button"
 							variant="outline"
 							className="h-11 min-h-11"
-							disabled={hideAction.isPending}
-							onClick={() =>
-								hideAction.run(
-									() =>
-										setGroupHidden({
-											groupId: group.id,
-											hidden: !group.hidden,
-										}),
-									() => onOpenChange(false),
-								)
-							}
+							disabled={hide.isPending}
+							onClick={hide.toggle}
 						>
 							{group.hidden ? "Unhide" : "Hide"}
 						</Button>
@@ -159,6 +99,42 @@ export default function BudgetGroupDrawer({
 							Delete
 						</Button>
 					</div>
+
+					<Collapsible
+						open={moreOpen}
+						onOpenChange={setMoreOpen}
+						className="rounded-lg border"
+					>
+						<CollapsibleTrigger className="flex min-h-11 w-full items-center justify-between gap-3 px-3 text-sm font-medium">
+							More
+							<ChevronDown
+								className={cn(
+									"size-4 text-muted-foreground transition-transform",
+									moreOpen && "rotate-180",
+								)}
+							/>
+						</CollapsibleTrigger>
+						<CollapsibleContent className="grid grid-cols-2 gap-2 border-t p-3">
+							<Button
+								type="button"
+								variant="outline"
+								className="h-11 min-h-11"
+								disabled={!move.canMoveUp}
+								onClick={() => move.move(-1)}
+							>
+								Move up
+							</Button>
+							<Button
+								type="button"
+								variant="outline"
+								className="h-11 min-h-11"
+								disabled={!move.canMoveDown}
+								onClick={() => move.move(1)}
+							>
+								Move down
+							</Button>
+						</CollapsibleContent>
+					</Collapsible>
 				</div>
 			</ResponsiveSheet>
 			<ConfirmDialog
@@ -168,7 +144,7 @@ export default function BudgetGroupDrawer({
 				description="The group is empty, so no categories or budget amounts are lost."
 				onConfirm={() => {
 					remove.confirm();
-					onOpenChange(false);
+					onClose();
 				}}
 			/>
 		</>

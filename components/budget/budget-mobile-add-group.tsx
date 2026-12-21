@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { useServerAction } from "@/hooks/use-server-action";
-import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 
 export default function BudgetMobileAddGroup({
 	open,
@@ -19,7 +18,6 @@ export default function BudgetMobileAddGroup({
 	const [name, setName] = useState("");
 	const [prevOpen, setPrevOpen] = useState(open);
 	const { isPending, run } = useServerAction();
-	useBackClose(open, () => onOpenChange(false));
 
 	if (open !== prevOpen) {
 		setPrevOpen(open);

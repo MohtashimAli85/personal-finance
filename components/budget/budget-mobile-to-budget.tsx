@@ -5,13 +5,11 @@ import { Money } from "@/components/money";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/tailwindcss/utils";
-import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 import HoldForNextMonth from "./hold-for-next-month";
 import ToBudgetBreakdown from "./to-budget-breakdown";
 
 export default function BudgetMobileToBudget({ view }: { view: BudgetView }) {
 	const [open, setOpen] = useState(false);
-	useBackClose(open, () => setOpen(false));
 	const over = view.toBudget < 0;
 
 	return (

@@ -10,11 +10,13 @@ import { cn } from "@/lib/tailwindcss/utils";
 import { useIsOffBudget } from "./use-is-off-budget";
 
 const LONG_PRESS_MS = 450;
+const TRANSFER_NOTE = "Transfer";
 
 export default function TransactionMobileRow({
 	tx,
 	showAccount,
 	selectionMode,
+	selectable = true,
 	onOpen,
 	onDelete,
 	onToggleCleared,
@@ -22,6 +24,7 @@ export default function TransactionMobileRow({
 	tx: TransactionRow;
 	showAccount: boolean;
 	selectionMode: boolean;
+	selectable?: boolean;
 	onOpen: (id: string) => void;
 	onDelete: (id: string) => void;
 	onToggleCleared: (tx: TransactionRow) => void;
@@ -50,7 +53,7 @@ export default function TransactionMobileRow({
 		swipeHandlers.onPointerDown(event);
 		longPressed.current = false;
 		clearLongPress();
-		if (selectionMode) return;
+		if (selectionMode || !selectable) return;
 		longPressTimer.current = setTimeout(() => {
 			longPressed.current = true;
 			enterSelectionMode(tx.id);
@@ -79,8 +82,16 @@ export default function TransactionMobileRow({
 		onOpen(tx.id);
 	};
 
-	const category =
-		tx.category_name ?? (offBudget ? "Off budget" : "Uncategorized");
+	const transfer = tx.transfer_id !== null;
+	const category = transfer
+		? "Transfer"
+		: (tx.category_name ?? (offBudget ? "Off budget" : "Uncategorized"));
+	const note = transfer && tx.notes === TRANSFER_NOTE ? null : tx.notes;
+	const transferTitle = tx.payment
+		? `To ${tx.counterpart_account_name}`
+		: `From ${tx.counterpart_account_name}`;
+	const title =
+		note || (transfer ? transferTitle : tx.category_name) || "Transaction";
 
 	return (
 		<div
@@ -111,7 +122,7 @@ export default function TransactionMobileRow({
 			</div>
 			<button
 				type="button"
-				aria-label={`Open transaction ${tx.notes || "No notes"}`}
+				aria-label={`Open transaction ${title}`}
 				className={cn(
 					"relative flex min-h-14 w-full items-center gap-3 bg-background px-0 py-2 text-left outline-none transition-transform duration-150 ease-out focus-visible:bg-muted/50",
 					selected && "bg-muted/50",
@@ -149,7 +160,7 @@ export default function TransactionMobileRow({
 							!tx.notes && "text-muted-foreground",
 						)}
 					>
-						{tx.notes || "No notes"}
+						{title}
 					</span>
 					<span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
 						<Badge

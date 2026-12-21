@@ -3,7 +3,7 @@ import { toDateKey } from "@/lib/date";
 import { db, type Executor, withTransaction } from "@/lib/db";
 import { accounts, app_settings, transactions } from "@/lib/db/schema";
 import { createTransactionRecord } from "@/lib/transaction-mutations";
-import { UserError } from "@/lib/user-error";
+import { isUnreviewedImport } from "@/lib/unreviewed-import";
 
 export const BALANCE_VERIFIED_KEY = "balance_verified_at";
 
@@ -16,7 +16,7 @@ export async function getPendingTotal(
 		})
 		.from(transactions)
 		.innerJoin(accounts, eq(accounts.id, transactions.account_id))
-		.where(and(eq(transactions.status, "pending"), isNull(accounts.closed_at)))
+		.where(and(isUnreviewedImport, isNull(accounts.closed_at)))
 		.get();
 	return Number(row?.total ?? 0);
 }
@@ -32,19 +32,19 @@ export async function getBalanceVerifiedAt(
 	return row?.value ?? null;
 }
 
-/** Records the user's check against the bank: each adjustment (signed cents)
- * becomes a transaction, then the check is timestamped. */
+/** Records the user's check against the bank: each account's adjustment
+ * (signed cents) becomes a transaction on that account, then the check is timestamped. */
 export async function saveBalanceCheckRecord(
-	accountId: string | null,
-	adjustments: { categoryId: string | null; amount: number }[],
+	adjustments: {
+		accountId: string;
+		categoryId: string | null;
+		amount: number;
+	}[],
 ) {
 	const nonZero = adjustments.filter((adjustment) => adjustment.amount !== 0);
-	if (nonZero.length > 0 && !accountId) {
-		throw new UserError("Pick an account for the adjustments.");
-	}
 	const date = toDateKey(new Date());
 	await withTransaction(async (tx) => {
-		for (const { categoryId, amount } of nonZero) {
+		for (const { accountId, categoryId, amount } of nonZero) {
 			await createTransactionRecord(
 				{
 					account_id: accountId,

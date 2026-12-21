@@ -1,24 +1,35 @@
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
 import type { BankSenderConfig } from "@/app/actions/bank/sender-config";
+import AccountCombobox from "@/components/accounts/account-combobox";
 import ConfirmDialog from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/tailwindcss/utils";
 import SenderSuggestions from "./sender-suggestions";
-import { useSenderConfig } from "./use-sender-config";
+import { type BankSource, SOURCE_COPY } from "./source-copy";
+import { NEW_ACCOUNT, useSenderConfig } from "./use-sender-config";
+
+const NEW_ACCOUNT_LABEL = "New account…";
 
 export default function SenderConfig({
 	configs,
+	source,
 }: {
 	configs: BankSenderConfig[];
+	source: BankSource;
 }) {
+	const copy = SOURCE_COPY[source];
 	const {
 		isPending,
 		senderEmail,
 		setSenderEmail,
-		accountName,
-		setAccountName,
+		accountId,
+		setAccountId,
+		isNewAccount,
+		newAccountName,
+		setNewAccountName,
+		canAdd,
 		error,
 		pendingDelete,
 		setPendingDelete,
@@ -69,6 +80,7 @@ export default function SenderConfig({
 
 			<SenderSuggestions
 				configs={configs}
+				source={source}
 				onPick={pickSuggestion}
 				disabled={isPending}
 			/>
@@ -81,25 +93,30 @@ export default function SenderConfig({
 				}}
 			>
 				<Input
-					type="email"
-					placeholder="Sender address, e.g. alerts@bank.com"
-					aria-label="Bank sender email address"
+					type={copy.senderType}
+					placeholder={copy.senderPlaceholder}
+					aria-label={copy.senderLabel}
 					value={senderEmail}
 					onChange={(e) => setSenderEmail(e.target.value)}
 					disabled={isPending}
 				/>
-				<Input
-					placeholder="Account to import into, e.g. HBL"
-					aria-label="Account name for this sender"
-					value={accountName}
-					onChange={(e) => setAccountName(e.target.value)}
-					disabled={isPending}
+				<AccountCombobox
+					value={accountId}
+					label={isNewAccount ? NEW_ACCOUNT_LABEL : undefined}
+					onChange={setAccountId}
+					extraItems={[{ value: NEW_ACCOUNT, label: NEW_ACCOUNT_LABEL }]}
+					placeholder="Pick an account"
 				/>
-				<Button
-					type="submit"
-					variant="outline"
-					disabled={isPending || !senderEmail.trim() || !accountName.trim()}
-				>
+				{isNewAccount && (
+					<Input
+						placeholder="New account name"
+						aria-label="New account name"
+						value={newAccountName}
+						onChange={(e) => setNewAccountName(e.target.value)}
+						disabled={isPending}
+					/>
+				)}
+				<Button type="submit" variant="outline" disabled={isPending || !canAdd}>
 					<Plus />
 					Add sender
 				</Button>

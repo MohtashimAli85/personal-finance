@@ -142,6 +142,20 @@ export default defineConfig({
 				),
 			},
 			{
+				find: /^@\/lib\/mail\/sms-inbox$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/sms-inbox.ts",
+				),
+			},
+			{
+				find: /^@\/lib\/open-external$/,
+				replacement: path.resolve(
+					import.meta.dirname,
+					"src/shims/open-external.ts",
+				),
+			},
+			{
 				find: /^@\/lib\/secrets$/,
 				replacement: path.resolve(import.meta.dirname, "src/shims/secrets.ts"),
 			},

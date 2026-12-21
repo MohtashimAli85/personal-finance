@@ -12,6 +12,7 @@ import { AUTO_MODEL } from "@/lib/ai/labels";
 import type { CoachUIMessage } from "@/lib/ai/message-types";
 import type { ModelEntry } from "@/lib/ai/models";
 import { useChatShell } from "./chat-shell";
+import { isWaitingForReply } from "./is-waiting-for-reply";
 
 const createModelStore = () => {
 	let current = AUTO_MODEL;
@@ -57,7 +58,7 @@ export function useCoachChat({
 	const [modelStore] = useState(createModelStore);
 	const [transport] = useState(() => createTransport(modelStore.get));
 	const urlIsSet = useRef(!isNew);
-	const hasKey = models.length > 0;
+	const hasModel = models.length > 0;
 
 	const chat = useChat<CoachUIMessage>({
 		id,
@@ -80,16 +81,16 @@ export function useCoachChat({
 			(part) => isToolUIPart(part) && part.state === "approval-requested",
 		);
 
-	const thinking = status === "submitted" && lastMessage?.role === "user";
-	const placeholder = !hasKey
-		? "Add an API key in Settings to start"
+	const thinking = isWaitingForReply(busy, messages);
+	const placeholder = !hasModel
+		? "Set up AI in Settings to start"
 		: awaitingApproval
 			? "Confirm or cancel the change above first"
 			: "Ask about your budget or a savings plan…";
 
 	const send = (text: string) => {
 		const trimmed = text.trim();
-		if (!trimmed || busy || !hasKey) return;
+		if (!trimmed || busy || !hasModel) return;
 		if (!urlIsSet.current) {
 			window.history.replaceState(window.history.state, "", `/chat/${id}`);
 			urlIsSet.current = true;
@@ -113,7 +114,7 @@ export function useCoachChat({
 		awaitingApproval,
 		thinking,
 		placeholder,
-		hasKey,
+		hasModel,
 		models,
 		model,
 		selectModel,

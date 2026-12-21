@@ -29,6 +29,8 @@ async function assertNameFree(
 	}
 }
 
+export const STARTING_BALANCE_CATEGORY = "Starting Balances";
+
 /** Finds (or creates) the "Starting Balances" category used to attribute a
  * new account's opening balance, so it appears in history and budget
  * activity like any other transaction instead of being an unexplained number. */
@@ -38,7 +40,7 @@ async function ensureStartingBalanceCategory(
 	const existing = await executor
 		.select({ id: categories.id })
 		.from(categories)
-		.where(eq(categories.name, "Starting Balances"))
+		.where(eq(categories.name, STARTING_BALANCE_CATEGORY))
 		.get();
 	if (existing) return existing.id;
 
@@ -64,7 +66,7 @@ async function ensureStartingBalanceCategory(
 	const id = crypto.randomUUID();
 	await executor
 		.insert(categories)
-		.values({ id, name: "Starting Balances", group_id: incomeGroupId })
+		.values({ id, name: STARTING_BALANCE_CATEGORY, group_id: incomeGroupId })
 		.run();
 	return id;
 }

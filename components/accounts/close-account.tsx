@@ -11,9 +11,15 @@ import {
 import AccountCombobox from "./account-combobox";
 import { useCloseAccount } from "./use-close-account";
 
-const CloseAccount = ({ account }: { account: Account }) => {
+const CloseAccount = ({
+	account,
+	onClosed,
+}: {
+	account: Account;
+	onClosed?: () => void;
+}) => {
 	const hasBalance = account.balance !== 0;
-	const close = useCloseAccount(account.id);
+	const close = useCloseAccount(account.id, onClosed);
 
 	return (
 		<DialogContent>

@@ -162,6 +162,11 @@ describe("region and onboarding", () => {
 		expect(money.formatMoney(1234567850)).toBe("12,345,678.5");
 	});
 
+	it("groups numbers like PKR when no currency is chosen", () => {
+		expect(region.numberLocaleFor(null)).toBe("en-IN");
+		expect(region.numberLocaleFor("USD")).toBe("en-US");
+	});
+
 	it("validates the onboarding choice", () => {
 		const parse = (input: unknown) => region.onboardingSchema.safeParse(input);
 		expect(parse({ region: "pk", currency: "USD" })).toMatchObject({

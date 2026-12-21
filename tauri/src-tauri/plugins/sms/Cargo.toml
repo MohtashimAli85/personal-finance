@@ -1,0 +1,17 @@
+[package]
+name = "tauri-plugin-sms"
+version = "0.1.0"
+edition = "2021"
+links = "tauri-plugin-sms"
+publish = false
+
+[lib]
+name = "tauri_plugin_sms"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+tauri = "2"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

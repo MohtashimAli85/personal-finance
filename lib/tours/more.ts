@@ -20,39 +20,5 @@ export const moreTour: TourDefinition = {
 				side: "bottom",
 			},
 		},
-		{
-			element: '[data-tour="more-hide-amounts"]',
-			popover: {
-				title: "Hide amounts",
-				description: "Hide the numbers when someone is looking at your screen.",
-				side: "top",
-			},
-		},
-		{
-			element: '[data-tour="settings-region"]',
-			popover: {
-				title: "Region and currency",
-				description: "Change your country, currency and how numbers are shown.",
-				side: "top",
-			},
-		},
-		{
-			element: '[data-tour="settings-ai"]',
-			popover: {
-				title: "AI helper (optional)",
-				description:
-					"Let AI sort what you type into categories and answer questions about your money. Download one that runs on this phone, or add a key for an online AI. An online AI sees what you send it.",
-				side: "top",
-			},
-		},
-		{
-			element: '[data-tour="settings-backup"]',
-			popover: {
-				title: "Back up",
-				description:
-					"Your data lives only on this phone. Make a backup now and then.",
-				side: "top",
-			},
-		},
 	],
 };

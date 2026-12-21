@@ -4,14 +4,23 @@ import { createGroq } from "@ai-sdk/groq";
 import { createOpenAI } from "@ai-sdk/openai";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { providerFetch } from "@/lib/ai/http-fetch";
+import { LOCAL_SERVER_VALUE } from "@/lib/ai/labels";
+import {
+	getLocalServerConfig,
+	localServerLanguageModel,
+} from "@/lib/ai/local-server";
 import { type AiProvider, getApiKey } from "@/lib/settings";
 
+export type ModelProvider = AiProvider | "local";
+
 export interface ModelEntry {
-	provider: AiProvider;
+	provider: ModelProvider;
 	model: string;
 }
 
-export const MODEL_CHAIN: ModelEntry[] = [
+type CloudModelEntry = ModelEntry & { provider: AiProvider };
+
+export const MODEL_CHAIN: CloudModelEntry[] = [
 	{ provider: "groq", model: "openai/gpt-oss-120b" },
 	{ provider: "groq", model: "openai/gpt-oss-20b" },
 	{ provider: "gemini", model: "gemini-3.5-flash" },
@@ -24,7 +33,7 @@ export interface ResolvedModel extends ModelEntry {
 	languageModel: LanguageModelV4;
 }
 
-function createModel(entry: ModelEntry, apiKey: string): LanguageModelV4 {
+function createModel(entry: CloudModelEntry, apiKey: string): LanguageModelV4 {
 	switch (entry.provider) {
 		case "groq":
 			return createGroq({ apiKey, fetch: providerFetch })(entry.model);
@@ -38,7 +47,7 @@ function createModel(entry: ModelEntry, apiKey: string): LanguageModelV4 {
 }
 
 export async function availableModels(
-	chain: ModelEntry[] = MODEL_CHAIN,
+	chain: CloudModelEntry[] = MODEL_CHAIN,
 	preferred?: string,
 ): Promise<ResolvedModel[]> {
 	const keys = new Map<AiProvider, string | null>();
@@ -57,8 +66,27 @@ export async function availableModels(
 	return resolved;
 }
 
-export async function availableModelEntries(): Promise<ModelEntry[]> {
-	return (await availableModels()).map(({ provider, model }) => ({
+/** The coach's models in the order to try them. Auto: cloud models, then the local server.
+ * An explicit local pick returns only the local model, so finances never go to a cloud provider silently. */
+export async function coachModels(
+	preferred?: string,
+): Promise<ResolvedModel[]> {
+	const config = await getLocalServerConfig();
+	const local: ResolvedModel[] = config
+		? [
+				{
+					provider: "local",
+					model: config.model,
+					languageModel: localServerLanguageModel(config),
+				},
+			]
+		: [];
+	if (preferred === LOCAL_SERVER_VALUE) return local;
+	return [...(await availableModels(MODEL_CHAIN, preferred)), ...local];
+}
+
+export async function coachModelEntries(): Promise<ModelEntry[]> {
+	return (await coachModels()).map(({ provider, model }) => ({
 		provider,
 		model,
 	}));

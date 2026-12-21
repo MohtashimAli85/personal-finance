@@ -4,19 +4,17 @@ import { useStore } from "@/context/store-context";
 import { useRegionChoice } from "@/hooks/use-region-choice";
 import { useServerAction } from "@/hooks/use-server-action";
 
-export type OnboardingStep = "welcome" | "region" | "how";
+export type OnboardingStep = "welcome" | "currency" | "ai" | "how";
 
 type OnboardingInput = Parameters<typeof completeOnboarding>[0];
 
-const NEW_USER_STEPS: OnboardingStep[] = ["welcome", "region", "how"];
-const EXISTING_USER_STEPS: OnboardingStep[] = ["region"];
+const NEW_USER_STEPS: OnboardingStep[] = ["welcome", "currency", "ai", "how"];
+const EXISTING_USER_STEPS: OnboardingStep[] = ["currency"];
 
 export function useOnboarding() {
 	const accounts = useStore((state) => state.accounts);
-	const { region, currency, onboardingDone } = useStore(
-		(state) => state.region,
-	);
-	const choice = useRegionChoice({ region, currency });
+	const { currency, onboardingDone } = useStore((state) => state.region);
+	const choice = useRegionChoice({ currency });
 	const { isPending, run } = useServerAction();
 	const [dismissed, setDismissed] = useState(false);
 	const [index, setIndex] = useState(0);
@@ -33,13 +31,13 @@ export function useOnboarding() {
 			},
 		);
 
-	const skip = () => complete({});
+	const save = () => complete(choice.payload);
 
 	return {
 		...choice,
 		open: !onboardingDone && !dismissed,
 		onOpenChange: (next: boolean) => {
-			if (!next) skip();
+			if (!next) save();
 		},
 		step: steps[index],
 		isFirst: index === 0,
@@ -48,8 +46,8 @@ export function useOnboarding() {
 		isPending,
 		next: () => setIndex((current) => current + 1),
 		back: () => setIndex((current) => current - 1),
-		skip,
-		finish: () => complete(choice.payload),
+		skip: save,
+		finish: save,
 		addAccount: () => complete(choice.payload, () => setAddAccountOpen(true)),
 		addAccountOpen,
 		setAddAccountOpen,

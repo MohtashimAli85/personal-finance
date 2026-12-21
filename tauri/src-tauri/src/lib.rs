@@ -1,6 +1,7 @@
 mod db;
 mod llm;
 mod mail;
+mod profile;
 
 use db::{DbHandle, KeySource, Method};
 use llm::LlmState;
@@ -192,6 +193,12 @@ fn dev_bench_finish(
     Ok(())
 }
 
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn dev_sample_data_allowed() -> bool {
+    true
+}
+
 #[tauri::command]
 fn db_status(db: tauri::State<'_, DatabaseState>) -> Result<db::DbStatus, String> {
     Ok(db.inner().handle()?.status())
@@ -328,14 +335,27 @@ fn key_source(directory: std::path::PathBuf) -> Box<dyn KeySource> {
     Box::new(db::FileKeySource::new(directory.join("db.key")))
 }
 
+#[cfg(desktop)]
+fn set_dev_window_title(app: &tauri::App) -> tauri::Result<()> {
+    if cfg!(debug_assertions) {
+        if let Some(window) = app.get_webview_window("main") {
+            window.set_title("Personal Finance (Dev)")?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
 		.plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_sms::init())
+        .plugin(tauri_plugin_system_bars::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let directory = match app.path().app_data_dir() {
+            let directory = match app.path().app_data_dir().map(profile::data_dir) {
                 Ok(directory) => directory,
                 Err(error) => {
                     app.manage(DatabaseState::Unavailable(format!(
@@ -363,6 +383,8 @@ pub fn run() {
                 Err(message) => DatabaseState::Unavailable(message),
             };
             app.manage(state);
+            #[cfg(desktop)]
+            set_dev_window_title(app)?;
             let models_dir = directory.join("models");
             if let Err(error) = std::fs::create_dir_all(&models_dir) {
                 eprintln!("failed to create models directory: {error}");
@@ -407,7 +429,8 @@ pub fn run() {
         llm::llm_unload,
         llm::llm_complete_json,
         dev_bench_config,
-        dev_bench_finish
+        dev_bench_finish,
+        dev_sample_data_allowed
     ]);
 
     #[cfg(not(debug_assertions))]

@@ -43,3 +43,7 @@ export async function chooseExtractor(): Promise<Extractor | null> {
 		concurrency: 1,
 	};
 }
+
+export async function hasBankExtractor(): Promise<boolean> {
+	return (await chooseExtractor()) !== null;
+}

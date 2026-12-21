@@ -1,4 +1,4 @@
-import { format, formatDistanceToNow } from "date-fns";
+import { format } from "date-fns";
 import { getAccounts } from "@/lib/account";
 import { getBalanceVerifiedAt, getPendingTotal } from "@/lib/balance-check";
 import { getBudgetView } from "@/lib/budget";
@@ -97,10 +97,4 @@ export async function loadDashboardPage(): Promise<DashboardPageData> {
 		netWorthTrend,
 		spendingByGroup,
 	};
-}
-
-export function formatVerifiedAt(verifiedAt: string | null) {
-	return verifiedAt
-		? `Verified ${formatDistanceToNow(new Date(verifiedAt), { addSuffix: true })}`
-		: "Never verified";
 }

@@ -1,5 +1,5 @@
 import type { CoachUIMessage } from "@/lib/ai/message-types";
-import { availableModelEntries, type ModelEntry } from "@/lib/ai/models";
+import { coachModelEntries, type ModelEntry } from "@/lib/ai/models";
 import { getChat, loadChatMessages } from "@/lib/chat";
 import { getProfile } from "@/lib/settings";
 
@@ -12,7 +12,7 @@ export type ChatPageData = ChatSetup & { messages: CoachUIMessage[] };
 
 export async function loadChatSetup(): Promise<ChatSetup> {
 	return {
-		models: await availableModelEntries(),
+		models: await coachModelEntries(),
 		hasProfile: Object.values(await getProfile()).some(Boolean),
 	};
 }

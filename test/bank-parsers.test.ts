@@ -20,6 +20,7 @@ describe("bank email parsers", () => {
 				expect(outcome.transaction?.description).toBe(
 					fixture.expect.description,
 				);
+				expect(outcome.transaction?.fee).toBe(fixture.expect.fee);
 			} else {
 				expect(outcome.transaction).toBeNull();
 				if (fixture.expect.failure) {

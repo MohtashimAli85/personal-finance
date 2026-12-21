@@ -1,4 +1,5 @@
 import { UserError } from "@/lib/user-error";
+import { hasAmount } from "./parse";
 
 const MAX_ENTRIES = 20;
 
@@ -28,9 +29,10 @@ function splitByAnd(text: string) {
 	let start = 0;
 	for (const match of text.matchAll(re)) {
 		const index = match.index ?? 0;
+		const left = text.slice(start, index);
 		const rest = text.slice(index + match[0].length);
-		if (!startsWithAmount(rest)) continue;
-		parts.push(text.slice(start, index));
+		if (!hasAmount(left) || !startsWithAmount(rest)) continue;
+		parts.push(left);
 		start = index + match[0].length;
 	}
 	parts.push(text.slice(start));

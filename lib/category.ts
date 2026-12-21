@@ -1,7 +1,9 @@
-import { asc, eq } from "drizzle-orm";
+import { subDays } from "date-fns";
+import { and, asc, count, desc, eq, gte } from "drizzle-orm";
 import { cache } from "react";
+import { toDateKey } from "@/lib/date";
 import { db, type Executor } from "@/lib/db";
-import { categories, category_group } from "@/lib/db/schema";
+import { categories, category_group, transactions } from "@/lib/db/schema";
 
 const groupedSelect = {
 	category_id: categories.id,
@@ -66,5 +68,26 @@ export const getGroupedCategories = cache(
 			if (incomeA !== incomeB) return incomeA - incomeB;
 			return (a.sort_order ?? 9998) - (b.sort_order ?? 9998);
 		});
+	},
+);
+
+export const getFrequentCategoryIds = cache(
+	async (limit: number, executor: Executor = db): Promise<string[]> => {
+		const rows = await executor
+			.select({ id: categories.id })
+			.from(transactions)
+			.innerJoin(categories, eq(categories.id, transactions.category_id))
+			.innerJoin(category_group, eq(category_group.id, categories.group_id))
+			.where(
+				and(
+					eq(category_group.is_income, false),
+					gte(transactions.date, toDateKey(subDays(new Date(), 90))),
+				),
+			)
+			.groupBy(categories.id)
+			.orderBy(desc(count()))
+			.limit(limit)
+			.all();
+		return rows.map((row) => row.id);
 	},
 );

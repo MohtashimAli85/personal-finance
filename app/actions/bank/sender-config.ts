@@ -17,6 +17,7 @@ import {
 	refreshSenderSuggestions,
 	type SenderSuggestion,
 } from "@/lib/mail/sender-suggestions";
+import { isSmsId } from "@/lib/mail/sms-messages";
 import { serverAction } from "@/lib/server-action";
 import { UserError } from "@/lib/user-error";
 import { id, requiredText } from "@/lib/validation";
@@ -26,9 +27,12 @@ export type { BankSenderConfig, SenderSuggestion };
 export interface UnparsedEmail {
 	id: string;
 	subject: string | null;
+	snippet: string | null;
 	date: string | null;
 	from: string | null;
 }
+
+const SNIPPET_LENGTH = 120;
 
 /**
  * Bank emails that read like a transaction (they name an amount and a debit or
@@ -59,12 +63,18 @@ export async function listUnparsedBankEmailsAction(): Promise<UnparsedEmail[]> {
 		unparsed.push({
 			id: email.id,
 			subject: email.subject,
+			snippet: isSmsId(email.id) ? snippetOf(email.body_text) : null,
 			date: email.date,
 			from: email.from,
 		});
 	}
 
 	return unparsed.slice(0, 25);
+}
+
+function snippetOf(body: string | null): string | null {
+	const text = (body ?? "").replace(/\s+/g, " ").trim();
+	return text ? text.slice(0, SNIPPET_LENGTH) : null;
 }
 
 export async function listBankSenderConfigsAction(): Promise<
@@ -100,17 +110,32 @@ export const dismissBankSenderSuggestionAction = serverAction(
 	},
 );
 
+const SMS_SENDER = /^\+?[A-Za-z0-9][A-Za-z0-9 _-]{1,19}$/;
+
+const senderEmail = z
+	.string()
+	.trim()
+	.refine(
+		(value) => z.email().safeParse(value).success || SMS_SENDER.test(value),
+		"Enter a valid email address or SMS sender.",
+	);
+
 export const addBankSenderConfigAction = serverAction(
-	z.object({
-		senderEmail: z
-			.string()
-			.trim()
-			.pipe(z.email("Enter a valid email address.")),
-		accountName: requiredText("Account name"),
-	}),
-	async ({ senderEmail, accountName }) => {
+	z.union([
+		z.object({ senderEmail, accountId: id }),
+		z.object({
+			senderEmail,
+			newAccountName: requiredText("Account name"),
+		}),
+	]),
+	async (input) => {
 		try {
-			await addBankSenderConfig(senderEmail, accountName);
+			await addBankSenderConfig(
+				input.senderEmail,
+				"accountId" in input
+					? { accountId: input.accountId }
+					: { accountName: input.newAccountName },
+			);
 		} catch {
 			throw new UserError("That sender is already configured.");
 		}

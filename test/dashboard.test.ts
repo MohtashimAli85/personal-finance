@@ -31,7 +31,10 @@ describe("getDailySpend", () => {
 		await spend(wallet, "2026-11-01", 30_00);
 		await spend(wallet, "2026-11-09", 20_00);
 		await spend(wallet, "2026-11-10", 15_00);
-		await spend(wallet, "2026-11-10", 5_00, { status: "pending" });
+		await spend(wallet, "2026-11-10", 5_00, {
+			source: "email",
+			status: "pending",
+		});
 		await spend(wallet, "2026-11-11", 40_00);
 		await spend(wallet, "2026-11-20", 99_00);
 		await spend(wallet, "2026-10-31", 77_00);

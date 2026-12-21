@@ -1,6 +1,7 @@
 import { APICallError, RetryError } from "ai";
 import type { AiProvider, ApiKeySource } from "@/lib/settings";
 import { API_KEY_ENV_VARS, PROVIDER_LABELS } from "./labels";
+import type { ModelProvider } from "./models";
 
 const unwrap = (error: unknown): unknown =>
 	RetryError.isInstance(error) ? error.lastError : error;
@@ -14,6 +15,17 @@ export const isKeyRejected = (error: unknown) => {
 	const status = statusOf(error);
 	return status === 401 || status === 403;
 };
+
+export const LOCAL_UNREACHABLE =
+	"Couldn't reach your local server. Make sure Ollama or LM Studio is running.";
+
+const LOCAL_NO_TOOLS =
+	/not support\w* tools|tools? (?:is |are )?not supported/i;
+
+const responseText = (error: unknown) =>
+	APICallError.isInstance(error)
+		? `${error.message} ${error.responseBody ?? ""}`
+		: "";
 
 const NETWORK_CODES = new Set([
 	"ENOTFOUND",
@@ -52,11 +64,30 @@ function describeRejectedKey(
 		: `${name} rejected your saved API key. Replace it in Settings.`;
 }
 
+function describeLocalError(error: unknown, model: string): string {
+	const inner = unwrap(error);
+	const status = statusOf(inner);
+	if (status === undefined) return LOCAL_UNREACHABLE;
+	if (LOCAL_NO_TOOLS.test(responseText(inner))) {
+		return `${model} can't look up your budget because it doesn't support tools. Pick another model in Settings.`;
+	}
+	if (status === 401 || status === 403) {
+		return "Your local server refused the request from this app. Check its settings and try again.";
+	}
+	if (status === 404) {
+		return `${model} isn't on your local server. Download it again in Ollama or LM Studio, or pick another model in Settings.`;
+	}
+	return `Your local server couldn't answer (HTTP ${status}). Check that Ollama or LM Studio is running and try again.`;
+}
+
 export function describeAiError(
 	error: unknown,
-	provider: AiProvider,
-	context: { source?: ApiKeySource; inSettings?: boolean } = {},
+	provider: ModelProvider,
+	context: { source?: ApiKeySource; inSettings?: boolean; model?: string } = {},
 ): string {
+	if (provider === "local") {
+		return describeLocalError(error, context.model ?? "This model");
+	}
 	const name = PROVIDER_LABELS[provider];
 	const inner = unwrap(error);
 	const status = statusOf(inner);

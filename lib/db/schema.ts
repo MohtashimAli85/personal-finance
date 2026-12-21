@@ -75,9 +75,10 @@ export const transactions = sqliteTable(
 		deposit: integer("deposit"),
 		source: text("source").notNull().default("manual"),
 		external_hash: text("external_hash"),
-		// "pending" rows (fresh bank imports) are excluded from budget activity
-		// until reviewed and accepted; "cleared" is the default for everything
-		// entered directly and for rows a user has accepted.
+		// Fresh bank imports are inserted as "pending" with source "email" and
+		// stay out of every balance, budget and total until accepted (see
+		// lib/unreviewed-import.ts). Pending rows with any other source, e.g.
+		// set by hand on a manual entry, count like cleared ones.
 		status: text("status")
 			.$type<"pending" | "cleared">()
 			.notNull()
