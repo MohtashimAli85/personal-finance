@@ -16,15 +16,17 @@ const config = {
 
 export default function SpendingByGroupChart({
 	data,
+	emptyMessage,
 }: {
 	data: { name: string; spent: number }[];
+	emptyMessage: string;
 }) {
 	const points = data
 		.slice(0, 6)
 		.map((d) => ({ name: d.name, spent: fromCents(d.spent) }));
 
 	if (points.length === 0) {
-		return <ChartEmpty>No spending yet this month.</ChartEmpty>;
+		return <ChartEmpty>{emptyMessage}</ChartEmpty>;
 	}
 
 	return (

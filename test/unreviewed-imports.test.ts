@@ -42,9 +42,10 @@ describe("unreviewed bank imports", () => {
 	});
 
 	it("are left out of the net worth trend", async () => {
-		const { getNetWorthTrend } = await import("@/lib/dashboard");
-		const trend = await getNetWorthTrend(1);
-		expect(trend.at(-1)?.netWorth).toBe(500);
+		const { getMonthlyHistory } = await import("@/lib/dashboard");
+		const { periodCharts, RECENT } = await import("@/lib/chart-period");
+		const history = await getMonthlyHistory();
+		expect(periodCharts(history, RECENT).netWorth.at(-1)?.netWorth).toBe(500);
 	});
 
 	it("are left out of the balance, manual pending is not", () => {

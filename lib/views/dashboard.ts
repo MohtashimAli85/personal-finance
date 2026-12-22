@@ -3,27 +3,17 @@ import { getAccounts } from "@/lib/account";
 import { getBalanceVerifiedAt, getPendingTotal } from "@/lib/balance-check";
 import { countPendingBankTransactions } from "@/lib/bank-transaction";
 import { getBudgetViewWithRecurring } from "@/lib/budget-mutations";
+import type { DashboardHistory } from "@/lib/chart-period";
 import {
-	getCashFlow,
 	getDailySpend,
-	getNetWorthTrend,
+	getMonthlyHistory,
 	getOverspent,
-	getSpendingByGroup,
 } from "@/lib/dashboard";
 import { getMonthKey, getMonthRange } from "@/lib/date";
 import { type GoalView, getGoals } from "@/lib/goal";
 import { getHouseExcludedCategories } from "@/lib/house-spend-categories";
 import { getSummary } from "@/lib/summary";
 import { getTransactions } from "@/lib/transaction";
-
-type CashFlowPoint = {
-	month: string;
-	label: string;
-	income: number;
-	spent: number;
-};
-type NetWorthPoint = { month: string; label: string; netWorth: number };
-type SpendingGroupPoint = { name: string; spent: number };
 
 export type DashboardPageData = {
 	monthName: string;
@@ -41,9 +31,7 @@ export type DashboardPageData = {
 	overspent: ReturnType<typeof getOverspent>;
 	verifiedAt: string | null;
 	pendingTotal: number;
-	cashFlow: CashFlowPoint[];
-	netWorthTrend: NetWorthPoint[];
-	spendingByGroup: SpendingGroupPoint[];
+	history: DashboardHistory;
 	pendingBankCount: number;
 };
 
@@ -75,9 +63,7 @@ export async function loadDashboardPage(): Promise<DashboardPageData> {
 	const overspent = getOverspent(budget);
 	const verifiedAt = await getBalanceVerifiedAt();
 	const pendingTotal = await getPendingTotal();
-	const cashFlow = await getCashFlow();
-	const netWorthTrend = await getNetWorthTrend();
-	const spendingByGroup = getSpendingByGroup(budget);
+	const history = await getMonthlyHistory();
 	const pendingBankCount = await countPendingBankTransactions();
 
 	return {
@@ -96,9 +82,7 @@ export async function loadDashboardPage(): Promise<DashboardPageData> {
 		overspent,
 		verifiedAt,
 		pendingTotal,
-		cashFlow,
-		netWorthTrend,
-		spendingByGroup,
+		history,
 		pendingBankCount,
 	};
 }
