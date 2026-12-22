@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import { useTransactionSelection } from "@/context/transaction-selection-context";
 import { useQueryParams } from "@/hooks/use-query-params";
@@ -26,27 +25,9 @@ export default function TransactionMobileList({
 	const { selectionMode } = useTransactionSelection();
 	const { remove } = useDeleteTransactions();
 	const toggleCleared = useToggleCleared();
-	const { searchParams, setParams } = useQueryParams();
-	const location = useLocation();
+	const { setParams } = useQueryParams();
 	const groups = useMemo(() => groupByDate(transactions), [transactions]);
 	const sentinelRef = useRef<HTMLDivElement>(null);
-	const listRef = useRef<HTMLDivElement>(null);
-	const scrollKey = useMemo(() => {
-		const params = new URLSearchParams(searchParams.toString());
-		params.delete("limit");
-		params.delete("new");
-		return `${location.pathname}?${params.toString()}`;
-	}, [location.pathname, searchParams]);
-
-	useEffect(() => {
-		void scrollKey;
-		const container = listRef.current?.closest<HTMLElement>(
-			"[data-mobile-scroll]",
-		);
-		if (container) container.scrollTo({ top: 0 });
-		else window.scrollTo({ top: 0 });
-	}, [scrollKey]);
-
 	const loadMore = useCallback(() => {
 		if (!hasMore) return;
 		setParams({ limit: String(transactions.length + 50) });
@@ -67,10 +48,7 @@ export default function TransactionMobileList({
 	}, [hasMore, loadMore]);
 
 	return (
-		<div
-			ref={listRef}
-			className="pb-[calc(9.5rem+env(safe-area-inset-bottom))] md:hidden"
-		>
+		<div className="pb-[calc(9.5rem+env(safe-area-inset-bottom))] md:hidden">
 			{transactions.length === 0 ? (
 				<div className="py-12">
 					<TransactionsEmptyState />
