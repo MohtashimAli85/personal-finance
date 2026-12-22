@@ -6,6 +6,27 @@ Read `docs/PROJECT_STATUS.md` before exploring the code. It maps the screens,
 the phone UI, settings, money handling and what's in progress, and links the
 active plans. Update it when a feature ships or a plan changes.
 
+# Goal
+
+Launch on Google Play as v1.0: free, no subscription, no ads, aimed first at
+people in Pakistan. Phone comes first. Judge every change as someone who just
+installed the app and has never budgeted:
+
+- They can log spending without setting up a budget, AI or bank import first.
+- Plain words, no jargon ("Left to plan", not "To budget"). No provider or
+  technical terms unless the user is choosing one.
+- Empty screens say what to do next and have the button for it.
+- Red means the user should act, never "you haven't set this up yet".
+- What the app says about privacy must be true in the code.
+
+# Google Play rules that affect code
+
+- `READ_SMS` is only allowed as "SMS-based money management". Show the in-app
+  disclosure with a way to decline right before asking for permission.
+- Never send personal or non-bank SMS off the phone.
+- Update `PRIVACY.md` whenever the data that leaves the phone changes.
+- The package ID `com.personal_finance.app` can't change after the first upload.
+
 # Project rules
 
 ## UI: only shadcn/ui

@@ -6,6 +6,7 @@ import {
 } from "@/app/actions/transaction/mutations";
 import { useServerAction } from "@/hooks/use-server-action";
 import { toDateKey } from "@/lib/date";
+import { isAmountMissing, useAmountRequired } from "./use-amount-required";
 
 /** A transaction being typed in. payment/deposit are decimals as entered,
  * not cents - the server action converts them. */
@@ -19,10 +20,9 @@ export interface TransactionDraft {
 	category_id: string | null;
 }
 
-const transferError = (from: string, to: string, amount: number) => {
+const transferError = (from: string, to: string) => {
 	if (!from || !to) return "Choose both accounts for this transfer.";
 	if (from === to) return "Pick two different accounts.";
-	if (!(amount > 0)) return "Enter an amount.";
 	return null;
 };
 
@@ -55,6 +55,8 @@ export function useTransactionDraft({
 	);
 	const latest = useRef(transaction);
 	const { run } = useServerAction();
+	const { amountError, amountInputRef, rejectMissingAmount, clearAmountError } =
+		useAmountRequired();
 
 	const save = (next: TransactionDraft | undefined) => {
 		latest.current = next;
@@ -71,7 +73,7 @@ export function useTransactionDraft({
 		const done = keepOpen ? initializeTransaction : cancelTransaction;
 		const to = tx.transfer_to_account_id;
 		if (to !== null) {
-			const error = transferError(tx.account_id, to, tx.payment);
+			const error = transferError(tx.account_id, to);
 			if (error) {
 				toast.error(error);
 				return;
@@ -95,6 +97,15 @@ export function useTransactionDraft({
 		}
 		run(() => createTransaction(tx), done);
 	};
+	const saveTransaction = () => {
+		const tx = latest.current;
+		if (!tx) return;
+		if (isAmountMissing(tx.payment || tx.deposit)) {
+			rejectMissingAmount();
+			return;
+		}
+		addTransaction(false);
+	};
 
 	return {
 		transaction,
@@ -102,5 +113,9 @@ export function useTransactionDraft({
 		cancelTransaction,
 		updateTransaction,
 		addTransaction,
+		saveTransaction,
+		amountError,
+		amountInputRef,
+		clearAmountError,
 	};
 }

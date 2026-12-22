@@ -1,9 +1,11 @@
+import CategoryIcon from "@/components/category-icon";
 import SignedAmount from "@/components/signed-amount";
-import TransactionCheckbox from "@/components/transactions/transaction-checkbox";
+import { useCategoryVisual } from "@/hooks/use-category-visual";
 import type { BankTransactionRow } from "@/lib/bank-transaction";
 import { formatShortDate } from "@/lib/date";
 import PendingCategoryPicker from "./pending-category-picker";
 import PendingRowActions from "./pending-row-actions";
+import PendingRowSelect from "./pending-row-select";
 
 export default function PendingReviewRow({
 	transaction: t,
@@ -22,9 +24,11 @@ export default function PendingReviewRow({
 	onAccept: () => void;
 	onReject: () => void;
 }) {
+	const visual = useCategoryVisual(category);
 	return (
-		<li className="group flex flex-wrap items-center gap-x-3 gap-y-2 border-t px-4 py-3">
-			<TransactionCheckbox id={t.id} alwaysVisible />
+		<li className="group flex flex-wrap items-center gap-x-3 gap-y-2 border-t px-4 py-2 md:py-3">
+			<PendingRowSelect id={t.id} />
+			<CategoryIcon tone={visual?.tone ?? "neutral"} name={visual?.name} />
 			<div className="min-w-0 flex-1">
 				<p className="truncate font-medium">{t.notes ?? "—"}</p>
 				<p className="truncate text-xs text-muted-foreground">
@@ -38,8 +42,8 @@ export default function PendingReviewRow({
 				deposit={t.deposit}
 				className="shrink-0"
 			/>
-			<div className="flex w-full items-center gap-2 pl-7 md:w-auto md:pl-0">
-				<div className="min-w-0 flex-1 md:w-48 md:flex-none">
+			<div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:flex-nowrap">
+				<div className="w-full md:w-48">
 					<PendingCategoryPicker
 						value={category}
 						label={t.category_name ?? undefined}

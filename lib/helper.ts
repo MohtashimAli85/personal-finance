@@ -11,3 +11,5 @@ export function formatCurrency(cents: number) {
 
 export const plural = (count: number, noun: string, many = `${noun}s`) =>
 	`${count.toLocaleString("en-US")} ${count === 1 ? noun : many}`;
+
+export const capCount = (count: number) => (count > 9 ? "9+" : String(count));

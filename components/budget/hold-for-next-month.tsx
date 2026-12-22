@@ -29,7 +29,7 @@ export default function HoldForNextMonth({
 					<InputNumber
 						value={amount}
 						onChange={setAmount}
-						aria-label="Amount to hold"
+						aria-label="Amount to save"
 						className="h-11 min-h-11 md:h-8 md:min-h-0"
 					/>
 					<Button
@@ -38,7 +38,7 @@ export default function HoldForNextMonth({
 						className="h-11 min-h-11 md:h-8 md:min-h-0"
 						disabled={isPending}
 					>
-						Hold for next month
+						Save for next month
 					</Button>
 				</form>
 			)}
@@ -50,7 +50,7 @@ export default function HoldForNextMonth({
 					disabled={isPending}
 					onClick={reset}
 				>
-					Reset next month&apos;s hold
+					Reset next month&apos;s savings
 				</Button>
 			)}
 		</div>

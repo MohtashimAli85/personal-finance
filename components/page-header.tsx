@@ -15,7 +15,7 @@ export default function PageHeader({
 		<header className="flex flex-col gap-1">
 			<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
 				<div className="flex min-w-0 items-center gap-1">
-					<h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
+					<h1 className="min-w-0 truncate font-display text-xl font-semibold tracking-tight">
 						{title}
 					</h1>
 					<TourHelpButton />

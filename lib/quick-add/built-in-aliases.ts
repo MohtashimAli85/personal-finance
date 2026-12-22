@@ -1,4 +1,4 @@
-export const BUILT_IN_ALIASES: Record<string, string[]> = {
+const EXPENSE_ALIASES: Record<string, string[]> = {
 	Transport: [
 		"petrol",
 		"fuel",
@@ -54,4 +54,16 @@ export const BUILT_IN_ALIASES: Record<string, string[]> = {
 	],
 	Rent: ["rent", "kiraya"],
 	Charity: ["zakat", "sadqa", "sadaqah", "khairat", "charity"],
+};
+
+// "pay" is left out on purpose: it would claim "pay gas bill" and similar
+// expense lines as salary.
+export const BUILT_IN_INCOME_ALIASES: Record<string, string[]> = {
+	Salary: ["salary", "tankhwa", "tankhuwa", "paycheck", "wages"],
+	"Other income": ["bonus", "freelance", "profit", "refund", "commission"],
+};
+
+export const BUILT_IN_ALIASES: Record<string, string[]> = {
+	...EXPENSE_ALIASES,
+	...BUILT_IN_INCOME_ALIASES,
 };

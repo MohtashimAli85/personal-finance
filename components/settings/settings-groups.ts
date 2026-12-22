@@ -30,7 +30,8 @@ export const SETTINGS_GROUPS: SettingsGroupMeta[] = [
 		id: "profile",
 		label: "Profile",
 		icon: UserRound,
-		description: "What the AI coach knows about you and how it talks to you.",
+		description:
+			"What you write here is stored on this device and sent to your AI service with each coach chat.",
 	},
 	{
 		id: "budget",

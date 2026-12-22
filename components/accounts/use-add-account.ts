@@ -8,6 +8,7 @@ import { createAccount } from "@/app/actions/accounts/mutations";
 import { useStore } from "@/context/store-context";
 import { useMutation } from "@/hooks/use-mutation";
 import { REGION_EXAMPLES } from "@/lib/region";
+import { useBackClose } from "@/tauri/src/hooks/use-back-close";
 import { type AccountValues, accountSchema, type SchemaInput } from "./schema";
 
 const initialState = { message: "", success: false };
@@ -38,6 +39,8 @@ export function useAddAccount(options?: {
 			}, 300);
 		}
 	};
+
+	useBackClose(open, () => onOpenChange(false));
 
 	const onSubmit = (values: AccountValues) => {
 		mutate(values, {

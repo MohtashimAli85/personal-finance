@@ -1,10 +1,12 @@
 "use client";
 
+import type { RefObject } from "react";
 import AccountCombobox from "@/components/accounts/account-combobox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import TransactionAmountField from "./transaction-amount-field";
 import TransactionCategoryRow from "./transaction-category-row";
+import { SHEET_SELECT } from "./transaction-cells";
 import TransactionDateChips from "./transaction-date-chips";
 import TransactionMoreOptions from "./transaction-more-options";
 import type { SheetPopups } from "./use-sheet-popups";
@@ -21,6 +23,8 @@ export type SheetFields = {
 	onDirectionChange: (direction: Direction) => void;
 	amount: string;
 	onAmountChange: (amount: string) => void;
+	amountError?: string;
+	amountInputRef?: RefObject<HTMLInputElement | null>;
 	autoFocusAmount?: boolean;
 	categoryId?: string;
 	onCategoryChange: (id: string | null) => void;
@@ -51,6 +55,8 @@ export default function TransactionSheetFields({
 				onDirectionChange={fields.onDirectionChange}
 				amount={fields.amount}
 				onAmountChange={fields.onAmountChange}
+				error={fields.amountError}
+				inputRef={fields.amountInputRef}
 				autoFocus={fields.autoFocusAmount}
 				canTransfer={!!fields.transfer}
 			/>
@@ -58,14 +64,13 @@ export default function TransactionSheetFields({
 				(fields.offBudget ? (
 					<p className="text-sm italic text-muted-foreground">Off budget</p>
 				) : (
-					fields.direction === "spent" && (
-						<TransactionCategoryRow
-							value={fields.categoryId}
-							onChange={fields.onCategoryChange}
-							open={popups.categoryOpen}
-							onOpenChange={popups.setCategoryOpen}
-						/>
-					)
+					<TransactionCategoryRow
+						direction={fields.direction}
+						value={fields.categoryId}
+						onChange={fields.onCategoryChange}
+						open={popups.categoryOpen}
+						onOpenChange={popups.setCategoryOpen}
+					/>
 				))}
 			<TransactionDateChips
 				date={fields.date}
@@ -82,6 +87,8 @@ export default function TransactionSheetFields({
 							value={fields.transfer.from.value}
 							label={fields.transfer.from.label}
 							onChange={fields.transfer.from.onChange}
+							className={SHEET_SELECT}
+							showTrigger
 						/>
 					</Field>
 					<Field>
@@ -91,6 +98,8 @@ export default function TransactionSheetFields({
 							value={fields.transfer.to.value}
 							label={fields.transfer.to.label}
 							onChange={fields.transfer.to.onChange}
+							className={SHEET_SELECT}
+							showTrigger
 						/>
 					</Field>
 				</>
@@ -100,6 +109,8 @@ export default function TransactionSheetFields({
 						value={fields.account.value}
 						label={fields.account.label}
 						onChange={fields.account.onChange}
+						className={SHEET_SELECT}
+						showTrigger
 					/>
 				)
 			)}

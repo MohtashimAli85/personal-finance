@@ -2,6 +2,7 @@ import type { Driver } from "driver.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { useStore } from "@/context/store-context";
+import { useHasAccounts } from "@/hooks/use-has-accounts";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { REGION_EXAMPLES } from "@/lib/region";
 import { findTour } from "@/lib/tours";
@@ -16,7 +17,7 @@ export function useRouteTour() {
 	const { pathname } = useLocation();
 	const isMobile = useIsMobile();
 	const { region, onboardingDone } = useStore((state) => state.region);
-	const hasAccounts = useStore((state) => state.accounts.length > 0);
+	const hasAccounts = useHasAccounts();
 	const tour = findTour(pathname);
 	const available =
 		!!tour &&

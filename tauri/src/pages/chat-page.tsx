@@ -5,7 +5,7 @@ import {
 } from "react-router";
 import ChatView from "@/components/chat/chat-view";
 import { type ChatPageData, loadChatPage } from "@/lib/views/chat";
-import { aiSettingsLink, bankSource } from "../lib/platform";
+import { aiSettingsLink } from "../lib/platform";
 import NotFoundPage from "./not-found-page";
 
 export async function loader({ params }: LoaderFunctionArgs) {
@@ -24,7 +24,6 @@ export default function ChatPage() {
 			initialMessages={messages}
 			isNew={false}
 			aiSettings={aiSettingsLink()}
-			bankSource={bankSource()}
 			{...setup}
 		/>
 	);

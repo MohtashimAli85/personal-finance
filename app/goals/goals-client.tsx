@@ -1,13 +1,13 @@
 "use client";
 
 import { Plus, Target } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import GoalCard from "@/components/goals/goal-card";
 import GoalDialog, {
 	type LinkableCategory,
 } from "@/components/goals/goal-dialog";
 import { Money } from "@/components/money";
+import { TONE_CLASS } from "@/components/note-tone-classes";
 import PageContainer from "@/components/page-container";
 import PageFigure from "@/components/page-figure";
 import PageHeader from "@/components/page-header";
@@ -60,15 +60,7 @@ export default function GoalsClient({
 		<PageContainer className="max-w-5xl">
 			<PageHeader
 				title="Goals"
-				description={
-					<>
-						Each goal is a category on your{" "}
-						<Link href="/budget" className="underline underline-offset-4">
-							budget
-						</Link>
-						. Budget money into it every month to save toward the target.
-					</>
-				}
+				description="Put some money aside each month until you reach your goal."
 				figures={
 					active.length > 0 && (
 						<>
@@ -91,7 +83,7 @@ export default function GoalsClient({
 			{active.length === 0 ? (
 				<Empty className="border">
 					<EmptyHeader>
-						<EmptyMedia variant="icon">
+						<EmptyMedia variant="icon" className={TONE_CLASS.mustard.tile}>
 							<Target />
 						</EmptyMedia>
 						<EmptyTitle>No active goals</EmptyTitle>

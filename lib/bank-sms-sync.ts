@@ -38,9 +38,9 @@ export async function syncSmsTransactions(messages: SmsMessage[]) {
 	);
 
 	const stored = await storedSmsRows(configs);
-	const { inserted, skipped, failedToParse, beforeStart } =
+	const { inserted, skipped, failedToParse, beforeStart, alreadyRecorded } =
 		await importEmailTransactions(stored, configs);
 
 	await recordBankSyncAt(Date.now());
-	return { inserted, skipped, failedToParse, beforeStart };
+	return { inserted, skipped, failedToParse, beforeStart, alreadyRecorded };
 }

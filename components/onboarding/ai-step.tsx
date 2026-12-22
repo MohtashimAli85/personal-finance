@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { AiChoice } from "@/hooks/use-ai-choice";
+import type { Region } from "@/lib/region";
 import type { OnDeviceSetup } from "./on-device-setup";
 import OnboardingStep from "./onboarding-step";
 
@@ -21,17 +22,20 @@ export default function AiStep({
 	onDevice,
 	choice,
 	onChoice,
+	region,
 }: {
 	canStore: boolean;
 	onDevice?: OnDeviceSetup;
 	choice: AiChoice;
 	onChoice: (choice: AiChoice) => void;
+	region: Region | null;
 }) {
+	const teaWord = region === "intl" ? "coffee" : "chai";
 	return (
 		<OnboardingStep
 			icon={SparklesIcon}
 			title="Let AI sort your spending"
-			description="Type 3000 fast food and AI puts it in the right category. Optional — you can set this up later in Settings."
+			description={`Optional. The app already understands words like groceries, petrol and ${teaWord}. AI helps with the rest.`}
 		>
 			<RadioGroup
 				value={choice}

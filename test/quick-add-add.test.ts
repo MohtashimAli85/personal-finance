@@ -211,3 +211,118 @@ describe("word aliases", () => {
 		expect(await aliases.learnedAliases()).toEqual({});
 	});
 });
+
+describe("income lines", () => {
+	const incomeGroupId = async () => {
+		const { category_group } = ctx.schema;
+		const existing = await ctx.db
+			.select({ id: category_group.id })
+			.from(category_group)
+			.where(eq(category_group.is_income, true))
+			.get();
+		if (existing) return existing.id;
+		const id = randomUUID();
+		await ctx.db
+			.insert(category_group)
+			.values({ id, name: "Income", is_income: true, sort_order: 9999 })
+			.run();
+		return id;
+	};
+
+	it("files salary, bonus and refund under their income categories", async () => {
+		await starter.createStarterBudget("pk");
+		expect(
+			await add.addTransactionFromText("120000 salary", { pickCategory: noAi }),
+		).toMatchObject({ category: "Salary", deposit: true, amount: 12_000_000 });
+		expect(
+			await add.addTransactionFromText("50000 bonus", { pickCategory: noAi }),
+		).toMatchObject({ category: "Other income", deposit: true });
+		expect(
+			await add.addTransactionFromText("2000 refund", { pickCategory: noAi }),
+		).toMatchObject({
+			category: "Other income",
+			deposit: true,
+			amount: 200_000,
+		});
+	});
+
+	it("creates Salary when the only income category is Starting Balances", async () => {
+		const { createAccountRecord } = await import("@/lib/account-mutations");
+		await createAccountRecord({
+			name: "Bank",
+			startingBalance: 100_00,
+			offBudget: false,
+		});
+		expect(
+			await add.addTransactionFromText("120000 salary", { pickCategory: noAi }),
+		).toMatchObject({ category: "Salary", deposit: true });
+	});
+
+	it("never picks Starting Balances by name, alias or AI", async () => {
+		const { createAccountRecord } = await import("@/lib/account-mutations");
+		await createAccountRecord({
+			name: "Bank",
+			startingBalance: 100_00,
+			offBudget: false,
+		});
+		const startingId = (
+			await ctx.db
+				.select({ id: ctx.schema.categories.id })
+				.from(ctx.schema.categories)
+				.where(eq(ctx.schema.categories.name, "Starting Balances"))
+				.get()
+		)?.id;
+		await aliases.learnAliases([
+			{ word: "opening", categoryId: startingId ?? "" },
+		]);
+		const drafts = await add.draftQuickAdd(
+			"500 starting balances\n500 opening\n500 mystery",
+			{ pickCategory: async () => "Starting Balances" },
+		);
+		expect(drafts.map((draft) => draft.categoryId)).toEqual([null, null, null]);
+	});
+
+	it("uses a single income category the user already has", async () => {
+		await ctx.db
+			.insert(ctx.schema.categories)
+			.values({
+				id: randomUUID(),
+				name: "Income",
+				group_id: await incomeGroupId(),
+			})
+			.run();
+		expect(
+			await add.addTransactionFromText("120000 salary", { pickCategory: noAi }),
+		).toMatchObject({ category: "Income", deposit: true });
+		expect(
+			await add.addTransactionFromText("50000 bonus", { pickCategory: noAi }),
+		).toMatchObject({ category: "Income", deposit: true });
+	});
+
+	it("keeps pay lines on expense categories", async () => {
+		await starter.createStarterBudget("pk");
+		expect(
+			await add.addTransactionFromText("pay rent 30000", {
+				pickCategory: noAi,
+			}),
+		).toMatchObject({ category: "Rent", deposit: false, amount: 3_000_000 });
+		expect(
+			await add.addTransactionFromText("pay gas bill 3000", {
+				pickCategory: noAi,
+			}),
+		).toMatchObject({ category: "Gas", deposit: false });
+	});
+
+	it("counts a salary in the period's income", async () => {
+		await starter.createStarterBudget("pk");
+		await add.addTransactionFromText("120000 salary", { pickCategory: noAi });
+		const { getSummary } = await import("@/lib/summary");
+		const { toDateKey } = await import("@/lib/date");
+		const today = new Date();
+		const tomorrow = new Date(today.getTime() + 86_400_000);
+		expect(await getSummary(toDateKey(today), toDateKey(tomorrow))).toEqual({
+			income: 12_000_000,
+			expense: 0,
+		});
+	});
+});

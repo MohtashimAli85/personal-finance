@@ -25,10 +25,9 @@ export function useTransactionDirection({
 	const choose = (next: Direction) => {
 		if (next === direction) return;
 		setDirection(next);
-		if (next === "received" && !isIncome(categoryId)) {
-			onCategoryChange(incomeIds[0] ?? null);
-		}
-		if (next === "spent" && isIncome(categoryId)) onCategoryChange(null);
+		const fits =
+			next === "received" ? isIncome(categoryId) : !isIncome(categoryId);
+		if (categoryId && !fits) onCategoryChange(null);
 	};
 
 	return { direction, choose };

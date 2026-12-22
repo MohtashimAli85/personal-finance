@@ -8,6 +8,8 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import { dayLabel, parseDateKey, toDateKey } from "@/lib/date";
+import { keepFocus } from "@/lib/keep-focus";
+import { DATE_CHIP } from "./transaction-cells";
 import { useDayKeys } from "./use-day-keys";
 
 export default function TransactionDateChips({
@@ -25,7 +27,6 @@ export default function TransactionDateChips({
 	const isToday = date === today;
 	const isYesterday = date === yesterday;
 	const isOther = !isToday && !isYesterday;
-	const chipClass = "h-9 max-md:min-h-11 rounded-full px-3";
 
 	return (
 		<div className="flex flex-wrap gap-2">
@@ -33,7 +34,8 @@ export default function TransactionDateChips({
 				type="button"
 				size="sm"
 				variant={isToday ? "default" : "outline"}
-				className={chipClass}
+				className={DATE_CHIP}
+				onMouseDown={keepFocus}
 				onClick={() => onDateChange(today)}
 			>
 				Today
@@ -42,7 +44,8 @@ export default function TransactionDateChips({
 				type="button"
 				size="sm"
 				variant={isYesterday ? "default" : "outline"}
-				className={chipClass}
+				className={DATE_CHIP}
+				onMouseDown={keepFocus}
 				onClick={() => onDateChange(yesterday)}
 			>
 				Yesterday
@@ -53,7 +56,7 @@ export default function TransactionDateChips({
 						type="button"
 						size="sm"
 						variant={isOther ? "default" : "outline"}
-						className={chipClass}
+						className={DATE_CHIP}
 					>
 						{isOther && date ? dayLabel(date) : "Pick date"}
 					</Button>

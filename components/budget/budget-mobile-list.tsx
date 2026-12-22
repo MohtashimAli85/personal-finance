@@ -22,9 +22,11 @@ export default function BudgetMobileList({
 		collapsedGroups,
 		visibleGroups,
 		visibleCategories,
+		totals,
 	} = useBudgetContext();
 	const selection = useMobileBudgetSelection();
 	const groups = visibleGroups(orderedGroups);
+	const unplanned = totals.budgeted === 0;
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col px-0 pt-3">
@@ -38,12 +40,14 @@ export default function BudgetMobileList({
 							group={group}
 							collapsed={collapsedGroups[group.id] ?? false}
 							categories={visibleCategories(group.categories)}
+							unplanned={unplanned}
 							onOpenCategory={selection.editCategory}
 							onOpenGroupMenu={selection.openGroupMenu}
 						/>
 					))}
 					<Button
 						type="button"
+						variant="outline"
 						className="h-12 min-h-12 w-full"
 						onClick={() => onAddCategory(null)}
 					>

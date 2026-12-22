@@ -28,7 +28,7 @@ const FEATURES = [
 	{
 		icon: ShieldCheckIcon,
 		title: "Private by default",
-		description: "No sign-up. Your data is stored only on this phone.",
+		description: "No sign-up, no ads. Your data is stored on your device.",
 	},
 ];
 

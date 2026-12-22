@@ -16,31 +16,40 @@ export default function PendingRowActions({
 	onReject: () => void;
 }) {
 	const actions = [
-		{ label: "Accept", icon: Check, onClick: onAccept, className: undefined },
 		{
-			label: "Reject",
+			label: "Add",
+			tooltip: "Add to budget",
+			icon: Check,
+			variant: "default" as const,
+			onClick: onAccept,
+		},
+		{
+			label: "Remove",
+			tooltip: "Remove",
 			icon: X,
+			variant: "outline" as const,
 			onClick: onReject,
-			className: "text-destructive",
 		},
 	];
 
 	return (
-		<div className="flex gap-1">
+		<div className="flex w-full gap-2 md:w-auto md:gap-1">
 			{actions.map((action) => (
 				<Tooltip key={action.label}>
 					<TooltipTrigger asChild>
 						<Button
-							variant="ghost"
+							variant={action.variant}
 							size="icon-sm"
 							aria-label={action.label}
 							disabled={disabled}
 							onClick={action.onClick}
+							className="max-md:h-11 max-md:w-auto max-md:flex-1 max-md:gap-1.5 max-md:px-3"
 						>
-							<action.icon className={action.className} />
+							<action.icon />
+							<span className="hidden max-md:inline">{action.label}</span>
 						</Button>
 					</TooltipTrigger>
-					<TooltipContent>{action.label}</TooltipContent>
+					<TooltipContent>{action.tooltip}</TooltipContent>
 				</Tooltip>
 			))}
 		</div>

@@ -22,6 +22,7 @@ import RecentTransactions from "@/components/dashboard/recent-transactions";
 import SpendingByGroupChart from "@/components/dashboard/spending-by-group-chart";
 import StatCard from "@/components/dashboard/stat-card";
 import { Money } from "@/components/money";
+import { TONE_CLASS } from "@/components/note-tone-classes";
 import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ export default function DashboardScreen({
 	cashFlow,
 	netWorthTrend,
 	spendingByGroup,
+	pendingBankCount,
 }: DashboardPageData) {
 	const header = (
 		<PageHeader title="Dashboard" description={`Your money in ${monthYear}`} />
@@ -69,7 +71,7 @@ export default function DashboardScreen({
 				{header}
 				<Empty className="border">
 					<EmptyHeader>
-						<EmptyMedia variant="icon">
+						<EmptyMedia variant="icon" className={TONE_CLASS.green.tile}>
 							<Landmark />
 						</EmptyMedia>
 						<EmptyTitle>Add your first account</EmptyTitle>
@@ -162,7 +164,7 @@ export default function DashboardScreen({
 						footer={
 							<div className="flex items-center gap-1">
 								{houseExcluded.length > 0
-									? `Leaves out ${categoryCount(houseExcluded.length)}`
+									? `Skips ${categoryCount(houseExcluded.length)}`
 									: "Counts every category"}{" "}
 								·
 								<HouseSpendDialog excluded={houseExcluded} />
@@ -184,14 +186,20 @@ export default function DashboardScreen({
 				/>
 				<StatCard
 					label={`Overspent · ${monthName}`}
-					value={overspent.total}
+					value={overspent.planned ? overspent.total : null}
 					icon={TriangleAlert}
 					href="/budget"
 					valueClassName={
-						overspent.count > 0 ? "text-destructive" : "text-positive"
+						!overspent.planned
+							? undefined
+							: overspent.count > 0
+								? "text-destructive"
+								: "text-positive"
 					}
 					footer={
-						overspent.worst ? (
+						!overspent.planned ? (
+							"No plan yet · tap to make one"
+						) : overspent.worst ? (
 							<>
 								{categoryCount(overspent.count)} over · {overspent.worst.name}{" "}
 								<Money value={overspent.worst.balance} />
@@ -249,6 +257,7 @@ export default function DashboardScreen({
 					cashFlow={cashFlow}
 					netWorthTrend={netWorthTrend}
 					spendingByGroup={spendingByGroup}
+					pendingBankCount={pendingBankCount}
 				/>
 			}
 		/>

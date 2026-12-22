@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import CategoryCombobox from "@/components/categories/category-combobox";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import {
 	Drawer,
 	DrawerContent,
@@ -23,8 +22,9 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useQueryParams } from "@/hooks/use-query-params";
-import { parseDateKey, toDateKey } from "@/lib/date";
 import { useBackClose } from "@/tauri/src/hooks/use-back-close";
+import { SHEET_SELECT } from "./transaction-cells";
+import TransactionFilterDateChips from "./transaction-filter-date-chips";
 
 type Draft = {
 	search: string;
@@ -119,17 +119,12 @@ export default function TransactionFilterSheet({
 		onOpenChange(false);
 	};
 
-	const range = {
-		from: draft.from ? parseDateKey(draft.from) : undefined,
-		to: draft.to ? parseDateKey(draft.to) : undefined,
-	};
-
 	return (
 		<Drawer open={open} onOpenChange={onOpenChange}>
 			<DrawerContent className="max-h-[90svh] md:hidden">
 				<DrawerHeader>
 					<DrawerTitle>Filters</DrawerTitle>
-					<DrawerDescription>
+					<DrawerDescription className="sr-only">
 						Narrow transactions by text, category, date, status, or amount.
 					</DrawerDescription>
 				</DrawerHeader>
@@ -150,6 +145,9 @@ export default function TransactionFilterSheet({
 								variant="default"
 								value={draft.categoryId || undefined}
 								onChange={(value) => set("categoryId", value)}
+								showStartingBalances
+								className={SHEET_SELECT}
+								showTrigger
 							/>
 						</Field>
 						<Field>
@@ -196,21 +194,13 @@ export default function TransactionFilterSheet({
 						</div>
 						<Field>
 							<FieldLabel>Date range</FieldLabel>
-							<div className="rounded-md border">
-								<Calendar
-									mode="range"
-									selected={
-										range.from
-											? (range as { from: Date; to?: Date })
-											: undefined
-									}
-									onSelect={(value) => {
-										set("from", value?.from ? toDateKey(value.from) : "");
-										set("to", value?.to ? toDateKey(value.to) : "");
-									}}
-									numberOfMonths={1}
-								/>
-							</div>
+							<TransactionFilterDateChips
+								from={draft.from}
+								to={draft.to}
+								onChange={(from, to) =>
+									setDraft((current) => ({ ...current, from, to }))
+								}
+							/>
 						</Field>
 					</FieldGroup>
 				</div>

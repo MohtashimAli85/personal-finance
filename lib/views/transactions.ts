@@ -3,6 +3,7 @@ import {
 	getAccounts,
 	getDefaultAccountId,
 } from "@/lib/account";
+import { countPendingBankTransactions } from "@/lib/bank-transaction";
 import { toDateKey } from "@/lib/date";
 import { getTransactions, getTransactionTotals } from "@/lib/transaction";
 
@@ -29,6 +30,7 @@ export type TransactionRegisterData = {
 		payment: number;
 		deposit: number;
 	};
+	pendingBankCount?: number;
 };
 
 export async function loadTransactionsPage(
@@ -36,12 +38,14 @@ export async function loadTransactionsPage(
 ): Promise<TransactionRegisterData> {
 	const today = toDateKey(new Date());
 	const { from, to } = searchParams;
-	const [accounts, defaultAccountId, txResult, totals] = await Promise.all([
-		getAccounts(),
-		getDefaultAccountId(),
-		getTransactions(searchParams),
-		getTransactionTotals(searchParams),
-	]);
+	const [accounts, defaultAccountId, txResult, totals, pendingBankCount] =
+		await Promise.all([
+			getAccounts(),
+			getDefaultAccountId(),
+			getTransactions(searchParams),
+			getTransactionTotals(searchParams),
+			countPendingBankTransactions(),
+		]);
 	const balance = accounts.reduce((sum, account) => sum + account.balance, 0);
 	return {
 		title: "Transactions",
@@ -58,6 +62,7 @@ export async function loadTransactionsPage(
 		transactions: txResult.data,
 		hasMore: txResult.hasMore,
 		totals,
+		pendingBankCount,
 	};
 }
 

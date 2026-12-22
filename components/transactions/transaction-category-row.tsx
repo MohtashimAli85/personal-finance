@@ -1,21 +1,26 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { keepFocus } from "@/lib/keep-focus";
+import CategoryChipMark from "./category-chip-mark";
 import TransactionCategorySheet from "./transaction-category-sheet";
 import { useCategoryChips } from "./use-category-chips";
+import type { Direction } from "./use-transaction-direction";
 
 export default function TransactionCategoryRow({
+	direction,
 	value,
 	onChange,
 	open,
 	onOpenChange,
 }: {
+	direction: Direction;
 	value?: string;
 	onChange: (id: string | null) => void;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }) {
-	const { chips, selectedId, moreLabel } = useCategoryChips(value);
+	const { chips, selectedId, moreLabel } = useCategoryChips(value, direction);
 	return (
 		<>
 			<div className="flex flex-wrap gap-2">
@@ -28,9 +33,15 @@ export default function TransactionCategoryRow({
 							size="sm"
 							variant={selected ? "default" : "outline"}
 							aria-pressed={selected}
-							className="h-9 max-md:min-h-11 rounded-full px-3"
+							className="h-9 max-md:min-h-11 gap-1.5 rounded-full px-3"
+							onMouseDown={keepFocus}
 							onClick={() => onChange(category.id)}
 						>
+							<CategoryChipMark
+								name={category.name}
+								tone={category.tone}
+								selected={selected}
+							/>
 							{category.name}
 						</Button>
 					);

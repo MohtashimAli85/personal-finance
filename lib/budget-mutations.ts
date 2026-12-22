@@ -1,7 +1,7 @@
 import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { computeBudgetView, getBudgetView } from "@/lib/budget";
 import { TO_BUDGET } from "@/lib/budget-targets";
-import { monthsBetween } from "@/lib/date";
+import { getMonthKey, monthsBetween } from "@/lib/date";
 import { db, type Executor, withTransaction } from "@/lib/db";
 import { budget_months, categories, monthly_budgets } from "@/lib/db/schema";
 import { UserError } from "@/lib/user-error";
@@ -169,6 +169,14 @@ export async function setCategoryRecurring(categoryId: string, amount: number) {
 		.returning({ id: categories.id })
 		.get();
 	if (!updated) throw new UserError("Category not found.");
+}
+
+/** The month's budget view, with this month's recurring amounts filled in
+ * first so the dashboard, budget page, goals and AI coach all agree. Other
+ * months are read as they are. */
+export async function getBudgetViewWithRecurring(month: string) {
+	if (month === getMonthKey()) await applyRecurringBudgets(month);
+	return getBudgetView(month);
 }
 
 /** Once the month has income, tops each recurring category up to its amount

@@ -1,5 +1,4 @@
-import { eq, min } from "drizzle-orm";
-import { STARTING_BALANCE_CATEGORY } from "@/lib/account-mutations";
+import { and, eq, isNotNull, min } from "drizzle-orm";
 import { parseBankEmail } from "@/lib/bank-email-parse";
 import { cachedAiTransaction } from "@/lib/bank-parsers/ai";
 import { BANK_FEE_TITLE, FALLBACK_TITLE } from "@/lib/bank-parsers/helpers";
@@ -8,6 +7,7 @@ import type {
 	ParsedBankTransaction,
 } from "@/lib/bank-parsers/types";
 import { isRejectedImport } from "@/lib/bank-review";
+import { absorbIntoExisting } from "@/lib/bank-sms-match";
 import { toDateKey } from "@/lib/date";
 import { db, type Executor } from "@/lib/db";
 import {
@@ -16,6 +16,7 @@ import {
 	type gmail_messages,
 	transactions,
 } from "@/lib/db/schema";
+import { hashEmailId } from "@/lib/email-hash";
 import {
 	type BankSenderConfig,
 	matchSenderConfig,
@@ -23,18 +24,9 @@ import {
 import { markEmailsProcessed } from "@/lib/mail/gmail-store";
 import { isSmsId } from "@/lib/mail/sms-messages";
 import { toCents } from "@/lib/money";
+import { STARTING_BALANCE_CATEGORY } from "@/lib/starting-balance";
 
-// Hashes the Gmail message id (rather than the parsed date/amount/description)
-// so distinct transactions of the same amount on the same day - e.g. two
-// separate PKR 20,000 ATM withdrawals in one sitting - aren't mistaken for
-// duplicates and silently dropped. Each bank email is one real transaction.
-export async function hashEmailId(emailId: string) {
-	const data = new TextEncoder().encode(emailId);
-	const digest = await crypto.subtle.digest("SHA-256", data);
-	return Array.from(new Uint8Array(digest))
-		.map((b) => b.toString(16).padStart(2, "0"))
-		.join("");
-}
+export { hashEmailId };
 
 // Gives the parser the sender and a usable received date, so an alert whose
 // body omits a date can still be dated from the message itself.
@@ -61,6 +53,23 @@ export function transactionFields(tx: ParsedBankTransaction) {
 		deposit: tx.type === "income" ? cents : null,
 		date: toDateKey(tx.date),
 		notes: tx.description,
+	};
+}
+
+type ImportRecord = { hash: string; accountId: string } & ReturnType<
+	typeof transactionFields
+>;
+
+function pendingImport({ hash, accountId, ...fields }: ImportRecord) {
+	return {
+		id: crypto.randomUUID(),
+		account_id: accountId,
+		...fields,
+		source: "email",
+		external_hash: hash,
+		// Lands in the bank-transactions review queue; it affects neither
+		// the budget nor the account balance until accepted.
+		status: "pending" as const,
 	};
 }
 
@@ -145,7 +154,9 @@ function withSenderTitle(
 // Safe to run over already-processed emails: the per-message hash makes it
 // idempotent. A cached AI reading wins over the regex one, so a re-import never
 // reverts a refined name. With repairDescriptions, an email already imported
-// gets the better description in place rather than a duplicate row.
+// gets the better description in place rather than a duplicate row. An SMS
+// that describes a transaction already in the account (typed by hand, quick
+// added or imported from email) is counted as alreadyRecorded instead.
 export async function importEmailTransactions(
 	emails: (typeof gmail_messages.$inferSelect)[],
 	configs: BankSenderConfig[],
@@ -157,20 +168,29 @@ export async function importEmailTransactions(
 	skipped: number;
 	failedToParse: number;
 	beforeStart: number;
+	alreadyRecorded: number;
 }> {
 	const starts = await accountStartDates(executor);
+	const hashed = await executor
+		.select({
+			hash: transactions.external_hash,
+			notes: transactions.notes,
+			source: transactions.source,
+		})
+		.from(transactions)
+		.where(isNotNull(transactions.external_hash))
+		.all();
+	// Email rows are known imports. Any other hashed row is a manual row an SMS
+	// already absorbed, so that message is recorded and needs no new row.
 	const known = new Map(
-		(
-			await executor
-				.select({ hash: transactions.external_hash, notes: transactions.notes })
-				.from(transactions)
-				.where(eq(transactions.source, "email"))
-				.all()
-		)
-			.filter((row): row is { hash: string; notes: string | null } =>
-				Boolean(row.hash),
-			)
-			.map((row) => [row.hash, row.notes] as const),
+		hashed
+			.filter((row) => row.source === "email" && row.hash)
+			.map((row) => [row.hash as string, row.notes] as const),
+	);
+	const absorbed = new Set(
+		hashed
+			.filter((row) => row.source !== "email" && row.hash)
+			.map((row) => row.hash as string),
 	);
 
 	let inserted = 0;
@@ -178,7 +198,9 @@ export async function importEmailTransactions(
 	let skipped = 0;
 	let failedToParse = 0;
 	let beforeStart = 0;
+	let alreadyRecorded = 0;
 	const processedIds: string[] = [];
+	const smsQueue: ImportRecord[] = [];
 
 	for (const email of emails) {
 		const config = matchSenderConfig(email.from, configs);
@@ -228,9 +250,18 @@ export async function importEmailTransactions(
 					await executor
 						.update(transactions)
 						.set({ notes: row.tx.description })
-						.where(eq(transactions.external_hash, hash))
+						.where(
+							and(
+								eq(transactions.external_hash, hash),
+								eq(transactions.source, "email"),
+							),
+						)
 						.run();
 				}
+				continue;
+			}
+			if (absorbed.has(hash)) {
+				alreadyRecorded += 1;
 				continue;
 			}
 			if (await isRejectedImport(hash, executor)) {
@@ -239,23 +270,37 @@ export async function importEmailTransactions(
 			}
 			known.set(hash, row.tx.description);
 
+			const fields = transactionFields(row.tx);
+			const accountId = await resolveAccountId(config, executor);
+			if (isSmsId(email.id)) {
+				smsQueue.push({ hash, accountId, ...fields });
+				continue;
+			}
 			await executor
 				.insert(transactions)
-				.values({
-					id: crypto.randomUUID(),
-					account_id: await resolveAccountId(config, executor),
-					...transactionFields(row.tx),
-					source: "email",
-					external_hash: hash,
-					// Lands in the bank-transactions review queue; it affects neither
-					// the budget nor the account balance until accepted.
-					status: "pending",
-				})
+				.values(pendingImport({ hash, accountId, ...fields }))
 				.run();
 			inserted += 1;
 		}
 	}
 
+	const matched = await absorbIntoExisting(smsQueue, executor);
+	for (const record of smsQueue) {
+		if (matched.has(record.hash)) {
+			alreadyRecorded += 1;
+			continue;
+		}
+		await executor.insert(transactions).values(pendingImport(record)).run();
+		inserted += 1;
+	}
+
 	await markEmailsProcessed(processedIds, executor);
-	return { inserted, fetched, skipped, failedToParse, beforeStart };
+	return {
+		inserted,
+		fetched,
+		skipped,
+		failedToParse,
+		beforeStart,
+		alreadyRecorded,
+	};
 }

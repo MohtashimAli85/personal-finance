@@ -1,10 +1,8 @@
 import { createBrowserRouter } from "react-router";
 import AppLayout, { loader as appLayoutLoader } from "./app-layout";
-import { AppBootSkeleton } from "./components/skeletons/app-boot-skeleton";
 import { BudgetSkeleton } from "./components/skeletons/budget-skeleton";
 import { ChatConversationSkeleton } from "./components/skeletons/chat-conversation-skeleton";
 import { ChatLayoutSkeleton } from "./components/skeletons/chat-layout-skeleton";
-import { DashboardSkeleton } from "./components/skeletons/dashboard-skeleton";
 import { GoalsSkeleton } from "./components/skeletons/goals-skeleton";
 import { SettingsSkeleton } from "./components/skeletons/settings-skeleton";
 import { TransactionsSkeleton } from "./components/skeletons/transactions-skeleton";
@@ -44,11 +42,11 @@ export function createAppRouter() {
 			path: "/",
 			element: <AppLayout />,
 			loader: appLayoutLoader,
-			HydrateFallback: AppBootSkeleton,
+			HydrateFallback: () => null,
 			children: [
 				{
 					index: true,
-					HydrateFallback: DashboardSkeleton,
+					HydrateFallback: () => null,
 					lazy: () =>
 						import("./pages/dashboard-page").then((module) => ({
 							Component: module.default,

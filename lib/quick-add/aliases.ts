@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db, type Executor } from "@/lib/db";
 import { categories as categoriesTable } from "@/lib/db/schema";
 import { getSetting, setSetting } from "@/lib/settings-store";
-import { BUILT_IN_ALIASES } from "./built-in-aliases";
+import { BUILT_IN_ALIASES, BUILT_IN_INCOME_ALIASES } from "./built-in-aliases";
 import type { QuickAddAlias } from "./parse";
 
 const SETTING_KEY = "quick_add_aliases";
@@ -15,7 +15,7 @@ export function normalizeAliasWord(text: string) {
 }
 
 export function resolveAliases(
-	categories: { id: string; name: string }[],
+	categories: { id: string; name: string; isIncome?: boolean }[],
 	learned: Record<string, string>,
 ): QuickAddAlias[] {
 	const idByName = new Map(
@@ -24,10 +24,18 @@ export function resolveAliases(
 			category.id,
 		]),
 	);
+	const incomeIds = categories
+		.filter((category) => category.isIncome)
+		.map((category) => category.id);
+	// A user with one income category (say "Income") gets salary and bonus
+	// lines there until they add Salary or Other income of their own.
+	const soleIncomeId = incomeIds.length === 1 ? incomeIds[0] : undefined;
 	const visibleIds = new Set(categories.map((category) => category.id));
 	const byWord = new Map<string, string>();
 	for (const [name, words] of Object.entries(BUILT_IN_ALIASES)) {
-		const categoryId = idByName.get(name.toLowerCase());
+		const categoryId =
+			idByName.get(name.toLowerCase()) ??
+			(name in BUILT_IN_INCOME_ALIASES ? soleIncomeId : undefined);
 		if (!categoryId) continue;
 		for (const word of words) byWord.set(normalizeAliasWord(word), categoryId);
 	}

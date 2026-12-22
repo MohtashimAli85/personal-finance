@@ -1545,7 +1545,7 @@ async function main() {
 					timeout: 60000,
 				});
 				await page.waitForFunction(
-					() => (document.body.textContent ?? "").includes("On-device AI"),
+					() => (document.body.textContent ?? "").includes("AI on this phone"),
 					undefined,
 					{ timeout: 60000 },
 				);
@@ -2212,7 +2212,7 @@ async function main() {
 					timeout: 60000,
 				});
 				await androidPage.waitForFunction(
-					() => (document.body.textContent ?? "").includes("On-device AI"),
+					() => (document.body.textContent ?? "").includes("AI on this phone"),
 					undefined,
 					{ timeout: 60000 },
 				);
@@ -2478,7 +2478,9 @@ async function main() {
 				).__pfDialog = { save: p };
 			}, backupPath);
 			await page.getByRole("button", { name: "Back up", exact: true }).click();
-			await page.getByLabel("Passphrase").fill("e2e-passphrase-123");
+			await page
+				.getByLabel("Passphrase", { exact: true })
+				.fill("e2e-passphrase-123");
 			await page
 				.getByRole("button", { name: "Choose location & back up" })
 				.click();
@@ -2494,7 +2496,7 @@ async function main() {
 				.getByRole("button", { name: "Erase all data", exact: true })
 				.click();
 			await page.getByLabel("Type ERASE to confirm").fill("ERASE");
-			await page.getByRole("button", { name: /Erase — type ERASE/ }).click();
+			await page.getByRole("button", { name: "Erase everything" }).click();
 			await page.waitForFunction(
 				() => (document.body.textContent ?? "").includes("All data erased."),
 				{ timeout: 30000 },
@@ -2531,12 +2533,14 @@ async function main() {
 					window as unknown as { __pfDialog?: Record<string, unknown> }
 				).__pfDialog = { open: p };
 			}, backupPath);
-			await page.getByRole("button", { name: "Restore", exact: true }).click();
-			await page.getByLabel("Passphrase").fill("e2e-passphrase-123");
-			await page.getByRole("button", { name: "Check backup" }).click();
 			await page
-				.getByRole("button", { name: "Replace current data & restore" })
+				.getByRole("button", { name: "Restore a backup", exact: true })
 				.click();
+			await page
+				.getByLabel("Passphrase", { exact: true })
+				.fill("e2e-passphrase-123");
+			await page.getByRole("button", { name: "Check backup" }).click();
+			await page.getByRole("button", { name: "Restore", exact: true }).click();
 			await page.waitForFunction(
 				() => (document.body.textContent ?? "").includes("Restore finished."),
 				{ timeout: 30000 },
@@ -2588,7 +2592,9 @@ async function main() {
 				).__pfDialog = { save: p };
 			}, backupPath);
 			await page.getByRole("button", { name: "Back up", exact: true }).click();
-			await page.getByLabel("Passphrase").fill("e2e-passphrase-123");
+			await page
+				.getByLabel("Passphrase", { exact: true })
+				.fill("e2e-passphrase-123");
 			await page
 				.getByRole("button", { name: "Choose location & back up" })
 				.click();
@@ -2598,8 +2604,12 @@ async function main() {
 					window as unknown as { __pfDialog?: Record<string, unknown> }
 				).__pfDialog = { open: p };
 			}, backupPath);
-			await page.getByRole("button", { name: "Restore", exact: true }).click();
-			await page.getByLabel("Passphrase").fill("definitely-wrong-passphrase");
+			await page
+				.getByRole("button", { name: "Restore a backup", exact: true })
+				.click();
+			await page
+				.getByLabel("Passphrase", { exact: true })
+				.fill("definitely-wrong-passphrase");
 			await page.getByRole("button", { name: "Check backup" }).click();
 			await page.waitForFunction(
 				() => /wrong passphrase/i.test(document.body.textContent ?? ""),
@@ -2670,7 +2680,8 @@ async function main() {
 				"date,notes,category,payment,deposit\n2026-01-15,E2E Coffee,Food,3.50,\n2026-01-16,E2E Salary,,,1000.00\n",
 			);
 			const before = await dbQuery("SELECT count(*) FROM transactions");
-			await page.goto(`${viteUrl}/transactions/seed-0001`, {
+			const [[accountId]] = await dbQuery("SELECT id FROM accounts LIMIT 1");
+			await page.goto(`${viteUrl}/transactions/${String(accountId)}`, {
 				waitUntil: "load",
 				timeout: 60000,
 			});
@@ -2709,13 +2720,7 @@ async function main() {
 			assertNoTrackingIssues("CSV import adds rows");
 		} catch (error) {
 			await screenshot("csv-import-fail.png");
-			results.push({
-				name: "CSV import adds rows",
-				passed: false,
-				knownGap: true,
-				detail: `KNOWN GAP: ${String(error).slice(0, 200)}`,
-			});
-			console.log("GAP   CSV import adds rows");
+			record("CSV import adds rows", false, String(error));
 		}
 
 		// Scenario: erase requires the typed word
@@ -2733,7 +2738,7 @@ async function main() {
 				.getByRole("button", { name: "Erase all data", exact: true })
 				.click();
 			const eraseButton = page.getByRole("button", {
-				name: /Erase — type ERASE/,
+				name: "Erase everything",
 			});
 			await eraseButton.waitFor({ timeout: 10000 });
 			const disabledBefore = await eraseButton.isDisabled();
@@ -2895,12 +2900,14 @@ async function main() {
 			});
 			await page.waitForFunction(
 				() => document.body.textContent?.includes("CARREFOUR MALL"),
+				undefined,
 				{ timeout: 60000 },
 			);
 			const row = page.locator("li").filter({ hasText: "CARREFOUR MALL" });
-			await row.getByRole("button", { name: "Accept" }).click();
+			await row.getByRole("button", { name: "Add", exact: true }).click();
 			await page.waitForFunction(
 				() => document.body.textContent?.includes("Review 3 transactions"),
+				undefined,
 				{ timeout: 60000 },
 			);
 			await page.goto(`${viteUrl}/transactions/seed-0001`, {
@@ -2908,53 +2915,44 @@ async function main() {
 				timeout: 60000,
 			});
 			await page.waitForFunction(
-				() => document.body.textContent?.includes("CARREFOUR MALL"),
+				() =>
+					Array.from(document.querySelectorAll("input")).some(
+						(input) => input.value === "CARREFOUR MALL",
+					),
+				undefined,
 				{ timeout: 60000 },
 			);
-			const txBody = (await page.locator("body").textContent()) ?? "";
+			const rows = await page
+				.locator("tbody tr")
+				.evaluateAll((trs) =>
+					trs.map((tr) =>
+						Array.from(tr.querySelectorAll("input")).map(
+							(input) => input.value,
+						),
+					),
+				);
+			const accepted = rows.find((values) => values.includes("CARREFOUR MALL"));
 			const ok =
-				txBody.includes("CARREFOUR MALL") &&
-				txBody.includes("1,250.00") &&
-				txBody.includes("Groceries");
+				!!accepted &&
+				accepted.includes("Groceries") &&
+				accepted.includes("1,250");
 			await screenshot("bank-transactions-accepted.png");
 			record(
 				"accept one pending item and see it in the account's transactions with the right amount and category handling",
 				ok,
-				ok ? "accepted transaction visible in account" : txBody.slice(0, 200),
+				ok
+					? "CARREFOUR MALL shows in the account as Groceries, 1,250"
+					: JSON.stringify(accepted ?? rows.slice(0, 3)).slice(0, 200),
 			);
 			assertNoTrackingIssues(
 				"accept one pending item and see it in the account's transactions with the right amount and category handling",
 			);
 		} catch (error) {
-			const body = await page
-				.locator("body")
-				.innerText()
-				.catch(() => "");
-			let dbInfo = "";
-			try {
-				const res = await fetch(`${bridgeInfo.url}/invoke`, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						cmd: "db_exec",
-						args: {
-							sql: "SELECT id, notes, status FROM transactions WHERE source='email' ORDER BY id",
-							params: [],
-							method: "all",
-						},
-					}),
-				});
-				dbInfo = await res.text();
-			} catch {}
 			await screenshot("bank-transactions-accepted-fail.png");
-			results.push({
-				name: "accept one pending item and see it in the account's transactions with the right amount and category handling",
-				passed: false,
-				knownGap: true,
-				detail: `KNOWN GAP: ${String(error).slice(0, 180)} | db:${dbInfo.slice(0, 300)} | ${String(body).slice(0, 200)}`,
-			});
-			console.log(
-				"GAP   accept one pending item and see it in the account's transactions with the right amount and category handling",
+			record(
+				"accept one pending item and see it in the account's transactions with the right amount and category handling",
+				false,
+				String(error),
 			);
 		}
 
@@ -2970,7 +2968,7 @@ async function main() {
 				{ timeout: 60000 },
 			);
 			const row = page.locator("li").filter({ hasText: "AHMED KHAN" });
-			await row.getByRole("button", { name: "Reject" }).click();
+			await row.getByRole("button", { name: "Remove", exact: true }).click();
 			await page.waitForFunction(
 				() => !document.body.textContent?.includes("AHMED KHAN"),
 				{ timeout: 60000 },
@@ -3014,7 +3012,7 @@ async function main() {
 			await page
 				.locator("div")
 				.filter({ hasText: /^2 selected/ })
-				.getByRole("button", { name: "Accept" })
+				.getByRole("button", { name: "Add", exact: true })
 				.click();
 			await page.waitForFunction(
 				() =>
@@ -3641,19 +3639,19 @@ async function main() {
 				{ timeout: 10000 },
 			);
 			await mobilePage.waitForFunction(
-				() => document.body.textContent?.includes("Bank transactions") ?? false,
+				() => document.body.textContent?.includes("AI Coach") ?? false,
 				{ timeout: 10000 },
 			);
 			const settingsText = await mobilePage.textContent("body");
 			const hasSettingsDestinations =
-				!!settingsText?.includes("Bank transactions") &&
+				!settingsText?.includes("Bank transactions") &&
 				!!settingsText?.includes("Goals") &&
 				!!settingsText?.includes("AI Coach");
 			record(
-				"mobile Settings page lists the destinations",
+				"mobile Settings page lists Goals and AI Coach, not bank transactions",
 				hasSettingsDestinations,
 				hasSettingsDestinations
-					? "all destinations present"
+					? "destinations present"
 					: String(settingsText?.slice(0, 200)),
 			);
 
@@ -3685,8 +3683,29 @@ async function main() {
 				JSON.stringify(tabItems),
 			);
 
+			await mobilePage.goto(`${viteUrl}/transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await mobilePage
+				.getByRole("tab", { name: /From bank/ })
+				.first()
+				.click();
+			await mobilePage.waitForFunction(
+				() => window.location.pathname.startsWith("/bank-transactions"),
+				{ timeout: 15000 },
+			);
+			const activeTabHref = await mobilePage.getAttribute(
+				'nav[aria-label="Mobile navigation"] a[aria-current="page"]',
+				"href",
+			);
+			record(
+				"mobile From bank segment opens bank transactions and keeps the Transactions tab lit",
+				activeTabHref === "/transactions",
+				`active tab href: ${activeTabHref}`,
+			);
+
 			for (const dest of [
-				{ label: "Bank transactions", path: "/bank-transactions" },
 				{ label: "Goals", path: "/goals" },
 				{ label: "AI Coach", path: "/chat" },
 			]) {
@@ -4198,8 +4217,7 @@ async function main() {
 				assertMobileNoTrackingIssues("m1 selection bulk delete");
 			});
 
-			await m1Scenario("m1 add transaction via the sheet", async () => {
-				await gotoTransactions("/transactions/seed-0001");
+			const openAddSheet = async () => {
 				let addOpened = false;
 				for (let attempt = 0; attempt < 3 && !addOpened; attempt++) {
 					try {
@@ -4224,6 +4242,11 @@ async function main() {
 						.getByRole("heading", { name: "Add transaction", exact: true })
 						.waitFor({ state: "visible", timeout: 5000 });
 				}
+			};
+
+			await m1Scenario("m1 add transaction via the sheet", async () => {
+				await gotoTransactions("/transactions/seed-0001");
+				await openAddSheet();
 				await mobilePage.getByLabel("Note", { exact: true }).fill("M1 e2e add");
 				await mobilePage.getByLabel("Amount", { exact: true }).fill("12.34");
 				await mobilePage
@@ -4236,6 +4259,105 @@ async function main() {
 				);
 				record("m1 add transaction via the sheet", true);
 				assertMobileNoTrackingIssues("m1 add transaction");
+			});
+
+			await m1Scenario(
+				"m1 add sheet blocks Save without an amount",
+				async () => {
+					await gotoTransactions("/transactions/seed-0001");
+					await openAddSheet();
+					const sheet = mobilePage.locator('[data-slot="drawer-content"]');
+					const save = sheet.getByRole("button", { name: "Save", exact: true });
+					const note = mobilePage.getByLabel("Note", { exact: true });
+					const amount = mobilePage.getByLabel("Amount", { exact: true });
+					const message = mobilePage.getByText("Enter an amount first", {
+						exact: true,
+					});
+					const rowCount = () =>
+						mobilePage.locator("[data-transaction-id]").count();
+					const rowsBefore = await rowCount();
+					await note.fill("M1 blank check");
+					await save.click();
+					await message.waitFor({ state: "visible", timeout: 5000 });
+					const focused = await mobilePage.evaluate(
+						() => document.activeElement?.getAttribute("aria-label") ?? "",
+					);
+					const kept = {
+						open: await sheet.isVisible(),
+						note: await note.inputValue(),
+						focused,
+						saveEnabled: await save.isEnabled(),
+						rowsSame: (await rowCount()) === rowsBefore,
+					};
+					record(
+						"m1 add sheet with no amount keeps the sheet open, notes, focuses Amount and saves nothing",
+						kept.open &&
+							kept.note === "M1 blank check" &&
+							kept.focused === "Amount" &&
+							kept.saveEnabled &&
+							kept.rowsSame,
+						JSON.stringify(kept),
+					);
+
+					await mobilePage
+						.getByRole("radio", { name: "Transfer", exact: true })
+						.click();
+					await save.click();
+					await message.waitFor({ state: "visible", timeout: 5000 });
+					record(
+						"m1 transfer with no amount shows the same message and saves nothing",
+						(await sheet.isVisible()) && (await rowCount()) === rowsBefore,
+					);
+
+					await mobilePage
+						.getByRole("radio", { name: "Spent", exact: true })
+						.click();
+					await amount.fill("0");
+					await save.click();
+					await message.waitFor({ state: "visible", timeout: 5000 });
+					await amount.fill("7");
+					await mobilePage.waitForFunction(
+						() => !document.body.textContent?.includes("Enter an amount first"),
+						{ timeout: 5000 },
+					);
+					await save.click();
+					await mobilePage.waitForFunction(
+						() =>
+							document.body.textContent?.includes("M1 blank check") ?? false,
+						{ timeout: 15000 },
+					);
+					record(
+						"m1 add sheet saves once an amount is typed and the message clears",
+						true,
+					);
+					assertMobileNoTrackingIssues("m1 add sheet blank amount");
+				},
+			);
+
+			await m1Scenario("m1 edit sheet cannot clear the amount", async () => {
+				await gotoTransactions("/transactions/seed-0001");
+				await mobilePage.locator("[data-transaction-id]").first().click();
+				const sheet = mobilePage.locator('[data-slot="drawer-content"]');
+				await sheet.waitFor({ state: "visible", timeout: 10000 });
+				await mobilePage.getByLabel("Amount", { exact: true }).fill("");
+				await sheet.getByRole("button", { name: "Save", exact: true }).click();
+				await mobilePage
+					.getByText("Enter an amount first", { exact: true })
+					.waitFor({ state: "visible", timeout: 5000 });
+				record(
+					"m1 edit sheet with the amount cleared stays open with the message",
+					await sheet.isVisible(),
+				);
+				await mobilePage.getByLabel("Amount", { exact: true }).fill("3");
+				await sheet.getByRole("button", { name: "Save", exact: true }).click();
+				await mobilePage.waitForFunction(
+					() =>
+						document.querySelector(
+							'[data-slot="drawer-content"][data-state="open"]',
+						) === null,
+					{ timeout: 15000 },
+				);
+				assertMobileNoTrackingIssues("m1 edit sheet blank amount");
 			});
 
 			await m1Scenario("m1 Load more adds rows", async () => {
@@ -4745,7 +4867,7 @@ async function main() {
 					() =>
 						document
 							.querySelector('[data-slot="drawer-content"]')
-							?.textContent?.includes("Available funds") ?? false,
+							?.textContent?.includes("Money you have") ?? false,
 					{ timeout: 10000 },
 				);
 				record("m2 To budget drawer", true, "drawer shows breakdown");
@@ -5431,10 +5553,7 @@ async function main() {
 				);
 				await mobilePage
 					.locator('[data-slot="drawer-content"]')
-					.locator(
-						'[data-slot="field"]:has([data-slot="field-label"]:text-is("Category")) button',
-					)
-					.first()
+					.getByRole("button", { name: "More…", exact: true })
 					.click();
 				await mobilePage
 					.locator('[data-slot="drawer-content"]')
@@ -5558,7 +5677,7 @@ async function main() {
 					() =>
 						document
 							.querySelector('[data-slot="drawer-content"]')
-							?.textContent?.includes("Category name") ?? false,
+							?.textContent?.includes("Monthly amount") ?? false,
 					{ timeout: 10000 },
 				);
 			});
@@ -5819,7 +5938,7 @@ async function main() {
 			}
 
 			try {
-				await gotoPage("/settings/tips");
+				await gotoPage("/settings");
 				await mobilePage
 					.getByRole("button", { name: "Show tips again" })
 					.click();
@@ -5875,16 +5994,18 @@ async function main() {
 			await mobilePage.evaluate(() => localStorage.removeItem("pf:e2e:tours"));
 
 			try {
-				await gotoPage("/settings/region");
+				await gotoPage("/settings");
+				await mobilePage.getByRole("button", { name: /^Currency/ }).click();
 				const currencyInput = mobilePage.getByRole("combobox", {
 					name: "Currency",
 				});
 				await currencyInput.fill("USD");
 				await mobilePage.getByRole("option", { name: /^USD/ }).click();
-				await mobilePage.getByText("Currency saved").first().waitFor();
+				await mobilePage.getByText("Currency changed to USD").first().waitFor();
+				await mobilePage.getByRole("button", { name: /^Currency/ }).click();
 				await currencyInput.fill("PKR");
 				await mobilePage.getByRole("option", { name: /^PKR/ }).click();
-				await mobilePage.getByText("Currency saved").first().waitFor();
+				await mobilePage.getByText("Currency changed to PKR").first().waitFor();
 				await gotoPage("/");
 				const netWorth = await netWorthText();
 				record(
@@ -5970,7 +6091,7 @@ async function main() {
 						.waitFor();
 					await uiScreenshot(`welcome-ai-${theme}.png`);
 					await mobilePage
-						.getByRole("button", { name: "Skip", exact: true })
+						.getByRole("button", { name: "Not now", exact: true })
 						.click();
 					await mobilePage
 						.getByRole("dialog", { name: "How it works" })

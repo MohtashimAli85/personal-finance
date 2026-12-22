@@ -9,7 +9,12 @@ export function useSmsAccess(enabled: boolean) {
 	useEffect(() => {
 		if (!enabled) return;
 		const check = async () => {
-			setGranted((await smsPermission()) === "granted");
+			try {
+				setGranted((await smsPermission()) === "granted");
+			} catch (error) {
+				console.error("SMS permission check failed:", error);
+				setGranted(false);
+			}
 		};
 		check();
 	}, [enabled]);

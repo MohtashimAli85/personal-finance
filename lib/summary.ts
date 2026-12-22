@@ -1,14 +1,19 @@
 import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db, type Executor } from "@/lib/db";
-import { accounts, transactions } from "@/lib/db/schema";
+import { accounts, categories, transactions } from "@/lib/db/schema";
+import { STARTING_BALANCE_CATEGORY } from "@/lib/starting-balance";
 import { excludeUnreviewedImports } from "@/lib/unreviewed-import";
+
+export const excludeStartingBalances = sql`(${transactions.category_id} is null or ${transactions.category_id} not in (select ${categories.id} from ${categories} where ${categories.name} = ${STARTING_BALANCE_CATEGORY}))`;
 
 /**
  * Income/expense for on-budget accounts within [from, to). Cents. Transfers
- * between the user's own accounts and unreviewed bank imports are
- * excluded so moving your own money, or an import nobody has looked at yet,
- * never inflates these figures. Manual pending rows count.
+ * between the user's own accounts, unreviewed bank imports and starting
+ * balances (opening amounts, not income or spending) are excluded, so moving
+ * your own money, an import nobody has looked at yet or an opening balance
+ * never inflates these figures. Uncategorised rows and manual pending rows
+ * count.
  */
 export const getSummary = cache(
 	async (
@@ -29,6 +34,7 @@ export const getSummary = cache(
 					lt(transactions.date, to),
 					eq(accounts.account_type, "on_budget"),
 					excludeUnreviewedImports,
+					excludeStartingBalances,
 					isNull(transactions.transfer_id),
 				),
 			)

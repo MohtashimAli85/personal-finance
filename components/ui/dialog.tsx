@@ -6,6 +6,7 @@ import type * as React from "react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PortalContainerContext } from "@/context/portal-container-context";
+import { KEYBOARD_DIALOG_CLASS, useKeyboardDialog } from "@/hooks/use-keyboard-dialog";
 import { cn } from "@/lib/tailwindcss/utils";
 
 function Dialog({
@@ -52,6 +53,7 @@ function DialogContent({
 	className,
 	children,
 	showCloseButton = true,
+	style,
 	...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
 	showCloseButton?: boolean;
@@ -59,6 +61,7 @@ function DialogContent({
 	const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(
 		null,
 	);
+	const keyboard = useKeyboardDialog();
 	return (
 		<DialogPortal>
 			<DialogOverlay />
@@ -66,8 +69,10 @@ function DialogContent({
 				data-slot="dialog-content"
 				className={cn(
 					"bg-background data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 ring-foreground/10 grid max-w-[calc(100%-2rem)] gap-4 rounded-xl p-4 text-sm ring-1 duration-100 sm:max-w-sm fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none",
+					keyboard.keyboardOpen && KEYBOARD_DIALOG_CLASS,
 					className,
 				)}
+				style={{ ...keyboard.style, ...style }}
 				{...props}
 			>
 				<PortalContainerContext value={portalContainer}>
@@ -113,7 +118,7 @@ function DialogFooter({
 		<div
 			data-slot="dialog-footer"
 			className={cn(
-				"bg-muted/50 -mx-4 -mb-4 rounded-b-xl border-t p-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+				"bg-muted/50 -mx-4 -mb-4 rounded-b-xl border-t p-4 flex flex-col-reverse gap-2 max-md:[&>button]:min-h-11 sm:flex-row sm:justify-end",
 				className,
 			)}
 			{...props}

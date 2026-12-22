@@ -1,6 +1,9 @@
 import { eq } from "drizzle-orm";
 import { chooseExtractor, type Extractor } from "@/lib/bank-ai-extractor";
-import type { ParsedBankTransaction } from "@/lib/bank-email-parse";
+import {
+	type ParsedBankTransaction,
+	parseBankEmail,
+} from "@/lib/bank-email-parse";
 import {
 	hashEmailId,
 	resolveAccountId,
@@ -8,6 +11,7 @@ import {
 	transactionFields,
 } from "@/lib/bank-import";
 import { isRejectedImport } from "@/lib/bank-review";
+import { manualClaimHashes } from "@/lib/bank-sms-match";
 import { type Executor, withTransaction } from "@/lib/db";
 import { type gmail_messages, transactions } from "@/lib/db/schema";
 import {
@@ -33,12 +37,14 @@ export async function refineBankTransactions(): Promise<{
 	if (!extractor) return { refined: 0, skipped: true };
 
 	const configs = await getEnabledBankSenderConfigs();
-	const queue = (await getEmailsMissingAiParse())
-		.flatMap((email) => {
-			const config = matchSenderConfig(email.from, configs);
-			return config ? [{ email, config }] : [];
-		})
-		.slice(0, BATCH_SIZE);
+	const claimed = await manualClaimHashes();
+	const queue: { email: StoredEmail; config: BankSenderConfig }[] = [];
+	for (const email of await getEmailsMissingAiParse()) {
+		if (queue.length === BATCH_SIZE) break;
+		const config = matchSenderConfig(email.from, configs);
+		if (!config || claimed.has(await hashEmailId(email.id))) continue;
+		queue.push({ email, config });
+	}
 
 	let refined = 0;
 	for (let i = 0; i < queue.length; i += extractor.concurrency) {
@@ -67,30 +73,37 @@ async function refineEmail(
 	}
 
 	const hash = await hashEmailId(email.id);
+	const regexParsed = parseBankEmail(toBankEmail(email)).transaction !== null;
 	await withTransaction(async (tx) => {
 		await saveAiParse(email.id, transaction, tx);
-		if (transaction) await applyAiResult(hash, transaction, config, tx);
+		if (transaction)
+			await applyAiResult(hash, transaction, config, regexParsed, tx);
 	});
 	return true;
 }
 
 // The regex row is the baseline. AI overwrites a pending row entirely, but an
 // accepted row only gets its name, since its amount and date are already in the
-// budget. An email the regex missed becomes a new pending row.
+// budget. An email the regex missed becomes a new pending row. Rows the user
+// typed (or an SMS absorbed into) are never changed here.
 async function applyAiResult(
 	hash: string,
 	transaction: ParsedBankTransaction,
 	config: BankSenderConfig,
+	regexParsed: boolean,
 	executor: Executor,
 ) {
 	const existing = await executor
-		.select({ status: transactions.status })
+		.select({ status: transactions.status, source: transactions.source })
 		.from(transactions)
 		.where(eq(transactions.external_hash, hash))
 		.get();
+	if (existing && existing.source !== "email") return;
 
 	if (!existing) {
-		if (await isRejectedImport(hash, executor)) return;
+		// A message the regex read but has no row was absorbed, rejected or predates
+		// the account, so it must not become a second row.
+		if (regexParsed || (await isRejectedImport(hash, executor))) return;
 		await executor
 			.insert(transactions)
 			.values({

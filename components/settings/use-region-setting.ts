@@ -17,7 +17,7 @@ export function useRegionSetting() {
 		run(
 			() => completeOnboarding(regionPayload(code)),
 			() => {
-				toast.success("Currency saved");
+				toast.success(`Currency changed to ${code}`);
 			},
 		);
 	};

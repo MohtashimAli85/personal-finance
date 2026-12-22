@@ -11,6 +11,7 @@ import { Money } from "@/components/money";
 import PageContainer from "@/components/page-container";
 import PageFigure from "@/components/page-figure";
 import PageHeader from "@/components/page-header";
+import TransactionSourceSwitch from "@/components/transactions/transaction-source-switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +25,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import type { BankTransactionRow } from "@/lib/bank-transaction";
 import AiSetupAlert from "./ai-setup-alert";
+import BankTransactionsHeader from "./bank-transactions-header";
 import BankTransactionsSkeleton from "./bank-transactions-skeleton";
 import ConnectCard from "./connect-card";
 import PendingReviewCard from "./pending-review-card";
@@ -46,6 +48,7 @@ export default function BankTransactionsClient({
 	senderConfigs,
 	unparsed,
 	lastSyncAt = null,
+	pendingBankCount,
 	mailSyncAvailable = true,
 	autoSync = false,
 	source = "gmail",
@@ -58,6 +61,7 @@ export default function BankTransactionsClient({
 	senderConfigs: BankSenderConfig[];
 	unparsed: UnparsedEmail[];
 	lastSyncAt?: number | null;
+	pendingBankCount: number;
 	mailSyncAvailable?: boolean;
 	autoSync?: boolean;
 	source?: BankSource;
@@ -81,13 +85,25 @@ export default function BankTransactionsClient({
 	const monthSpent = useMonthSpent(transactions);
 	const senders = useSendersSheet();
 	const accepted = transactions.filter((t) => t.status !== "pending");
-	const pendingCount = transactions.length - accepted.length;
 
-	if (isSms && sms.granted === null) return <BankTransactionsSkeleton />;
+	if (isSms && sms.granted === null)
+		return (
+			<>
+				<TransactionSourceSwitch
+					active="bank"
+					pendingCount={pendingBankCount}
+				/>
+				<BankTransactionsSkeleton />
+			</>
+		);
 
 	if (!connected) {
 		return (
 			<PageContainer className="max-w-4xl">
+				<TransactionSourceSwitch
+					active="bank"
+					pendingCount={pendingBankCount}
+				/>
 				<PageHeader title={TITLE} description={copy.intro} />
 				{isSms ? (
 					sms.granted === false && <SmsAccessCard onAllow={sms.allow} />
@@ -100,8 +116,10 @@ export default function BankTransactionsClient({
 
 	return (
 		<PageContainer className="max-w-4xl">
-			<PageHeader
+			<TransactionSourceSwitch active="bank" pendingCount={pendingBankCount} />
+			<BankTransactionsHeader
 				title={TITLE}
+				mobileTitle="Bank alerts"
 				description={
 					activeSenders > 0
 						? `Reading alerts from ${activeSenders === 1 ? "1 sender" : `${activeSenders} senders`}`
@@ -109,9 +127,9 @@ export default function BankTransactionsClient({
 				}
 				figures={
 					<>
-						{pendingCount > 0 && (
+						{pendingBankCount > 0 && (
 							<PageFigure label="To review" className="text-warning">
-								{pendingCount}
+								{pendingBankCount}
 							</PageFigure>
 						)}
 						<PageFigure label="Spent this month">
@@ -131,6 +149,7 @@ export default function BankTransactionsClient({
 					data-tour="bank-sync"
 					onClick={sync}
 					disabled={!mailSyncAvailable || isPending || activeSenders === 0}
+					className="max-md:h-11"
 				>
 					{isPending ? <Spinner /> : <RefreshCw />}
 					{isPending ? (
@@ -141,7 +160,7 @@ export default function BankTransactionsClient({
 						</span>
 					)}
 				</Button>
-			</PageHeader>
+			</BankTransactionsHeader>
 
 			{!isSms && !mailSyncAvailable && (
 				<Alert>
@@ -151,7 +170,11 @@ export default function BankTransactionsClient({
 				</Alert>
 			)}
 
-			{isSms && !aiReady && <AiSetupAlert />}
+			{isSms && !aiReady && (
+				<div className="max-md:order-3">
+					<AiSetupAlert />
+				</div>
+			)}
 
 			{isRefining && (
 				<p className="-mt-2 flex items-center gap-2 text-sm text-muted-foreground">
@@ -160,19 +183,21 @@ export default function BankTransactionsClient({
 				</p>
 			)}
 
-			<UnparsedCard emails={unparsed} source={source} />
+			<div className="max-md:order-2">
+				<UnparsedCard emails={unparsed} source={source} />
+			</div>
 
-			<PendingReviewCard
-				transactions={transactions}
-				startTransition={startTransition}
-			/>
+			<div className="max-md:order-1">
+				<PendingReviewCard
+					transactions={transactions}
+					startTransition={startTransition}
+				/>
+			</div>
 
 			{accepted.length > 0 && (
-				<BankHistoryCard
-					transactions={accepted}
-					limited={historyLimited}
-					sourceNoun={copy.syncNoun}
-				/>
+				<div className="max-md:order-4">
+					<BankHistoryCard transactions={accepted} limited={historyLimited} />
+				</div>
 			)}
 
 			{transactions.length === 0 && (

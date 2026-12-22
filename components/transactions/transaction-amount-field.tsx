@@ -1,7 +1,10 @@
 "use client";
 
+import type { RefObject } from "react";
+import { FieldError } from "@/components/ui/field";
 import { InputNumber } from "@/components/ui/input-number";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { keepFocus } from "@/lib/keep-focus";
 import { cn } from "@/lib/tailwindcss/utils";
 import type { Direction } from "./use-transaction-direction";
 
@@ -17,6 +20,8 @@ export default function TransactionAmountField({
 	onDirectionChange,
 	amount,
 	onAmountChange,
+	error,
+	inputRef,
 	autoFocus,
 	canTransfer,
 }: {
@@ -24,6 +29,8 @@ export default function TransactionAmountField({
 	onDirectionChange: (direction: Direction) => void;
 	amount: string;
 	onAmountChange: (amount: string) => void;
+	error?: string;
+	inputRef?: RefObject<HTMLInputElement | null>;
 	autoFocus?: boolean;
 	canTransfer?: boolean;
 }) {
@@ -32,6 +39,7 @@ export default function TransactionAmountField({
 			<ToggleGroup
 				type="single"
 				variant="outline"
+				onMouseDown={keepFocus}
 				value={direction}
 				onValueChange={(value) => {
 					if (value) onDirectionChange(value as Direction);
@@ -41,26 +49,29 @@ export default function TransactionAmountField({
 					canTransfer ? "grid-cols-3" : "grid-cols-2",
 				)}
 			>
-				<ToggleGroupItem value="spent" className={cn("h-10", SPENT_ON)}>
+				<ToggleGroupItem value="spent" className={cn("h-11", SPENT_ON)}>
 					Spent
 				</ToggleGroupItem>
-				<ToggleGroupItem value="received" className={cn("h-10", RECEIVED_ON)}>
+				<ToggleGroupItem value="received" className={cn("h-11", RECEIVED_ON)}>
 					Received
 				</ToggleGroupItem>
 				{canTransfer && (
-					<ToggleGroupItem value="transfer" className={cn("h-10", TRANSFER_ON)}>
+					<ToggleGroupItem value="transfer" className={cn("h-11", TRANSFER_ON)}>
 						Transfer
 					</ToggleGroupItem>
 				)}
 			</ToggleGroup>
 			<InputNumber
+				ref={inputRef}
 				aria-label="Amount"
+				aria-invalid={!!error}
 				placeholder="0"
 				autoFocus={autoFocus}
 				className="h-16 text-3xl font-semibold tabular-nums"
 				value={amount || undefined}
 				onChange={onAmountChange}
 			/>
+			{error && <FieldError>{error}</FieldError>}
 		</div>
 	);
 }

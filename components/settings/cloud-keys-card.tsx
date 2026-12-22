@@ -7,6 +7,7 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { ItemGroup, ItemSeparator } from "@/components/ui/item";
+import { useIsMobile } from "@/hooks/use-mobile";
 import type { AiKeyStatus } from "@/lib/settings";
 import AddKeyForm from "./add-key-form";
 import ProviderRow from "./provider-row";
@@ -19,10 +20,13 @@ export default function CloudKeysCard({
 	status: AiKeyStatus;
 	notice: ReactNode;
 }) {
+	const isMobile = useIsMobile();
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle className="text-base">Cloud API keys</CardTitle>
+				<CardTitle className="text-base">
+					{isMobile ? "AI keys" : "Cloud API keys"}
+				</CardTitle>
 				<CardDescription>
 					The coach tries these in order and moves to the next when one fails.
 				</CardDescription>

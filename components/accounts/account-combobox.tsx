@@ -22,9 +22,13 @@ const AccountCombobox = ({
 	openOnFocus = false,
 	extraItems = [],
 	placeholder = "Select an account",
+	className,
+	showTrigger = false,
 }: ComboboxProps & {
 	extraItems?: { value: string; label: string }[];
 	placeholder?: string;
+	className?: string;
+	showTrigger?: boolean;
 }) => {
 	const accounts = useStore((state) => state.accounts);
 	const comboBtn = useRef<HTMLButtonElement>(null);
@@ -67,7 +71,8 @@ const AccountCombobox = ({
 				>
 					<ComboboxTrigger hidden ref={comboBtn} />
 					<ComboboxInput
-						showTrigger={false}
+						className={className}
+						showTrigger={showTrigger}
 						variant={variant}
 						placeholder={placeholder}
 						value={inputValue}

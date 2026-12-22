@@ -8,13 +8,10 @@ export default function AiSetupAlert() {
 		<Alert className="text-muted-foreground">
 			<Sparkles />
 			<AlertDescription>
-				<p>
-					Set up AI for better results — add an API key or download the
-					on-device model.
-				</p>
+				<p>AI can read more bank messages. It&apos;s free to set up.</p>
 			</AlertDescription>
 			<AlertAction>
-				<Button asChild variant="outline" size="sm">
+				<Button asChild variant="outline" size="sm" className="max-md:h-11">
 					<Link href="/settings/ai">Set up AI</Link>
 				</Button>
 			</AlertAction>

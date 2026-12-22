@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useLoaderData, useLocation } from "react-router";
 import ChatView from "@/components/chat/chat-view";
 import { type ChatSetup, loadChatSetup } from "@/lib/views/chat";
-import { aiSettingsLink, bankSource } from "../lib/platform";
+import { aiSettingsLink } from "../lib/platform";
 
 export async function loader() {
 	return loadChatSetup();
@@ -16,7 +16,6 @@ function NewChat(setup: ChatSetup) {
 			initialMessages={[]}
 			isNew
 			aiSettings={aiSettingsLink()}
-			bankSource={bankSource()}
 			{...setup}
 		/>
 	);

@@ -52,7 +52,7 @@ export default function HouseSpendDialog({
 							{group.categories.map((category) => (
 								<Label
 									key={category.id}
-									className="flex items-center gap-2 font-normal"
+									className="flex min-h-11 items-center gap-2 font-normal"
 								>
 									<Checkbox
 										checked={isCounted(category.id)}

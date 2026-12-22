@@ -2,6 +2,7 @@
 import { Button } from "@/components/ui/button";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/tailwindcss/utils";
 import AccountBalanceRows from "./account-balance-rows";
 import DifferenceCategories from "./difference-categories";
 import DifferenceNote from "./difference-note";
@@ -10,8 +11,10 @@ import { useBalanceCheck } from "./use-balance-check";
 
 export default function VerifyBalanceSheet({
 	pendingTotal,
+	triggerClassName,
 }: {
 	pendingTotal: number;
+	triggerClassName?: string;
 }) {
 	const check = useBalanceCheck(pendingTotal);
 
@@ -24,7 +27,10 @@ export default function VerifyBalanceSheet({
 			trigger={
 				<Button
 					variant="link"
-					className="h-auto min-h-11 p-0 text-xs md:min-h-0"
+					className={cn(
+						"h-auto min-h-11 p-0 text-xs md:min-h-0",
+						triggerClassName,
+					)}
 				>
 					Check
 				</Button>

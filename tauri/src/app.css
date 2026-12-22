@@ -4,6 +4,7 @@
 @source "../../hooks";
 @source "../../context";
 @source "../../lib";
+@source "../../app";
 @source "./";
 
 .app-shell {

@@ -2,74 +2,42 @@
 
 import {
 	ChevronRight,
+	Eye,
+	EyeOff,
 	Landmark,
-	Mail,
-	MessageSquare,
 	Plus,
 	Sparkles,
+	SunMoon,
 	Target,
 } from "lucide-react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { useLocation } from "react-router";
 import AddAccount from "@/components/accounts/add-account";
+import IconTile from "@/components/icon-tile";
 import { Money } from "@/components/money";
-import { Badge } from "@/components/ui/badge";
+import { SettingsLinkRow } from "@/components/settings/settings-link-row";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useStore } from "@/context/store-context";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePrivacyMode } from "@/hooks/use-privacy-mode";
-import { usePendingBankCount } from "../hooks/use-pending-bank-count";
-import { isAndroid } from "../lib/platform";
-
-function Row({
-	href,
-	icon: Icon,
-	label,
-	badge,
-}: {
-	href: string;
-	icon: typeof Mail;
-	label: string;
-	badge?: number;
-}) {
-	return (
-		<Link
-			href={href}
-			className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm"
-		>
-			<Icon className="size-5 text-muted-foreground" />
-			<span className="flex-1 font-medium">{label}</span>
-			{badge ? (
-				<Badge variant="secondary" className="tabular-nums">
-					{badge}
-				</Badge>
-			) : null}
-			<ChevronRight className="size-4 text-muted-foreground" />
-		</Link>
-	);
-}
 
 export function MobileSettingsGoTo() {
 	const isMobile = useIsMobile();
 	const accounts = useStore((s) => s.accounts.filter((a) => !a.closed_at));
 	const { hidden, toggle } = usePrivacyMode();
 	const { theme, setTheme } = useTheme();
-	const { pathname } = useLocation();
-	const pendingCount = usePendingBankCount(isMobile ? pathname : null);
 
 	if (!isMobile) return null;
 
 	const destinations = [
+		{ href: "/goals", label: "Goals", icon: Target, tone: "mustard" as const },
 		{
-			href: "/bank-transactions",
-			label: "Bank transactions",
-			icon: isAndroid() ? MessageSquare : Mail,
-			badge: pendingCount,
+			href: "/chat",
+			label: "AI Coach",
+			icon: Sparkles,
+			tone: "purple" as const,
 		},
-		{ href: "/goals", label: "Goals", icon: Target },
-		{ href: "/chat", label: "AI Coach", icon: Sparkles },
 	];
 
 	return (
@@ -79,18 +47,17 @@ export function MobileSettingsGoTo() {
 		>
 			<div className="divide-y" data-tour="more-go-to">
 				{destinations.map((item) => (
-					<Row
+					<SettingsLinkRow
 						key={item.href}
 						href={item.href}
-						icon={item.icon}
+						icon={<IconTile tone={item.tone} icon={item.icon} />}
 						label={item.label}
-						badge={item.badge}
 					/>
 				))}
 			</div>
 			<div
 				data-tour="more-accounts"
-				className="border-t px-4 pt-4 pb-2 text-sm font-medium tracking-wide text-muted-foreground uppercase md:text-xs"
+				className="border-t px-4 pt-4 pb-2 text-sm font-medium text-muted-foreground"
 			>
 				Accounts
 			</div>
@@ -101,7 +68,7 @@ export function MobileSettingsGoTo() {
 						href={`/transactions/${account.id}`}
 						className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm"
 					>
-						<Landmark className="size-5 text-muted-foreground" />
+						<IconTile tone="blue" icon={Landmark} />
 						<span className="min-w-0 flex-1 truncate font-medium">
 							{account.name}
 						</span>
@@ -118,7 +85,7 @@ export function MobileSettingsGoTo() {
 							type="button"
 							className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-sm"
 						>
-							<Plus className="size-5 text-muted-foreground" />
+							<IconTile tone="neutral" icon={Plus} />
 							<span className="flex-1 font-medium">Add account</span>
 							<ChevronRight className="size-4 text-muted-foreground" />
 						</button>
@@ -131,6 +98,7 @@ export function MobileSettingsGoTo() {
 					data-tour="more-hide-amounts"
 					className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm"
 				>
+					<IconTile tone="neutral" icon={hidden ? EyeOff : Eye} />
 					<span className="flex-1 font-medium">Hide amounts</span>
 					<Switch
 						id="mobile-hide-amounts"
@@ -139,6 +107,7 @@ export function MobileSettingsGoTo() {
 					/>
 				</label>
 				<div className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm">
+					<IconTile tone="neutral" icon={SunMoon} />
 					<span className="flex-1 font-medium">Theme</span>
 					<ToggleGroup
 						type="single"

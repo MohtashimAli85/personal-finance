@@ -20,7 +20,7 @@ export default function StatCard({
 	valueClassName,
 }: {
 	label: string;
-	value: number;
+	value: number | null;
 	icon: LucideIcon;
 	footer: React.ReactNode;
 	href?: string;
@@ -42,7 +42,7 @@ export default function StatCard({
 						valueClassName,
 					)}
 				>
-					{formatCurrency(value)}
+					{value === null ? "—" : formatCurrency(value)}
 				</CardTitle>
 				<CardAction>
 					<Icon className="hidden size-4 text-muted-foreground md:block" />

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/item";
 import { Progress } from "@/components/ui/progress";
 import type { Feedback } from "@/hooks/use-action-feedback";
+import { useIsMobile } from "@/hooks/use-mobile";
 import StatusBadge from "./status-badge";
 
 export type LocalModelCardModel = {
@@ -56,12 +57,13 @@ export default function LocalModelCardView({
 	removeTitle = "Remove the on-device model?",
 	removeDescription = "Quick add and bank emails won't be matched by AI until you download a model again or add a key.",
 }: LocalModelCardProps) {
+	const isMobile = useIsMobile();
 	return (
 		<Card>
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-base">
 					<Cpu className="size-4" />
-					On-device AI
+					{isMobile ? "AI on this phone" : "On-device AI"}
 				</CardTitle>
 				<p className="text-sm text-muted-foreground">{description}</p>
 			</CardHeader>

@@ -16,7 +16,7 @@ function DraftSheetContent({
 	tx: TransactionDraft;
 	showAccount: boolean;
 }) {
-	const { addTransaction, cancelTransaction } = useTransactionContext();
+	const { saveTransaction, cancelTransaction } = useTransactionContext();
 	const fields = useDraftSheetFields(tx, showAccount);
 	const popups = useSheetPopups();
 
@@ -30,7 +30,7 @@ function DraftSheetContent({
 			bodyClassName="px-4"
 			onSubmit={(event) => {
 				event.preventDefault();
-				addTransaction(false);
+				saveTransaction();
 			}}
 			footer={
 				<Button type="submit" className="h-12 min-h-12 w-full">

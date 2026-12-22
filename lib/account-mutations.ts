@@ -2,7 +2,9 @@ import { and, eq, ne } from "drizzle-orm";
 import { accountBalance } from "@/lib/balance";
 import { toDateKey } from "@/lib/date";
 import { db, type Executor, withTransaction } from "@/lib/db";
-import { accounts, categories, category_group } from "@/lib/db/schema";
+import { accounts, categories } from "@/lib/db/schema";
+import { ensureIncomeGroupId } from "@/lib/income-categories";
+import { STARTING_BALANCE_CATEGORY } from "@/lib/starting-balance";
 import {
 	createTransactionRecord,
 	createTransferRecord,
@@ -29,8 +31,6 @@ async function assertNameFree(
 	}
 }
 
-export const STARTING_BALANCE_CATEGORY = "Starting Balances";
-
 /** Finds (or creates) the "Starting Balances" category used to attribute a
  * new account's opening balance, so it appears in history and budget
  * activity like any other transaction instead of being an unexplained number. */
@@ -44,29 +44,14 @@ async function ensureStartingBalanceCategory(
 		.get();
 	if (existing) return existing.id;
 
-	let incomeGroupId = (
-		await executor
-			.select({ id: category_group.id })
-			.from(category_group)
-			.where(eq(category_group.is_income, true))
-			.get()
-	)?.id;
-	if (!incomeGroupId) {
-		incomeGroupId = crypto.randomUUID();
-		await executor
-			.insert(category_group)
-			.values({
-				id: incomeGroupId,
-				name: "Income",
-				is_income: true,
-				sort_order: 9999,
-			})
-			.run();
-	}
 	const id = crypto.randomUUID();
 	await executor
 		.insert(categories)
-		.values({ id, name: STARTING_BALANCE_CATEGORY, group_id: incomeGroupId })
+		.values({
+			id,
+			name: STARTING_BALANCE_CATEGORY,
+			group_id: await ensureIncomeGroupId(executor),
+		})
 		.run();
 	return id;
 }

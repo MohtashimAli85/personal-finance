@@ -12,6 +12,7 @@ import {
 	ItemTitle,
 } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { API_KEY_ENV_VARS } from "@/lib/ai/labels";
 import type { ApiKeySource } from "@/lib/settings";
 import { type ProviderInfo, SOURCE_BADGE } from "./providers";
@@ -25,6 +26,7 @@ export default function ProviderRow({
 	provider: ProviderInfo;
 	source: ApiKeySource;
 }) {
+	const isMobile = useIsMobile();
 	const { feedback, isPending, test, remove } = useProviderKey(provider.id);
 	const badge = SOURCE_BADGE[source];
 	const hasUsableKey = source === "env" || source === "stored";
@@ -41,9 +43,11 @@ export default function ProviderRow({
 					</ItemTitle>
 					<ItemDescription className="line-clamp-none">
 						{provider.description}
-						<span className="block text-xs text-muted-foreground">
-							{provider.model}
-						</span>
+						{!isMobile && (
+							<span className="block text-xs text-muted-foreground">
+								{provider.model}
+							</span>
+						)}
 						{source === "env" && (
 							<>
 								{" "}

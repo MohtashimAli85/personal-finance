@@ -8,6 +8,8 @@
 
 No account, no subscription, no ads, no server. Runs on macOS, Windows, Linux and Android.
 
+Read the [privacy policy](PRIVACY.md) for exactly what leaves your device.
+
 ## Why is this safe?
 
 - Open source under MIT. Anyone can read the code.

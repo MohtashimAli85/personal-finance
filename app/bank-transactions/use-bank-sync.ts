@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { syncBankTransactions } from "@/app/actions/bank/sync";
 import { actionError } from "@/lib/action-result";
 import { plural } from "@/lib/helper";
+import { isSmsSyncRunning } from "./sms-sync-queue";
 import type { BankSource } from "./source-copy";
 import { useAiRefine } from "./use-ai-refine";
 import { useSmsSync } from "./use-sms-sync";
@@ -37,6 +38,7 @@ export function useBankSync(
 			const inserted = Number(result.payload?.inserted ?? 0);
 			const failedToParse = Number(result.payload?.failedToParse ?? 0);
 			const beforeStart = Number(result.payload?.beforeStart ?? 0);
+			const alreadyRecorded = Number(result.payload?.alreadyRecorded ?? 0);
 			const title =
 				inserted > 0
 					? `Imported ${plural(inserted, "new transaction")}`
@@ -44,9 +46,11 @@ export function useBankSync(
 			const description =
 				failedToParse > 0
 					? `${plural(failedToParse, "message")} couldn't be read`
-					: beforeStart > 0
-						? "Older messages skipped: your starting balance covers them."
-						: undefined;
+					: alreadyRecorded > 0
+						? `${alreadyRecorded} already in the app`
+						: beforeStart > 0
+							? "Older messages skipped: your starting balance covers them."
+							: undefined;
 			toast.success(title, { description });
 			// Not awaited: names improve in the background without holding the button.
 			void refine();
@@ -66,6 +70,7 @@ export function useBankSync(
 	useEffect(() => {
 		if (!enabled || staleMs === undefined || autoRan.current) return;
 		if (lastSyncAt && Date.now() - lastSyncAt < staleMs) return;
+		if (isSmsSyncRunning()) return;
 		autoRan.current = true;
 		syncRef.current();
 	}, [enabled, staleMs, lastSyncAt]);

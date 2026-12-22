@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, Wallet } from "lucide-react";
+import { TONE_CLASS } from "@/components/note-tone-classes";
 import { Button } from "@/components/ui/button";
 import {
 	Empty,
@@ -21,7 +22,7 @@ export default function BudgetMobileEmpty({
 		<div className="flex flex-1 flex-col justify-end pb-4">
 			<Empty className="border-0 px-0">
 				<EmptyHeader>
-					<EmptyMedia variant="icon">
+					<EmptyMedia variant="icon" className={TONE_CLASS.orange.tile}>
 						<Wallet />
 					</EmptyMedia>
 					<EmptyTitle>Start your budget</EmptyTitle>
