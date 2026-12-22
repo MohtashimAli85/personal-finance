@@ -16,7 +16,7 @@ type OnboardingFlowProps = OnboardingState & {
 };
 
 const DIALOG_CLASS =
-	"max-md:inset-0 max-md:top-0 max-md:left-0 max-md:flex max-md:h-dvh max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:flex-col max-md:gap-0 max-md:rounded-none max-md:p-0 max-md:ring-0 md:max-w-md";
+	"max-md:data-open:animate-none! max-md:inset-0 max-md:top-0 max-md:left-0 max-md:flex max-md:h-dvh max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:flex-col max-md:gap-0 max-md:rounded-none max-md:p-0 max-md:ring-0 md:max-w-md";
 
 const keepOpen = (event: Event) => event.preventDefault();
 
