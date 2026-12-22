@@ -5,15 +5,10 @@ import {
 	loadBudgetPage,
 	readBudgetViewPrefs,
 } from "@/lib/views/budget";
+import { cachedPage } from "../lib/page-cache";
+import { toSearchParams } from "../lib/search-params";
 
-function toSearchParams(request: Request): SearchParams {
-	const url = new URL(request.url);
-	const params: SearchParams = {};
-	for (const [key, value] of url.searchParams.entries()) {
-		params[key] = value;
-	}
-	return params;
-}
+const NO_PREFS = { initialShowHidden: false, initialCollapsed: {} };
 
 function cookieValue(name: string) {
 	const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
@@ -21,10 +16,11 @@ function cookieValue(name: string) {
 }
 
 export async function loader({ request }: { request: Request }) {
-	return loadBudgetPage(
-		toSearchParams(request),
-		readBudgetViewPrefs(cookieValue),
+	const searchParams = toSearchParams(request);
+	const data = await cachedPage(request.url, () =>
+		loadBudgetPage(searchParams, NO_PREFS),
 	);
+	return { ...data, ...readBudgetViewPrefs(cookieValue) };
 }
 
 export default function BudgetPage() {

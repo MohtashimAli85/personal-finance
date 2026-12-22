@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigation } from "react-router";
 
-const SHOW_AFTER_MS = 150;
+const SHOW_AFTER_MS = 500;
 
 export function useNavigationPending() {
 	const navigation = useNavigation();

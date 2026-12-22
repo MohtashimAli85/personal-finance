@@ -4,9 +4,10 @@ import {
 	type DashboardPageData,
 	loadDashboardPage,
 } from "@/lib/views/dashboard";
+import { cachedPage } from "../lib/page-cache";
 
-export async function loader() {
-	return loadDashboardPage();
+export async function loader({ request }: { request: Request }) {
+	return cachedPage(request.url, loadDashboardPage);
 }
 
 export default function DashboardPage() {
