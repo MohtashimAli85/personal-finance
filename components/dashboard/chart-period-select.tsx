@@ -27,7 +27,11 @@ export default function ChartPeriodSelect({
 			</SelectTrigger>
 			<SelectContent>
 				{options.map((option) => (
-					<SelectItem key={option.value} value={option.value}>
+					<SelectItem
+						key={option.value}
+						value={option.value}
+						className="max-md:min-h-11"
+					>
 						{option.label}
 					</SelectItem>
 				))}
