@@ -6153,6 +6153,135 @@ async function main() {
 				);
 			}
 
+			const cacheScenarioName =
+				"phone: pages reopen from cache and show a new expense after it is added";
+			const dbExecSql: string[] = [];
+			const onDbExecRequest = (request: {
+				url(): string;
+				postData(): string | null;
+			}) => {
+				if (!request.url().startsWith(`${bridgeInfo.url}/invoke`)) return;
+				const body = request.postData() ?? "";
+				if (!body.includes('"cmd":"db_exec"')) return;
+				dbExecSql.push(
+					(JSON.parse(body) as { args?: { sql?: string } }).args?.sql ?? "",
+				);
+			};
+			mobilePage.on("request", onDbExecRequest);
+			const openTab = async (label: string, path: string) => {
+				await mobilePage
+					.getByRole("navigation", { name: "Mobile navigation" })
+					.getByRole("link", { name: label })
+					.click();
+				await mobilePage.waitForFunction((p) => location.pathname === p, path, {
+					timeout: 15000,
+				});
+			};
+			const poll = async <T>(
+				read: () => Promise<T>,
+				done: (value: T) => boolean,
+			): Promise<T> => {
+				for (let attempt = 0; attempt < 75; attempt++) {
+					const value = await read();
+					if (done(value)) return value;
+					await delay(200);
+				}
+				throw new Error("timed out waiting for the new figures");
+			};
+			const dbExecsDuring = async (action: () => Promise<void>) => {
+				const before = dbExecSql.length;
+				await action();
+				await delay(800);
+				return dbExecSql.slice(before);
+			};
+			const expenseRow = () =>
+				mobilePage.locator("[data-transaction-id]", { hasText: "4,321" });
+			const briefSql = (sql: string[]) =>
+				sql.map((statement) => statement.slice(0, 120)).join(" | ") || "none";
+			try {
+				mobilePageErrors.length = 0;
+				mobileFailedRequests.length = 0;
+				await gotoPage("/");
+				const netWorthBefore = await netWorthText();
+				await openTab("Transactions", "/transactions");
+				await mobilePage.waitForFunction(
+					() => document.querySelectorAll("[data-transaction-id]").length > 0,
+					undefined,
+					{ timeout: 30000 },
+				);
+				const expenseRowsBefore = await expenseRow().count();
+				await openTab("Budget", "/budget");
+				await mobilePage.waitForFunction(
+					() => document.querySelector("[data-budget-category-id]") !== null,
+					undefined,
+					{ timeout: 30000 },
+				);
+				const groceriesBefore = await readCategoryBalance("Groceries");
+				await openTab("More", "/settings");
+				await mobilePage.getByRole("link", { name: "Goals" }).first().click();
+				await mobilePage.waitForFunction(
+					() => location.pathname === "/goals",
+					undefined,
+					{ timeout: 15000 },
+				);
+				await delay(500);
+
+				await mobilePage
+					.getByRole("button", { name: "Add transaction" })
+					.click();
+				const drawer = mobilePage.locator('[data-slot="drawer-content"]');
+				await drawer.waitFor({ state: "visible", timeout: 10000 });
+				await sendQuickAdd(drawer, "4321 groceries");
+				await saveQuickAdd(drawer);
+				await mobilePage
+					.getByText("Added 4,321 for Groceries")
+					.first()
+					.waitFor({ timeout: 30000 });
+				await mobilePage.keyboard.press("Escape");
+				await drawer.waitFor({ state: "hidden", timeout: 15000 });
+
+				let netWorthAfter = "";
+				const coldDashboardSql = await dbExecsDuring(async () => {
+					await openTab("Dashboard", "/");
+					netWorthAfter = await poll(
+						netWorthText,
+						(value) => value !== netWorthBefore,
+					);
+				});
+				await openTab("Transactions", "/transactions");
+				await expenseRow()
+					.first()
+					.waitFor({ state: "visible", timeout: 15000 });
+				const expenseText = ((await expenseRow().first().textContent()) ?? "")
+					.replace(/\s+/g, " ")
+					.trim();
+				await openTab("Budget", "/budget");
+				const groceriesAfter = await poll(
+					() => readCategoryBalance("Groceries"),
+					(value) => value !== "" && value !== groceriesBefore,
+				);
+				const warmDashboardSql = await dbExecsDuring(async () => {
+					await openTab("Dashboard", "/");
+					await netWorthText();
+				});
+
+				record(
+					cacheScenarioName,
+					netWorthAfter !== netWorthBefore &&
+						expenseRowsBefore === 0 &&
+						groceriesAfter !== groceriesBefore &&
+						coldDashboardSql.length > 0 &&
+						warmDashboardSql.length === 0,
+					`net worth ${netWorthBefore} -> ${netWorthAfter}; expense rows before ${expenseRowsBefore}, transaction row "${expenseText}"; groceries ${groceriesBefore} -> ${groceriesAfter}; dashboard db_exec cold ${coldDashboardSql.length}, cached reopen ${warmDashboardSql.length}: ${briefSql(warmDashboardSql)}`,
+				);
+				assertMobileNoTrackingIssues(cacheScenarioName);
+			} catch (error) {
+				await mobileScreenshot("phone-cache-fail.png").catch(() => {});
+				record(cacheScenarioName, false, String(error).slice(0, 300));
+			} finally {
+				mobilePage.off("request", onDbExecRequest);
+			}
+
 			// Empty-db audit
 			await stopEnv();
 			await startEnv("empty-ui-audit", { empty: true });
@@ -6371,120 +6500,6 @@ async function main() {
 				true,
 				`${shellSmallTargets.length} small targets listed in mobile-touch-audit.json`,
 			);
-			const cacheScenarioName =
-				"phone: pages reopen from cache and show a new expense after it is added";
-			try {
-				mobilePageErrors.length = 0;
-				mobileFailedRequests.length = 0;
-				const dbExecBodies: string[] = [];
-				mobilePage.on("request", (request) => {
-					if (!request.url().startsWith(`${bridgeInfo.url}/invoke`)) return;
-					const body = request.postData() ?? "";
-					if (body.includes('"cmd":"db_exec"')) dbExecBodies.push(body);
-				});
-				const openTab = async (label: string, path: string) => {
-					await mobilePage
-						.getByRole("navigation", { name: "Mobile navigation" })
-						.getByRole("link", { name: label, exact: true })
-						.click();
-					await mobilePage.waitForFunction(
-						(p) => location.pathname === p,
-						path,
-						{
-							timeout: 15000,
-						},
-					);
-				};
-				const poll = async <T>(
-					read: () => Promise<T>,
-					done: (value: T) => boolean,
-				): Promise<T> => {
-					for (let attempt = 0; attempt < 75; attempt++) {
-						const value = await read();
-						if (done(value)) return value;
-						await delay(200);
-					}
-					throw new Error("timed out waiting for the new figures");
-				};
-				const countDbExecs = async (action: () => Promise<void>) => {
-					const before = dbExecBodies.length;
-					await action();
-					await delay(300);
-					return dbExecBodies.length - before;
-				};
-				const transactionRows = () =>
-					mobilePage.locator("[data-transaction-id]").count();
-
-				await gotoPage("/");
-				const netWorthBefore = await netWorthText();
-				await openTab("Transactions", "/transactions");
-				await mobilePage.waitForFunction(
-					() => document.querySelectorAll("[data-transaction-id]").length > 0,
-					undefined,
-					{ timeout: 30000 },
-				);
-				const rowsBefore = await transactionRows();
-				await openTab("Budget", "/budget");
-				await mobilePage.waitForFunction(
-					() => document.querySelector("[data-budget-category-id]") !== null,
-					undefined,
-					{ timeout: 30000 },
-				);
-				const groceriesBefore = await readCategoryBalance("Groceries");
-				await openTab("More", "/settings");
-				await mobilePage.getByRole("link", { name: "Goals" }).first().click();
-				await mobilePage.waitForFunction(
-					() => location.pathname === "/goals",
-					undefined,
-					{ timeout: 15000 },
-				);
-				await delay(500);
-
-				await mobilePage
-					.getByRole("button", { name: "Add transaction" })
-					.click();
-				const drawer = mobilePage.locator('[data-slot="drawer-content"]');
-				await drawer.waitFor({ state: "visible", timeout: 10000 });
-				await sendQuickAdd(drawer, "4321 groceries");
-				await saveQuickAdd(drawer);
-				await drawer.waitFor({ state: "hidden", timeout: 30000 });
-
-				let netWorthAfter = "";
-				const coldDashboardExecs = await countDbExecs(async () => {
-					await openTab("Dashboard", "/");
-					netWorthAfter = await poll(
-						netWorthText,
-						(value) => value !== netWorthBefore,
-					);
-				});
-				await openTab("Transactions", "/transactions");
-				const rowsAfter = await poll(
-					transactionRows,
-					(count) => count > rowsBefore,
-				);
-				await openTab("Budget", "/budget");
-				const groceriesAfter = await poll(
-					() => readCategoryBalance("Groceries"),
-					(value) => value !== "" && value !== groceriesBefore,
-				);
-				const warmDashboardExecs = await countDbExecs(async () => {
-					await openTab("Dashboard", "/");
-					await netWorthText();
-				});
-
-				record(
-					cacheScenarioName,
-					netWorthAfter !== netWorthBefore &&
-						rowsAfter > rowsBefore &&
-						groceriesAfter !== groceriesBefore &&
-						coldDashboardExecs > warmDashboardExecs,
-					`net worth ${netWorthBefore} -> ${netWorthAfter}; rows ${rowsBefore} -> ${rowsAfter}; groceries ${groceriesBefore} -> ${groceriesAfter}; dashboard db_exec cold ${coldDashboardExecs} vs cached ${warmDashboardExecs}`,
-				);
-				assertMobileNoTrackingIssues(cacheScenarioName);
-			} catch (error) {
-				await mobileScreenshot("phone-cache-fail.png").catch(() => {});
-				record(cacheScenarioName, false, String(error).slice(0, 300));
-			}
 		} catch (error) {
 			record(
 				"mobile shell scenarios",
