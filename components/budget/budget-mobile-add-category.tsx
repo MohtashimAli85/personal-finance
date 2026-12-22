@@ -64,7 +64,7 @@ export default function BudgetMobileAddCategory({
 						type="button"
 						variant="link"
 						size="sm"
-						className="h-auto p-0"
+						className="h-11 min-h-11 p-0"
 						onClick={() => add.setChangingGroup(!add.changingGroup)}
 					>
 						Change

@@ -83,7 +83,7 @@ function ComboboxInput({
             variant="ghost"
             asChild
             data-slot="input-group-button"
-            className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
+            className="size-11 group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent md:size-6"
             disabled={disabled}
           >
             <ComboboxTrigger />

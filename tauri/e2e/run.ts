@@ -1545,7 +1545,7 @@ async function main() {
 					timeout: 60000,
 				});
 				await page.waitForFunction(
-					() => (document.body.textContent ?? "").includes("On-device AI"),
+					() => (document.body.textContent ?? "").includes("AI on this phone"),
 					undefined,
 					{ timeout: 60000 },
 				);
@@ -2212,7 +2212,7 @@ async function main() {
 					timeout: 60000,
 				});
 				await androidPage.waitForFunction(
-					() => (document.body.textContent ?? "").includes("On-device AI"),
+					() => (document.body.textContent ?? "").includes("AI on this phone"),
 					undefined,
 					{ timeout: 60000 },
 				);
@@ -2478,7 +2478,9 @@ async function main() {
 				).__pfDialog = { save: p };
 			}, backupPath);
 			await page.getByRole("button", { name: "Back up", exact: true }).click();
-			await page.getByLabel("Passphrase").fill("e2e-passphrase-123");
+			await page
+				.getByLabel("Passphrase", { exact: true })
+				.fill("e2e-passphrase-123");
 			await page
 				.getByRole("button", { name: "Choose location & back up" })
 				.click();
@@ -2534,7 +2536,9 @@ async function main() {
 			await page
 				.getByRole("button", { name: "Restore a backup", exact: true })
 				.click();
-			await page.getByLabel("Passphrase").fill("e2e-passphrase-123");
+			await page
+				.getByLabel("Passphrase", { exact: true })
+				.fill("e2e-passphrase-123");
 			await page.getByRole("button", { name: "Check backup" }).click();
 			await page.getByRole("button", { name: "Restore", exact: true }).click();
 			await page.waitForFunction(
@@ -2588,7 +2592,9 @@ async function main() {
 				).__pfDialog = { save: p };
 			}, backupPath);
 			await page.getByRole("button", { name: "Back up", exact: true }).click();
-			await page.getByLabel("Passphrase").fill("e2e-passphrase-123");
+			await page
+				.getByLabel("Passphrase", { exact: true })
+				.fill("e2e-passphrase-123");
 			await page
 				.getByRole("button", { name: "Choose location & back up" })
 				.click();
@@ -2601,7 +2607,9 @@ async function main() {
 			await page
 				.getByRole("button", { name: "Restore a backup", exact: true })
 				.click();
-			await page.getByLabel("Passphrase").fill("definitely-wrong-passphrase");
+			await page
+				.getByLabel("Passphrase", { exact: true })
+				.fill("definitely-wrong-passphrase");
 			await page.getByRole("button", { name: "Check backup" }).click();
 			await page.waitForFunction(
 				() => /wrong passphrase/i.test(document.body.textContent ?? ""),
@@ -2672,7 +2680,8 @@ async function main() {
 				"date,notes,category,payment,deposit\n2026-01-15,E2E Coffee,Food,3.50,\n2026-01-16,E2E Salary,,,1000.00\n",
 			);
 			const before = await dbQuery("SELECT count(*) FROM transactions");
-			await page.goto(`${viteUrl}/transactions/seed-0001`, {
+			const [[accountId]] = await dbQuery("SELECT id FROM accounts LIMIT 1");
+			await page.goto(`${viteUrl}/transactions/${String(accountId)}`, {
 				waitUntil: "load",
 				timeout: 60000,
 			});
@@ -2711,13 +2720,7 @@ async function main() {
 			assertNoTrackingIssues("CSV import adds rows");
 		} catch (error) {
 			await screenshot("csv-import-fail.png");
-			results.push({
-				name: "CSV import adds rows",
-				passed: false,
-				knownGap: true,
-				detail: `KNOWN GAP: ${String(error).slice(0, 200)}`,
-			});
-			console.log("GAP   CSV import adds rows");
+			record("CSV import adds rows", false, String(error));
 		}
 
 		// Scenario: erase requires the typed word
@@ -2897,12 +2900,14 @@ async function main() {
 			});
 			await page.waitForFunction(
 				() => document.body.textContent?.includes("CARREFOUR MALL"),
+				undefined,
 				{ timeout: 60000 },
 			);
 			const row = page.locator("li").filter({ hasText: "CARREFOUR MALL" });
 			await row.getByRole("button", { name: "Add", exact: true }).click();
 			await page.waitForFunction(
 				() => document.body.textContent?.includes("Review 3 transactions"),
+				undefined,
 				{ timeout: 60000 },
 			);
 			await page.goto(`${viteUrl}/transactions/seed-0001`, {
@@ -2910,53 +2915,44 @@ async function main() {
 				timeout: 60000,
 			});
 			await page.waitForFunction(
-				() => document.body.textContent?.includes("CARREFOUR MALL"),
+				() =>
+					Array.from(document.querySelectorAll("input")).some(
+						(input) => input.value === "CARREFOUR MALL",
+					),
+				undefined,
 				{ timeout: 60000 },
 			);
-			const txBody = (await page.locator("body").textContent()) ?? "";
+			const rows = await page
+				.locator("tbody tr")
+				.evaluateAll((trs) =>
+					trs.map((tr) =>
+						Array.from(tr.querySelectorAll("input")).map(
+							(input) => input.value,
+						),
+					),
+				);
+			const accepted = rows.find((values) => values.includes("CARREFOUR MALL"));
 			const ok =
-				txBody.includes("CARREFOUR MALL") &&
-				txBody.includes("1,250.00") &&
-				txBody.includes("Groceries");
+				!!accepted &&
+				accepted.includes("Groceries") &&
+				accepted.includes("1,250");
 			await screenshot("bank-transactions-accepted.png");
 			record(
 				"accept one pending item and see it in the account's transactions with the right amount and category handling",
 				ok,
-				ok ? "accepted transaction visible in account" : txBody.slice(0, 200),
+				ok
+					? "CARREFOUR MALL shows in the account as Groceries, 1,250"
+					: JSON.stringify(accepted ?? rows.slice(0, 3)).slice(0, 200),
 			);
 			assertNoTrackingIssues(
 				"accept one pending item and see it in the account's transactions with the right amount and category handling",
 			);
 		} catch (error) {
-			const body = await page
-				.locator("body")
-				.innerText()
-				.catch(() => "");
-			let dbInfo = "";
-			try {
-				const res = await fetch(`${bridgeInfo.url}/invoke`, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						cmd: "db_exec",
-						args: {
-							sql: "SELECT id, notes, status FROM transactions WHERE source='email' ORDER BY id",
-							params: [],
-							method: "all",
-						},
-					}),
-				});
-				dbInfo = await res.text();
-			} catch {}
 			await screenshot("bank-transactions-accepted-fail.png");
-			results.push({
-				name: "accept one pending item and see it in the account's transactions with the right amount and category handling",
-				passed: false,
-				knownGap: true,
-				detail: `KNOWN GAP: ${String(error).slice(0, 180)} | db:${dbInfo.slice(0, 300)} | ${String(body).slice(0, 200)}`,
-			});
-			console.log(
-				"GAP   accept one pending item and see it in the account's transactions with the right amount and category handling",
+			record(
+				"accept one pending item and see it in the account's transactions with the right amount and category handling",
+				false,
+				String(error),
 			);
 		}
 
@@ -5454,10 +5450,7 @@ async function main() {
 				);
 				await mobilePage
 					.locator('[data-slot="drawer-content"]')
-					.locator(
-						'[data-slot="field"]:has([data-slot="field-label"]:text-is("Category")) button',
-					)
-					.first()
+					.getByRole("button", { name: "More…", exact: true })
 					.click();
 				await mobilePage
 					.locator('[data-slot="drawer-content"]')
@@ -5581,7 +5574,7 @@ async function main() {
 					() =>
 						document
 							.querySelector('[data-slot="drawer-content"]')
-							?.textContent?.includes("Category name") ?? false,
+							?.textContent?.includes("Monthly amount") ?? false,
 					{ timeout: 10000 },
 				);
 			});
