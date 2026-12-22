@@ -44,7 +44,7 @@ const STATUS_META: Record<
 		bar: "*:data-[slot=progress-indicator]:bg-info",
 	},
 	to_do: {
-		label: "To do",
+		label: "Not set aside yet",
 		className: "bg-muted text-muted-foreground",
 		bar: "",
 	},
@@ -210,8 +210,8 @@ export default function GoalCard({
 				)}
 				{canFund && !inactive && (
 					<Button className="w-full" disabled={isFunding} onClick={fund}>
-						Budget <span data-money>{formatMoney(fundAmount)}</span>
-						{isPartial && " (all that&apos;s left)"}
+						Set aside <span data-money>{formatMoney(fundAmount)}</span>
+						{isPartial && " (all that's left)"}
 					</Button>
 				)}
 				{nothingLeft && !inactive && (

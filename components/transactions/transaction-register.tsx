@@ -75,11 +75,11 @@ function TransactionRegisterContent({
 			)}
 
 			{isMobile ? (
-				<div className="flex items-baseline justify-between gap-3">
+				<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
 					<h1 className="min-w-0 truncate font-display text-xl font-semibold tracking-tight">
 						{title}
 					</h1>
-					<div className="flex shrink-0 items-baseline gap-3 text-sm">
+					<div className="flex shrink-0 flex-wrap items-baseline gap-x-3 text-sm">
 						<span className="text-muted-foreground">Balance</span>
 						<Money value={balance} className="font-medium tabular-nums" />
 						{totals.pending > 0 && (

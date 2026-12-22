@@ -11,11 +11,9 @@ import { dayLabel, groupByDate } from "@/lib/date";
 export default function BankHistoryCard({
 	transactions,
 	limited,
-	sourceNoun,
 }: {
 	transactions: BankTransactionRow[];
 	limited: boolean;
-	sourceNoun: string;
 }) {
 	const showAccount = new Set(transactions.map((t) => t.account_name)).size > 1;
 
@@ -25,8 +23,8 @@ export default function BankHistoryCard({
 				<CardTitle>History</CardTitle>
 				<CardDescription>
 					{limited
-						? `The latest transactions from your ${sourceNoun} that are in your budget.`
-						: `Transactions from your ${sourceNoun} that are in your budget.`}
+						? "The latest, already in your budget."
+						: "Already in your budget."}
 				</CardDescription>
 			</CardHeader>
 			{groupByDate(transactions).map((group) => (

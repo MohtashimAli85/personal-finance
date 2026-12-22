@@ -17,7 +17,7 @@ export const bankTransactionsTour: TourDefinition = {
 			element: '[data-tour="bank-review"]',
 			popover: {
 				title: "Add to your budget",
-				description: "Pick a category and tap ✓ to add it to your budget.",
+				description: "Pick a category, then tap Add to put it in your budget.",
 				side: "bottom",
 			},
 		},

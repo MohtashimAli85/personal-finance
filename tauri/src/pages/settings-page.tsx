@@ -71,10 +71,12 @@ export default function SettingsPage() {
 	const isMobile = useIsMobile();
 
 	const keyNotice = status.canStore ? (
-		<p className="flex items-center gap-2 text-sm text-muted-foreground">
-			<ShieldCheck className="size-4 text-positive" />
-			Secure storage is available. Keys stay in your device keychain.
-		</p>
+		isMobile ? null : (
+			<p className="flex items-center gap-2 text-sm text-muted-foreground">
+				<ShieldCheck className="size-4 text-positive" />
+				Secure storage is available. Keys stay in your device keychain.
+			</p>
+		)
 	) : (
 		<Alert className="border-warning/40 text-warning">
 			<AlertCircle />
@@ -103,7 +105,8 @@ export default function SettingsPage() {
 		profile: {
 			id: "profile",
 			title: "Profile",
-			description: "What the AI coach knows about you and how it talks to you.",
+			description:
+				"What you write here is stored on this device and sent to your AI service with each coach chat.",
 			icon: UserRound,
 			content: <ProfileCard profile={profile} />,
 		},

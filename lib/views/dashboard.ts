@@ -2,7 +2,7 @@ import { format } from "date-fns";
 import { getAccounts } from "@/lib/account";
 import { getBalanceVerifiedAt, getPendingTotal } from "@/lib/balance-check";
 import { countPendingBankTransactions } from "@/lib/bank-transaction";
-import { getBudgetView } from "@/lib/budget";
+import { getBudgetViewWithRecurring } from "@/lib/budget-mutations";
 import {
 	getCashFlow,
 	getDailySpend,
@@ -58,7 +58,7 @@ export async function loadDashboardPage(): Promise<DashboardPageData> {
 	const { start, end } = getMonthRange(month);
 	const accounts = await getAccounts();
 	const summary = await getSummary(start, end);
-	const budget = await getBudgetView(month);
+	const budget = await getBudgetViewWithRecurring(month);
 	const { data: recentTransactions } = await getTransactions({ limit: "10" });
 	const goals = (await getGoals())
 		.filter((goal) => !goal.achievedAt)

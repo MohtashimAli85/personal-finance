@@ -5,7 +5,7 @@ import type { BankSource } from "./source-copy";
 import { SOURCE_COPY } from "./source-copy";
 
 function formatDate(value: string | null) {
-	if (!value) return "-";
+	if (!value) return null;
 	const parsed = new Date(value);
 	if (Number.isNaN(parsed.getTime())) return value;
 	return parsed.toLocaleDateString("en-CA");
@@ -32,31 +32,36 @@ export default function UnparsedCard({
 					couldn&apos;t be read
 				</CardTitle>
 				<p className="text-sm text-muted-foreground">
-					These look like transaction alerts but no parser matched their format,
-					so they were not imported. Ordinary messages such as login alerts are
-					not listed here.
+					These look like payments, but the app couldn&apos;t read them. Add
+					them yourself with +.
 				</p>
 			</CardHeader>
 			<CardContent>
-				<ul className="space-y-2 text-sm">
-					{emails.map((email) => (
-						<li
-							key={email.id}
-							className="flex flex-col gap-0.5 text-muted-foreground"
-						>
-							<div className="flex gap-2">
-								<span className="whitespace-nowrap">
-									{formatDate(email.date)}
-								</span>
-								<span className="truncate">
-									{isSms ? email.from : (email.subject ?? "(no subject)")}
-								</span>
-							</div>
-							{isSms && email.snippet && (
-								<p className="truncate text-xs">{email.snippet}</p>
-							)}
-						</li>
-					))}
+				<ul className="divide-y text-sm">
+					{emails.map((email) => {
+						const date = formatDate(email.date);
+						return (
+							<li key={email.id} className="flex flex-col gap-0.5 py-2">
+								<div className="flex items-baseline justify-between gap-3">
+									<span className="truncate font-medium">
+										{isSms
+											? (email.from ?? "Unknown sender")
+											: (email.subject ?? "(no subject)")}
+									</span>
+									{date && (
+										<span className="shrink-0 text-xs text-muted-foreground">
+											{date}
+										</span>
+									)}
+								</div>
+								{isSms && email.snippet && (
+									<p className="truncate text-xs text-muted-foreground">
+										{email.snippet}
+									</p>
+								)}
+							</li>
+						);
+					})}
 				</ul>
 			</CardContent>
 		</Card>

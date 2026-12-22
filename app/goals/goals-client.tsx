@@ -1,7 +1,6 @@
 "use client";
 
 import { Plus, Target } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import GoalCard from "@/components/goals/goal-card";
 import GoalDialog, {
@@ -61,15 +60,7 @@ export default function GoalsClient({
 		<PageContainer className="max-w-5xl">
 			<PageHeader
 				title="Goals"
-				description={
-					<>
-						Each goal is a category on your{" "}
-						<Link href="/budget" className="underline underline-offset-4">
-							budget
-						</Link>
-						. Budget money into it every month to save toward the target.
-					</>
-				}
+				description="Put some money aside each month until you reach your goal."
 				figures={
 					active.length > 0 && (
 						<>

@@ -1,12 +1,6 @@
 import FeedbackText from "@/components/feedback-text";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-} from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -21,13 +15,6 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
 	return (
 		<form onSubmit={submit}>
 			<Card>
-				<CardHeader>
-					<CardDescription>
-						Tell the AI coach about yourself so its advice fits your life. This
-						stays in your local database and is sent to the AI provider with
-						each chat.
-					</CardDescription>
-				</CardHeader>
 				<CardContent className="space-y-4">
 					<Field>
 						<FieldLabel>What should the coach call you?</FieldLabel>

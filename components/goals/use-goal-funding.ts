@@ -30,7 +30,7 @@ export function useGoalFunding(goal: GoalView, leftToPlan: number) {
 				}),
 			() =>
 				toast.success(
-					`Budgeted ${formatMoney(fundAmount)} into "${goal.categoryName}"`,
+					`Set aside ${formatMoney(fundAmount)} for "${goal.categoryName}"`,
 				),
 		);
 

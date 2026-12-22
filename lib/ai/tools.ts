@@ -2,7 +2,10 @@ import { type Tool, tool } from "ai";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getBudgetView } from "@/lib/budget";
-import { setBudgetedAmount } from "@/lib/budget-mutations";
+import {
+	getBudgetViewWithRecurring,
+	setBudgetedAmount,
+} from "@/lib/budget-mutations";
 import { getMonthKey, getMonthRange, isMonthKey } from "@/lib/date";
 import {
 	computeGoalProgress,
@@ -63,7 +66,7 @@ export const readTools = {
 			"Budget for one month: each category's budgeted amount, spending and balance (rolled over from earlier months), plus how Left to plan is made up.",
 		inputSchema: z.object({ month: monthKey }),
 		execute: async ({ month }) => {
-			const view = await getBudgetView(month);
+			const view = await getBudgetViewWithRecurring(month);
 			return {
 				month,
 				toBudget: pkr(view.toBudget),

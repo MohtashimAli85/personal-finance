@@ -23,7 +23,13 @@ const CategoryCombobox = ({
 	onChange,
 	variant = "table",
 	showStartingBalances = false,
-}: ComboboxProps & { showStartingBalances?: boolean }) => {
+	className,
+	showTrigger = false,
+}: ComboboxProps & {
+	showStartingBalances?: boolean;
+	className?: string;
+	showTrigger?: boolean;
+}) => {
 	const comboBtn = useRef<HTMLButtonElement>(null);
 	const allGroups = useStore((state) => state.groupedCategories);
 	const groupedCategories = useMemo(
@@ -56,8 +62,9 @@ const CategoryCombobox = ({
 		>
 			<ComboboxTrigger hidden ref={comboBtn} />
 			<ComboboxInput
+				className={className}
 				variant={variant}
-				showTrigger={false}
+				showTrigger={showTrigger}
 				placeholder="Select a category"
 				value={inputValue}
 				onChange={(e) => setInputValue(e.target.value)}

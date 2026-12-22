@@ -1,4 +1,16 @@
-import { Car, Fuel, Landmark, ShoppingBasket, Zap } from "lucide-react";
+import {
+	Car,
+	Clapperboard,
+	Dumbbell,
+	Fuel,
+	Landmark,
+	Plug,
+	ShoppingBag,
+	ShoppingBasket,
+	Sparkles,
+	Stethoscope,
+	Zap,
+} from "lucide-react";
 import { describe, expect, it } from "vitest";
 import {
 	categoryMark,
@@ -22,6 +34,17 @@ describe("categoryMark", () => {
 		["Bank charges", Landmark],
 		["Bank fee", Landmark],
 		["Fee", Landmark],
+		["Utilities", Plug],
+		["Utility bills", Plug],
+		["Shopping", ShoppingBag],
+		["Clothes", ShoppingBag],
+		["Entertainment", Clapperboard],
+		["Movies", Clapperboard],
+		["Health", Stethoscope],
+		["Medical", Stethoscope],
+		["Gym", Dumbbell],
+		["Maid", Sparkles],
+		["Household help", Sparkles],
 	])("maps %s to an icon", (name, expected) => {
 		expect(iconFor(name)).toBe(expected);
 	});

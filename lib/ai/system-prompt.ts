@@ -12,7 +12,7 @@ const instructions = (
 
 HOW THE APP WORKS
 - It works exactly like Actual Budget. Every category is an envelope: "budgeted" is what was assigned this month, "spent" is net spending this month, and "balance" is budgeted + spent + last month's balance. Positive balances roll over. A negative balance resets to 0 next month and the overspending is taken out of next month's Left to plan, unless that category has "rollover overspending" on, in which case the negative carries forward.
-- "Left to plan" (unassigned money) = this month's income + last month's leftover Left to plan − last month's overspending − this month's budgeted − money held for next month. Money should be given a job from there.
+- "Left to plan" (unassigned money) = this month's income + last month's leftover Left to plan − last month's overspending − this month's budgeted − money saved for next month. Money should be given a job from there.
 - A savings goal is backed by its own budget category. Saving toward a goal means budgeting money into that category each month; its balance is what has been saved. To fund a goal, change that category's budget for the month.
 - Off-budget accounts count toward net worth but not the budget.
 

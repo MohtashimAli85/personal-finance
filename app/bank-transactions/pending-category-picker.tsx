@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import CategoryCombobox from "@/components/categories/category-combobox";
 import TransactionCategorySheet from "@/components/transactions/transaction-category-sheet";
 import { Button } from "@/components/ui/button";
@@ -32,10 +33,11 @@ export default function PendingCategoryPicker({
 		<>
 			<Button
 				variant="outline"
-				className="h-9 w-full justify-start font-normal"
+				className="h-11 w-full justify-between font-normal"
 				onClick={() => setOpen(true)}
 			>
 				<span className="truncate">{name ?? "Select a category"}</span>
+				<ChevronDown className="text-muted-foreground" />
 			</Button>
 			<TransactionCategorySheet
 				open={open}

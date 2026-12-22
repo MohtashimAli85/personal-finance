@@ -13,9 +13,9 @@ export function useSmsSenderSuggestions(enabled: boolean) {
 		if (!enabled) return;
 		let active = true;
 		const load = async () => {
-			if ((await smsPermission()) !== "granted") return;
 			setIsLoading(true);
 			try {
+				if ((await smsPermission()) !== "granted") return;
 				const messages = await readSmsInbox(Date.now() - LOOKBACK_MS);
 				if (active) setFound(rankSmsSenderSuggestions(messages));
 			} catch (error) {

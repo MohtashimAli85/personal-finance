@@ -1,4 +1,4 @@
-import { getBudgetView } from "@/lib/budget";
+import { getBudgetViewWithRecurring } from "@/lib/budget-mutations";
 import { getGroupedCategories } from "@/lib/category";
 import { getMonthKey } from "@/lib/date";
 import { type GoalView, getGoals } from "@/lib/goal";
@@ -16,7 +16,7 @@ export type GoalsPageData = {
 };
 
 export async function loadGoalsPage(): Promise<GoalsPageData> {
-	const budget = await getBudgetView(getMonthKey());
+	const budget = await getBudgetViewWithRecurring(getMonthKey());
 	const goals = await getGoals({ includeArchived: true, budget });
 	const linked = new Set(goals.map((goal) => goal.categoryId));
 	const linkableCategories = (await getGroupedCategories())

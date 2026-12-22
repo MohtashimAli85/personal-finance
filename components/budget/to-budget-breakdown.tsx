@@ -8,7 +8,7 @@ const prevMonthName = (month: string) => {
 
 export default function ToBudgetBreakdown({ view }: { view: BudgetView }) {
 	const rows = [
-		{ label: "Available funds", value: view.availableFunds },
+		{ label: "Money you have", value: view.availableFunds },
 		{
 			label: `Overspent in ${prevMonthName(view.month)}`,
 			value: view.lastMonthOverspent,

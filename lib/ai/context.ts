@@ -1,6 +1,6 @@
 import { format } from "date-fns";
 import { getAccounts } from "@/lib/account";
-import { getBudgetView } from "@/lib/budget";
+import { getBudgetViewWithRecurring } from "@/lib/budget-mutations";
 import { getMonthKey, getMonthRange } from "@/lib/date";
 import { getGoals } from "@/lib/goal";
 import { fromCents } from "@/lib/money";
@@ -36,12 +36,12 @@ export async function buildFinanceSnapshot(
 	}
 	lines.push(`Net worth: ${money(netWorth)}`);
 
-	const budget = await getBudgetView(month);
+	const budget = await getBudgetViewWithRecurring(month);
 	lines.push(
 		"",
 		`BUDGET ${month}:`,
 		`Left to plan (unassigned money): ${money(budget.toBudget)}`,
-		`= available funds ${money(budget.availableFunds)} (income ${money(budget.income)} + left from last month ${money(budget.fromLastMonth)}) - overspent last month ${money(-budget.lastMonthOverspent)} - budgeted ${money(budget.budgeted)} - held for next month ${money(budget.buffered)}`,
+		`= money you have ${money(budget.availableFunds)} (income ${money(budget.income)} + left from last month ${money(budget.fromLastMonth)}) - overspent last month ${money(-budget.lastMonthOverspent)} - budgeted ${money(budget.budgeted)} - saved for next month ${money(budget.buffered)}`,
 	);
 	if (budget.uncategorizedActivity) {
 		lines.push(

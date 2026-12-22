@@ -37,15 +37,18 @@ export default function PendingReviewCard({
 	return (
 		<TransactionSelectionProvider transactions={pendingTransactions}>
 			<Card className="gap-0 border-warning/40 pb-0">
-				<CardHeader className="pb-3" data-tour="bank-review">
+				<CardHeader
+					className="pb-3 max-md:has-data-[slot=card-action]:grid-cols-1"
+					data-tour="bank-review"
+				>
 					<CardTitle>
 						Review {plural(pendingTransactions.length, "transaction")}
 					</CardTitle>
 					<CardDescription>
-						Imported but not in your budget yet. Pick a category and accept, or
-						reject to remove.
+						Not in your budget yet. Pick a category and tap Add, or Remove to
+						drop it.
 					</CardDescription>
-					<CardAction>
+					<CardAction className="max-md:col-start-auto max-md:row-auto max-md:row-span-1 max-md:justify-self-start max-md:empty:hidden">
 						<PendingBulkActions
 							rows={pendingTransactions}
 							busy={busyIds.size > 0}
@@ -54,10 +57,11 @@ export default function PendingReviewCard({
 						/>
 					</CardAction>
 				</CardHeader>
-				<div className="flex items-center gap-3 border-t bg-muted/40 px-4 py-1.5 text-xs text-muted-foreground">
+				{/* biome-ignore lint/a11y/noLabelWithoutControl: the checkbox button inside is the labelled control; the label widens its tap area */}
+				<label className="flex items-center gap-3 border-t bg-muted/40 px-4 py-1.5 text-xs text-muted-foreground max-md:min-h-11">
 					<TransactionCheckbox shouldSelectAll />
 					Select all
-				</div>
+				</label>
 				<ul>
 					{pendingTransactions.map((t) => (
 						<PendingReviewRow

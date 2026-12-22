@@ -112,13 +112,18 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   (OTPs, login alerts, promos) before the call.
 - Budget on phones (`components/budget/budget-mobile-*`): each group shows one Available number. Tapping a category opens one sheet with Name, Budget this month and Group, and rollover, recurring, move money, hide and delete under **More**. **+ Add category** at the bottom asks for a name and an optional monthly amount, and the group defaults to Everyday. Group rename, hide and delete live under the group **…** menu.
 - Unassigned money is labelled **"Left to plan"** everywhere ("Planned too
-  much" when negative), including the AI coach's prompt. The phone banner adds
+  much" when negative), including the AI coach's prompt. Its sheet rows are
+  "Money you have", overspent, "Budgeted" and "For next month", with "Save
+  for next month" to hold money. The phone banner adds
   a hint line ("Tap a category below to plan it" / "Lower a category to fix it").
   With no accounts the banner is replaced by `NoAccountEmpty`
   (`components/accounts/no-account-empty.tsx`, also used by Transactions and
   quick add). If nothing is planned for the month (`totals.budgeted` is 0),
   phone rows and group totals show spending as neutral "3,000 spent" with a
   muted bar instead of red; carried-over negatives with no spending stay red.
+- This month's recurring amounts are filled in before the Dashboard, Budget,
+  Goals and AI coach read the budget (`getBudgetViewWithRecurring` in
+  `lib/budget-mutations.ts`), so the figures match on a month nobody has opened.
 - Dashboard (phones and desktop) figures: starting balances (the "Starting
   Balances" category) are neither income nor spending, so `getSummary` leaves
   them out of Income, Spent, cash flow and Spent today; account balances and
@@ -159,6 +164,13 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
 - Toasts sit at the top centre on phones, below the status bar (`tauri/src/app-layout.tsx`).
 - Dashboard "Recent transactions" uses the same row as the Transactions tab on
   phones (`components/dashboard/recent-transactions-mobile.tsx`).
+- Transactions filter sheet (phones): Category is a 44px combobox with the
+  arrow. Date range is **This month**, **Last month** or **Pick dates** (a
+  range calendar in a popover, `components/transactions/use-filter-date-range.ts`);
+  the URL `to` is exclusive, so the sheet stores the day after the last pick.
+- The AI page on phones says "AI keys" and "AI on this phone", hides the model
+  names and the secure storage line (the warning still shows when keys can't
+  be stored), and the key field and Save are 44px.
 - Add and edit transaction sheets (`components/transactions/transaction-sheet-fields.tsx`): one big amount with Spent/Received (maps to payment/deposit) and Transfer (from 2+ accounts; saves a transfer pair with From/To pickers), six most-used category chips (`getFrequentCategoryIds`, in the store) plus More…, Today/Yesterday/Pick date, account only with 2+ accounts, and "More options" for Account, Confirmed by bank and Delete. Transfer legs open read-only.
 
 ## Colour and icons

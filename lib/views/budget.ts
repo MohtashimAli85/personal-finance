@@ -1,5 +1,4 @@
-import { getBudgetView } from "@/lib/budget";
-import { applyRecurringBudgets } from "@/lib/budget-mutations";
+import { getBudgetViewWithRecurring } from "@/lib/budget-mutations";
 import {
 	COLLAPSED_COOKIE,
 	parseCollapsed,
@@ -36,7 +35,6 @@ export async function loadBudgetPage(
 	const monthParam = searchParams.month;
 	const month =
 		monthParam && isMonthKey(monthParam) ? monthParam : getMonthKey();
-	if (month === getMonthKey()) await applyRecurringBudgets(month);
-	const budget = await getBudgetView(month);
+	const budget = await getBudgetViewWithRecurring(month);
 	return { month, budget, ...prefs };
 }

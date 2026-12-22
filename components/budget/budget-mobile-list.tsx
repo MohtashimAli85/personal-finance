@@ -47,6 +47,7 @@ export default function BudgetMobileList({
 					))}
 					<Button
 						type="button"
+						variant="outline"
 						className="h-12 min-h-12 w-full"
 						onClick={() => onAddCategory(null)}
 					>

@@ -34,7 +34,7 @@ export default function AddKeyForm({ canStore }: { canStore: boolean }) {
 					save();
 				}}
 			>
-				<InputGroup className="sm:flex-1">
+				<InputGroup className="h-11 sm:flex-1 md:h-8">
 					<InputGroupInput
 						type="password"
 						autoComplete="off"
@@ -63,7 +63,11 @@ export default function AddKeyForm({ canStore }: { canStore: boolean }) {
 							))}
 						</SelectContent>
 					</Select>
-					<Button type="submit" disabled={disabled || !apiKey || !provider}>
+					<Button
+						type="submit"
+						className="h-11 min-h-11 md:h-8 md:min-h-0"
+						disabled={disabled || !apiKey || !provider}
+					>
 						Save
 					</Button>
 				</div>

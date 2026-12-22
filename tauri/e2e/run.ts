@@ -2900,7 +2900,7 @@ async function main() {
 				{ timeout: 60000 },
 			);
 			const row = page.locator("li").filter({ hasText: "CARREFOUR MALL" });
-			await row.getByRole("button", { name: "Accept" }).click();
+			await row.getByRole("button", { name: "Add", exact: true }).click();
 			await page.waitForFunction(
 				() => document.body.textContent?.includes("Review 3 transactions"),
 				{ timeout: 60000 },
@@ -2972,7 +2972,7 @@ async function main() {
 				{ timeout: 60000 },
 			);
 			const row = page.locator("li").filter({ hasText: "AHMED KHAN" });
-			await row.getByRole("button", { name: "Reject" }).click();
+			await row.getByRole("button", { name: "Remove", exact: true }).click();
 			await page.waitForFunction(
 				() => !document.body.textContent?.includes("AHMED KHAN"),
 				{ timeout: 60000 },
@@ -3016,7 +3016,7 @@ async function main() {
 			await page
 				.locator("div")
 				.filter({ hasText: /^2 selected/ })
-				.getByRole("button", { name: "Accept" })
+				.getByRole("button", { name: "Add", exact: true })
 				.click();
 			await page.waitForFunction(
 				() =>
@@ -4768,7 +4768,7 @@ async function main() {
 					() =>
 						document
 							.querySelector('[data-slot="drawer-content"]')
-							?.textContent?.includes("Available funds") ?? false,
+							?.textContent?.includes("Money you have") ?? false,
 					{ timeout: 10000 },
 				);
 				record("m2 To budget drawer", true, "drawer shows breakdown");

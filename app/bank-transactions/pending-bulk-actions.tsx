@@ -23,17 +23,27 @@ export default function PendingBulkActions({
 			<span className="text-sm text-muted-foreground">
 				{selected.length} selected
 			</span>
-			<Button size="sm" disabled={busy} onClick={() => onAccept(selected)}>
-				Accept
+			<Button
+				size="sm"
+				disabled={busy}
+				onClick={() => onAccept(selected)}
+				className="max-md:h-11 max-md:px-4"
+			>
+				Add
 			</Button>
 			<ConfirmDialog
-				title="Reject transactions?"
+				title="Remove transactions?"
 				description={`${selected.length} transaction${selected.length === 1 ? "" : "s"} will be removed and won't be imported again on the next sync.`}
-				confirmLabel="Reject"
+				confirmLabel="Remove"
 				onConfirm={() => onReject(selected)}
 				trigger={
-					<Button size="sm" variant="outline" disabled={busy}>
-						Reject
+					<Button
+						size="sm"
+						variant="outline"
+						disabled={busy}
+						className="max-md:h-11 max-md:px-4"
+					>
+						Remove
 					</Button>
 				}
 			/>
