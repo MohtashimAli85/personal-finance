@@ -3705,6 +3705,116 @@ async function main() {
 				`active tab href: ${activeTabHref}`,
 			);
 
+			const shellScroller = mobilePage.locator(
+				'[data-mobile-scroll] [data-slot="scroll-area-viewport"]',
+			);
+			const shellScrollTop = () => shellScroller.evaluate((el) => el.scrollTop);
+			const shellScrollable = () =>
+				shellScroller.evaluate((el) => el.scrollHeight > el.clientHeight + 20);
+			const swipePhoneUp = async () => {
+				const cdp = await mobilePage.context().newCDPSession(mobilePage);
+				await cdp.send("Input.synthesizeScrollGesture", {
+					x: 195,
+					y: 650,
+					yDistance: -450,
+					speed: 1200,
+				});
+				await mobilePage.waitForFunction(
+					() =>
+						(document.querySelector(
+							'[data-mobile-scroll] [data-slot="scroll-area-viewport"]',
+						)?.scrollTop ?? 0) > 0,
+					undefined,
+					{ timeout: 5000 },
+				);
+			};
+			const tapMobileTab = (name: RegExp) =>
+				mobilePage
+					.locator('nav[aria-label="Mobile navigation"]')
+					.getByRole("link", { name })
+					.tap();
+
+			await mobilePage.goto(`${viteUrl}/transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await mobilePage.waitForFunction(
+				() => document.querySelectorAll("[data-transaction-id]").length > 0,
+				{ timeout: 30000 },
+			);
+			await mobilePage.waitForTimeout(300);
+			await swipePhoneUp();
+			const txScrolled = await shellScrollTop();
+			await tapMobileTab(/Dashboard/);
+			await mobilePage.waitForFunction(
+				() =>
+					document
+						.querySelector(
+							'nav[aria-label="Mobile navigation"] a[aria-current="page"]',
+						)
+						?.getAttribute("href") === "/",
+				undefined,
+				{ timeout: 15000 },
+			);
+			const dashboardTop = await shellScrollTop();
+			record(
+				"mobile: scrolled Transactions, tap Dashboard starts at the top",
+				txScrolled > 100 && dashboardTop === 0,
+				`before ${txScrolled}, after ${dashboardTop}`,
+			);
+			await mobilePage.goBack();
+			await mobilePage.waitForFunction(
+				() => window.location.pathname === "/transactions",
+				{ timeout: 15000 },
+			);
+			await mobilePage.waitForFunction(
+				() => document.querySelectorAll("[data-transaction-id]").length > 0,
+				{ timeout: 30000 },
+			);
+			await mobilePage.waitForTimeout(300);
+			const txBack = await shellScrollTop();
+			record(
+				"mobile: Back to Transactions returns to where it was",
+				Math.abs(txBack - txScrolled) <= 2,
+				`before ${txScrolled}, after Back ${txBack}`,
+			);
+
+			await mobilePage
+				.getByRole("tab", { name: /From bank/ })
+				.first()
+				.click();
+			await mobilePage.waitForFunction(
+				() => window.location.pathname.startsWith("/bank-transactions"),
+				{ timeout: 15000 },
+			);
+			await mobilePage.waitForFunction(
+				() => document.querySelectorAll("[data-transaction-id]").length === 0,
+				undefined,
+				{ timeout: 15000 },
+			);
+			if (await shellScrollable()) {
+				await swipePhoneUp();
+				const bankScrolled = await shellScrollTop();
+				await tapMobileTab(/Transactions/);
+				await mobilePage.waitForFunction(
+					() => document.querySelectorAll("[data-transaction-id]").length > 0,
+					undefined,
+					{ timeout: 30000 },
+				);
+				const transactionsTop = await shellScrollTop();
+				record(
+					"mobile: scrolled From bank, tap Transactions starts at the top",
+					bankScrolled > 0 && transactionsTop === 0,
+					`before ${bankScrolled}, after ${transactionsTop}`,
+				);
+			} else {
+				record(
+					"mobile: From bank to Transactions resets scroll",
+					true,
+					"skipped: From bank list is too short to scroll",
+				);
+			}
+
 			for (const dest of [
 				{ label: "Goals", path: "/goals" },
 				{ label: "AI Coach", path: "/chat" },

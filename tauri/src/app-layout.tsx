@@ -22,6 +22,7 @@ import TauriOnboarding from "./components/tauri-onboarding";
 import { TourProvider } from "./components/tour-provider";
 import { useBackgroundBankSync } from "./hooks/use-background-bank-sync";
 import { useMobileBackHandler } from "./hooks/use-mobile-back-handler";
+import { usePageScrollRestore } from "./hooks/use-page-scroll-restore";
 import { useScrollFocusedInputIntoView } from "./hooks/use-scroll-focused-input-into-view";
 import { getSidebarOpen } from "./lib/sidebar-state";
 
@@ -98,6 +99,7 @@ export default function AppLayout() {
 	useMobileBackHandler();
 	useScrollFocusedInputIntoView();
 	useBackgroundBankSync();
+	const contentRef = usePageScrollRestore();
 	return (
 		<ThemeProvider
 			attribute="class"
@@ -120,6 +122,7 @@ export default function AppLayout() {
 									{isMobile ? (
 										<ScrollArea data-mobile-scroll className="min-h-0 flex-1">
 											<div
+												ref={contentRef}
 												className="flex flex-col gap-2 p-4"
 												style={{
 													paddingBottom:
