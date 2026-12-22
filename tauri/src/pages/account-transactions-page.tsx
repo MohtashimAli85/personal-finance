@@ -4,16 +4,9 @@ import {
 	loadAccountTransactionsPage,
 	type TransactionRegisterData,
 } from "@/lib/views/transactions";
+import { cachedPage } from "../lib/page-cache";
+import { toSearchParams } from "../lib/search-params";
 import NotFoundPage from "./not-found-page";
-
-function toSearchParams(request: Request): SearchParams {
-	const url = new URL(request.url);
-	const params: SearchParams = {};
-	for (const [key, value] of url.searchParams.entries()) {
-		params[key] = value;
-	}
-	return params;
-}
 
 export async function loader({
 	request,
@@ -24,7 +17,10 @@ export async function loader({
 }) {
 	const accountId = params.accountId;
 	if (!accountId) return null;
-	return loadAccountTransactionsPage(accountId, toSearchParams(request));
+	const searchParams = toSearchParams(request);
+	return cachedPage(request.url, () =>
+		loadAccountTransactionsPage(accountId, searchParams),
+	);
 }
 
 export default function AccountTransactionsPage() {

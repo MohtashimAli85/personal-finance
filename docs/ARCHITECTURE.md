@@ -14,6 +14,15 @@ against `lib/db`, most wrapped in React's `cache()` for per-request dedup. In
 Next.js they are called from server components; in the Tauri app from React
 Router loaders, where `lib/db` is a proxy driver that sends SQL to Rust.
 
+In the Tauri app, the loaders of dashboard, budget, transactions, account
+transactions and goals wrap their read in `cachedPage`
+(`tauri/src/lib/page-cache.ts`): an in-memory copy per local day and URL, so a
+revisit opens at once. Any SQL through `tauri/src/db/client.ts` that contains
+insert, update, delete, replace, create, drop or alter, and every `revalidate()`
+(used after native restore, erase and import), clears the whole cache. Loaders
+that read non-database state (settings, chat, bank transactions, the app
+layout) are not cached.
+
 There is **no API-route layer for reads** and no `lib/services.ts`/`fetchData`
 indirection - a page or component that needs data imports the `lib/*.ts`
 function and calls it directly. The `app/api/**` routes that do exist are for

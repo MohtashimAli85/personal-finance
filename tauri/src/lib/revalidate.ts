@@ -1,3 +1,5 @@
+import { clearPageCache } from "./page-cache";
+
 let revalidateFn: (() => Promise<void>) | null = null;
 
 export function setRevalidator(fn: () => Promise<void>) {
@@ -5,5 +7,6 @@ export function setRevalidator(fn: () => Promise<void>) {
 }
 
 export async function revalidate() {
+	clearPageCache();
 	await revalidateFn?.();
 }

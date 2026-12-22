@@ -4,18 +4,12 @@ import {
 	loadTransactionsPage,
 	type TransactionRegisterData,
 } from "@/lib/views/transactions";
-
-function toSearchParams(request: Request): SearchParams {
-	const url = new URL(request.url);
-	const params: SearchParams = {};
-	for (const [key, value] of url.searchParams.entries()) {
-		params[key] = value;
-	}
-	return params;
-}
+import { cachedPage } from "../lib/page-cache";
+import { toSearchParams } from "../lib/search-params";
 
 export async function loader({ request }: { request: Request }) {
-	return loadTransactionsPage(toSearchParams(request));
+	const searchParams = toSearchParams(request);
+	return cachedPage(request.url, () => loadTransactionsPage(searchParams));
 }
 
 export default function TransactionsPage() {

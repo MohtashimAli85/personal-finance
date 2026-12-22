@@ -21,6 +21,9 @@ and [tauri/README](../tauri/README.md) for the app shell, Rust side and e2e.
 - **Web version:** the Next.js app at the repo root still runs (`pnpm dev`) and
   shares all `lib/` and `components/` code with the Tauri app. Actual Budget
   import exists only here.
+- **Page cache (Tauri):** dashboard, budget, transactions and goals reopen
+  from an in-memory cache (`tauri/src/lib/page-cache.ts`) until any database
+  write or revalidate clears it. The loading bar is grey and appears after 500 ms.
 - **Recent work (0.3.4 to 0.3.7):** suggest bank sender emails from the
   connected Gmail, cache those suggestions and refresh them in the background,
   and show a skeleton while scanning. Mobile onboarding shipped in 0.3.7 on
