@@ -33,7 +33,7 @@ export default function TransactionMoreOptions({
 				<Button
 					type="button"
 					variant="ghost"
-					className="h-10 px-2 text-muted-foreground"
+					className="h-11 px-2 text-muted-foreground"
 				>
 					More options
 					<ChevronDown

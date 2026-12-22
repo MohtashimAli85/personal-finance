@@ -7,6 +7,7 @@ import {
 	deleteGoal,
 	markGoalAchieved,
 } from "@/app/actions/goals/mutations";
+import CategoryIcon from "@/components/category-icon";
 import ConfirmDialog from "@/components/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
+import { useCategoryVisual } from "@/hooks/use-category-visual";
 import { useServerAction } from "@/hooks/use-server-action";
 import type { GoalStatus, GoalView } from "@/lib/goal";
 import { formatMoney } from "@/lib/money";
@@ -73,6 +75,7 @@ export default function GoalCard({
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const { isPending, run } = useServerAction();
 	const meta = STATUS_META[goal.status];
+	const visual = useCategoryVisual(goal.categoryId);
 	const inactive = Boolean(goal.archivedAt || goal.achievedAt);
 	const {
 		canFund,
@@ -88,15 +91,21 @@ export default function GoalCard({
 		<Card className={cn(inactive && "opacity-70")} data-tour="goal-card">
 			<CardHeader>
 				<div className="flex items-start justify-between gap-2">
-					<div className="min-w-0">
-						<CardTitle className="truncate text-base">{goal.name}</CardTitle>
-						<p className="text-sm text-muted-foreground">
-							{goal.targetMonth
-								? `by ${formatMonthLabel(goal.targetMonth)}`
-								: "No target date"}
-							{goal.categoryName !== goal.name &&
-								` · category "${goal.categoryName}"`}
-						</p>
+					<div className="flex min-w-0 items-center gap-3">
+						<CategoryIcon
+							tone={visual?.tone ?? "neutral"}
+							name={goal.categoryName}
+						/>
+						<div className="min-w-0">
+							<CardTitle className="truncate text-base">{goal.name}</CardTitle>
+							<p className="text-sm text-muted-foreground">
+								{goal.targetMonth
+									? `by ${formatMonthLabel(goal.targetMonth)}`
+									: "No target date"}
+								{goal.categoryName !== goal.name &&
+									` · category "${goal.categoryName}"`}
+							</p>
+						</div>
 					</div>
 					<div className="flex items-center gap-1">
 						{goal.achievedAt ? (

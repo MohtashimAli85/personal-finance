@@ -1,7 +1,8 @@
 "use client";
 
-import { Plus, ReceiptText, SearchX, WalletCards } from "lucide-react";
-import AddAccount from "@/components/accounts/add-account";
+import { ReceiptText, SearchX } from "lucide-react";
+import NoAccountEmpty from "@/components/accounts/no-account-empty";
+import { TONE_CLASS } from "@/components/note-tone-classes";
 import { Button } from "@/components/ui/button";
 import {
 	Empty,
@@ -11,19 +12,19 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "@/components/ui/empty";
-import { useStore } from "@/context/store-context";
+import { useHasAccounts } from "@/hooks/use-has-accounts";
 import { AddTransactionButton } from "./add-transaction";
 import { useTransactionFilters } from "./use-transaction-filters";
 
 export default function TransactionsEmptyState() {
 	const { filtered, clearAll } = useTransactionFilters();
-	const hasAccounts = useStore((s) => s.accounts.length > 0);
+	const hasAccounts = useHasAccounts();
 
 	if (filtered) {
 		return (
 			<Empty>
 				<EmptyHeader>
-					<EmptyMedia variant="icon">
+					<EmptyMedia variant="icon" className={TONE_CLASS.purple.tile}>
 						<SearchX />
 					</EmptyMedia>
 					<EmptyTitle>No matching transactions</EmptyTitle>
@@ -40,35 +41,12 @@ export default function TransactionsEmptyState() {
 		);
 	}
 
-	if (!hasAccounts) {
-		return (
-			<Empty>
-				<EmptyHeader>
-					<EmptyMedia variant="icon">
-						<WalletCards />
-					</EmptyMedia>
-					<EmptyTitle>Add an account first</EmptyTitle>
-					<EmptyDescription>
-						Every transaction belongs to an account. Add one to get started.
-					</EmptyDescription>
-				</EmptyHeader>
-				<EmptyContent>
-					<AddAccount
-						trigger={
-							<Button className="h-11 min-h-11">
-								<Plus /> Add account
-							</Button>
-						}
-					/>
-				</EmptyContent>
-			</Empty>
-		);
-	}
+	if (!hasAccounts) return <NoAccountEmpty />;
 
 	return (
 		<Empty>
 			<EmptyHeader>
-				<EmptyMedia variant="icon">
+				<EmptyMedia variant="icon" className={TONE_CLASS.purple.tile}>
 					<ReceiptText />
 				</EmptyMedia>
 				<EmptyTitle>No transactions yet</EmptyTitle>

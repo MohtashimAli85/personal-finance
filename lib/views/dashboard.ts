@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import { getAccounts } from "@/lib/account";
 import { getBalanceVerifiedAt, getPendingTotal } from "@/lib/balance-check";
+import { countPendingBankTransactions } from "@/lib/bank-transaction";
 import { getBudgetView } from "@/lib/budget";
 import {
 	getCashFlow,
@@ -37,12 +38,13 @@ export type DashboardPageData = {
 	net: number;
 	daily: { today: number; yesterday: number; average: number };
 	houseExcluded: string[];
-	overspent: { total: number; count: number; worst: BudgetCategoryRow | null };
+	overspent: ReturnType<typeof getOverspent>;
 	verifiedAt: string | null;
 	pendingTotal: number;
 	cashFlow: CashFlowPoint[];
 	netWorthTrend: NetWorthPoint[];
 	spendingByGroup: SpendingGroupPoint[];
+	pendingBankCount: number;
 };
 
 const sumBalances = (accounts: Account[]) =>
@@ -76,6 +78,7 @@ export async function loadDashboardPage(): Promise<DashboardPageData> {
 	const cashFlow = await getCashFlow();
 	const netWorthTrend = await getNetWorthTrend();
 	const spendingByGroup = getSpendingByGroup(budget);
+	const pendingBankCount = await countPendingBankTransactions();
 
 	return {
 		monthName,
@@ -96,5 +99,6 @@ export async function loadDashboardPage(): Promise<DashboardPageData> {
 		cashFlow,
 		netWorthTrend,
 		spendingByGroup,
+		pendingBankCount,
 	};
 }

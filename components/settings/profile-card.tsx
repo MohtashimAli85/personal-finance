@@ -1,4 +1,3 @@
-import { UserRound } from "lucide-react";
 import FeedbackText from "@/components/feedback-text";
 import { Button } from "@/components/ui/button";
 import {
@@ -7,7 +6,6 @@ import {
 	CardDescription,
 	CardFooter,
 	CardHeader,
-	CardTitle,
 } from "@/components/ui/card";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -24,10 +22,6 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
 		<form onSubmit={submit}>
 			<Card>
 				<CardHeader>
-					<CardTitle className="flex items-center gap-2 text-base">
-						<UserRound className="size-4" />
-						About you
-					</CardTitle>
 					<CardDescription>
 						Tell the AI coach about yourself so its advice fits your life. This
 						stays in your local database and is sent to the AI provider with
@@ -74,9 +68,13 @@ export default function ProfileCard({ profile }: { profile: Profile }) {
 						/>
 					</Field>
 				</CardContent>
-				<CardFooter className="justify-between gap-3">
+				<CardFooter className="flex-col items-stretch gap-3 md:flex-row md:items-center md:justify-between">
 					<FeedbackText feedback={feedback} />
-					<Button type="submit" disabled={isPending || !dirty}>
+					<Button
+						type="submit"
+						disabled={isPending || !dirty}
+						className="h-11 w-full md:h-8 md:w-auto"
+					>
 						{isPending && <Spinner />}
 						Save
 					</Button>

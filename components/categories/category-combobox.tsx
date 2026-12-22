@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
 	Combobox,
 	ComboboxCollection,
@@ -15,18 +15,27 @@ import {
 	ComboboxTrigger,
 } from "@/components/ui/combobox";
 import { useStore } from "@/context/store-context";
+import { withoutStartingBalances } from "@/lib/starting-balance";
 
 const CategoryCombobox = ({
 	value,
 	label: labelProp,
 	onChange,
 	variant = "table",
-}: ComboboxProps) => {
+	showStartingBalances = false,
+}: ComboboxProps & { showStartingBalances?: boolean }) => {
 	const comboBtn = useRef<HTMLButtonElement>(null);
-	const groupedCategories = useStore((state) => state.groupedCategories);
+	const allGroups = useStore((state) => state.groupedCategories);
+	const groupedCategories = useMemo(
+		() =>
+			showStartingBalances
+				? allGroups
+				: withoutStartingBalances(allGroups ?? [], value),
+		[allGroups, showStartingBalances, value],
+	);
 	const label =
 		labelProp ??
-		groupedCategories
+		allGroups
 			?.flatMap((group) => group.categories)
 			.find((category) => category.id === value)?.name;
 	const [inputValue, setInputValue] = useState(label ?? "");
@@ -73,9 +82,7 @@ const CategoryCombobox = ({
 									</ComboboxItem>
 								)}
 							</ComboboxCollection>
-							{index < (groupedCategories?.length ?? 0) - 1 && (
-								<ComboboxSeparator />
-							)}
+							{index < groupedCategories.length - 1 && <ComboboxSeparator />}
 						</ComboboxGroup>
 					)}
 				</ComboboxList>

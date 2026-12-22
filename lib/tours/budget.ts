@@ -3,6 +3,7 @@ import type { TourDefinition } from "./types";
 export const budgetTour: TourDefinition = {
 	id: "budget",
 	matches: (pathname) => pathname === "/budget",
+	requiresAccount: true,
 	steps: () => [
 		{
 			element: '[data-tour="left-to-plan-banner"]',

@@ -150,6 +150,7 @@ describe("SMS bank sync", () => {
 				skipped: 0,
 				failedToParse: 0,
 				beforeStart: 0,
+				alreadyRecorded: 0,
 			},
 		});
 		const [tx] = await ctx.db.select().from(ctx.schema.transactions).all();
@@ -174,6 +175,7 @@ describe("SMS bank sync", () => {
 				skipped: 1,
 				failedToParse: 0,
 				beforeStart: 0,
+				alreadyRecorded: 0,
 			},
 		});
 		expect(
@@ -196,6 +198,7 @@ describe("SMS bank sync", () => {
 				skipped: 0,
 				failedToParse: 0,
 				beforeStart: 0,
+				alreadyRecorded: 0,
 			},
 		});
 		expect(fakeExtract).not.toHaveBeenCalled();
@@ -223,6 +226,7 @@ describe("SMS bank sync", () => {
 				skipped: 0,
 				failedToParse: 0,
 				beforeStart: 0,
+				alreadyRecorded: 0,
 			},
 		});
 		expect(fakeExtract).not.toHaveBeenCalled();

@@ -74,4 +74,14 @@ describe("getOverspent", () => {
 		expect(result.count).toBe(2);
 		expect(result.worst?.id).toBe("food");
 	});
+
+	it("is not planned when nothing is budgeted and nothing carries over", async () => {
+		const { getOverspent } = await import("@/lib/dashboard");
+		const unplanned = { ...view, budgeted: 0, lastMonthOverspent: 0 };
+		expect(getOverspent(unplanned).planned).toBe(false);
+		expect(getOverspent({ ...unplanned, budgeted: 1_00 }).planned).toBe(true);
+		expect(
+			getOverspent({ ...unplanned, lastMonthOverspent: -5_00 }).planned,
+		).toBe(true);
+	});
 });

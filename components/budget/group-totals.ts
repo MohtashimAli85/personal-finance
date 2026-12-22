@@ -8,3 +8,6 @@ export function groupTotals(categories: BudgetCategoryRow[]) {
 		{ budgeted: 0, spent: 0, balance: 0 },
 	);
 }
+
+export const isSpendOnly = (unplanned: boolean, spent: number) =>
+	unplanned && spent < 0;

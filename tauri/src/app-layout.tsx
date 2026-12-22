@@ -11,6 +11,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import StoreProvider from "@/context/store-context";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { getAccounts } from "@/lib/account";
+import { countPendingBankTransactions } from "@/lib/bank-transaction";
 import { getFrequentCategoryIds, getGroupedCategories } from "@/lib/category";
 import { applyMoneyLocale } from "@/lib/region";
 import { getRegionSettings } from "@/lib/settings";
@@ -19,20 +20,33 @@ import { NavigationProgress } from "./components/navigation-progress";
 import { SystemBarAppearance } from "./components/system-bar-appearance";
 import TauriOnboarding from "./components/tauri-onboarding";
 import { TourProvider } from "./components/tour-provider";
+import { useBackgroundBankSync } from "./hooks/use-background-bank-sync";
 import { useMobileBackHandler } from "./hooks/use-mobile-back-handler";
 import { useScrollFocusedInputIntoView } from "./hooks/use-scroll-focused-input-into-view";
 import { getSidebarOpen } from "./lib/sidebar-state";
 
 export async function loader() {
-	const [accounts, groupedCategories, frequentCategoryIds, region] =
-		await Promise.all([
-			getAccounts(),
-			getGroupedCategories(),
-			getFrequentCategoryIds(6),
-			getRegionSettings(),
-		]);
+	const [
+		accounts,
+		groupedCategories,
+		frequentCategoryIds,
+		region,
+		pendingBankCount,
+	] = await Promise.all([
+		getAccounts(),
+		getGroupedCategories(),
+		getFrequentCategoryIds(6),
+		getRegionSettings(),
+		countPendingBankTransactions(),
+	]);
 	applyMoneyLocale(region.currency);
-	return { accounts, groupedCategories, frequentCategoryIds, region };
+	return {
+		accounts,
+		groupedCategories,
+		frequentCategoryIds,
+		region,
+		pendingBankCount,
+	};
 }
 
 function useUnloadLlmOnHide() {
@@ -83,6 +97,7 @@ export default function AppLayout() {
 	useUnloadLlmOnHide();
 	useMobileBackHandler();
 	useScrollFocusedInputIntoView();
+	useBackgroundBankSync();
 	return (
 		<ThemeProvider
 			attribute="class"
@@ -123,7 +138,7 @@ export default function AppLayout() {
 										</div>
 									)}
 								</SidebarInset>
-								<MobileShell />
+								<MobileShell pendingBankCount={data.pendingBankCount} />
 							</SidebarProvider>
 						</TourProvider>
 					</div>

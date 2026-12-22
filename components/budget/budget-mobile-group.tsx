@@ -3,11 +3,14 @@
 import { ChevronDown, ChevronRight, MoreHorizontal } from "lucide-react";
 import { useRef } from "react";
 import { Money } from "@/components/money";
+import { TONE_CLASS } from "@/components/note-tone-classes";
 import { Button } from "@/components/ui/button";
 import { useBudgetContext } from "@/context/budget-context";
+import { groupTone } from "@/lib/category-visual";
 import { cn } from "@/lib/tailwindcss/utils";
 import BudgetMobileRow from "./budget-mobile-row";
-import { groupTotals } from "./group-totals";
+import BudgetSpentAmount from "./budget-spent-amount";
+import { groupTotals, isSpendOnly } from "./group-totals";
 
 const LONG_PRESS_MS = 450;
 
@@ -15,17 +18,21 @@ export default function BudgetMobileGroup({
 	group,
 	collapsed,
 	categories,
+	unplanned,
 	onOpenCategory,
 	onOpenGroupMenu,
 }: {
 	group: BudgetGroup;
 	collapsed: boolean;
 	categories: BudgetCategoryRow[];
+	unplanned: boolean;
 	onOpenCategory: (id: string) => void;
 	onOpenGroupMenu: (id: string) => void;
 }) {
 	const { toggleCollapsed } = useBudgetContext();
-	const { balance } = groupTotals(group.categories);
+	const { balance, spent } = groupTotals(group.categories);
+	const spendOnly = isSpendOnly(unplanned, spent);
+	const tone = groupTone(group);
 	const longPressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
 		undefined,
 	);
@@ -70,18 +77,32 @@ export default function BudgetMobileGroup({
 					) : (
 						<ChevronDown className="size-4 shrink-0 text-muted-foreground" />
 					)}
+					<span
+						aria-hidden="true"
+						className={cn(
+							"size-2.5 shrink-0 rounded-full",
+							TONE_CLASS[tone].dot,
+						)}
+					/>
 					<span className="min-w-0 flex-1 truncate font-semibold">
 						{group.name}
 					</span>
-					<Money
-						value={balance}
-						className={cn(
-							"shrink-0 text-sm font-medium",
-							balance > 0 && "text-positive",
-							balance < 0 && "text-destructive",
-							balance === 0 && "text-foreground",
-						)}
-					/>
+					{spendOnly ? (
+						<BudgetSpentAmount
+							amount={-spent}
+							className="shrink-0 text-sm font-medium"
+						/>
+					) : (
+						<Money
+							value={balance}
+							className={cn(
+								"shrink-0 text-sm font-medium",
+								balance > 0 && "text-positive",
+								balance < 0 && "text-destructive",
+								balance === 0 && "text-foreground",
+							)}
+						/>
+					)}
 				</button>
 				{!group.is_income && (
 					<Button
@@ -102,6 +123,8 @@ export default function BudgetMobileGroup({
 						<BudgetMobileRow
 							key={category.id}
 							category={category}
+							unplanned={unplanned}
+							tone={tone}
 							onOpen={onOpenCategory}
 						/>
 					))}

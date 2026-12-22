@@ -2,43 +2,45 @@ import {
 	AlertCircle,
 	ArchiveRestore,
 	ArrowDownToLine,
-	ChevronRight,
 	Coins,
 	House,
-	Lightbulb,
 	type LucideIcon,
+	MessageSquare,
 	ShieldCheck,
 	Sparkles,
 	SunMoon,
-	Trash2,
 	UserRound,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useLoaderData, useParams } from "react-router";
-import DashboardMobileRow from "@/components/dashboard/dashboard-mobile-row";
+import IconTile from "@/components/icon-tile";
 import { MobileBackLink } from "@/components/mobile-back-link";
 import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import PageSection from "@/components/page-section";
 import AppearanceSetting from "@/components/settings/appearance-setting";
 import CloudKeysCard from "@/components/settings/cloud-keys-card";
+import CurrencyRow from "@/components/settings/currency-row";
+import HouseSpendRow from "@/components/settings/house-spend-row";
 import HouseSpendSetting from "@/components/settings/house-spend-setting";
 import LocalServerCard from "@/components/settings/local-server-card";
 import ProfileCard from "@/components/settings/profile-card";
 import RegionSetting from "@/components/settings/region-setting";
-import { ResetTipsButton } from "@/components/settings/reset-tips-button";
+import { ResetTipsRow } from "@/components/settings/reset-tips-row";
 import {
 	SETTINGS_GROUPS,
 	type SettingsGroupId,
 } from "@/components/settings/settings-groups";
+import { SettingsLinkRow } from "@/components/settings/settings-link-row";
 import SettingsShell from "@/components/settings/settings-shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "@/lib/tailwindcss/utils";
+import { FEEDBACK_URL, PRIVACY_POLICY_URL } from "@/lib/privacy-policy";
 import { loadSettingsPage, type SettingsPageData } from "@/lib/views/settings";
 import BackupRestore from "../components/data-transfer/backup-restore";
 import EraseAllData from "../components/data-transfer/erase-all-data";
+import EraseAllRow from "../components/data-transfer/erase-all-row";
 import ImportFromDesktopApp from "../components/data-transfer/import-from-desktop-app";
 import LocalModelCard from "../components/local-model-card";
 import { MobileSettingsGoTo } from "../components/mobile-settings-go-to";
@@ -54,10 +56,9 @@ type Section = {
 	description: string;
 	icon: LucideIcon;
 	content: ReactNode;
-	destructive?: boolean;
 };
 
-const block = (section: Section) => (
+const block = (section: Omit<Section, "id" | "icon">) => (
 	<PageSection title={section.title} description={section.description}>
 		{section.content}
 	</PageSection>
@@ -139,24 +140,9 @@ export default function SettingsPage() {
 			id: "backup",
 			title: "Backup and restore",
 			description:
-				"Encrypted backups you can keep anywhere. Secrets stay in your device's secure store and are not in the backup.",
+				"Save everything to one file, protected by a passphrase. Keep it somewhere safe, like Google Drive.",
 			icon: ArchiveRestore,
 			content: <BackupRestore />,
-		},
-		erase: {
-			id: "erase",
-			title: "Erase all data",
-			description: "Wipe everything and start fresh.",
-			icon: Trash2,
-			destructive: true,
-			content: <EraseAllData />,
-		},
-		tips: {
-			id: "tips",
-			title: "Tips",
-			description: "See the guided tips on each screen again.",
-			icon: Lightbulb,
-			content: <ResetTipsButton />,
 		},
 	};
 
@@ -174,7 +160,11 @@ export default function SettingsPage() {
 			<>
 				{block(sections.backup)}
 				{block(sections.import)}
-				{block({ ...sections.erase, title: "Danger zone" })}
+				{block({
+					title: "Danger zone",
+					description: "Wipe everything and start fresh.",
+					content: <EraseAllData />,
+				})}
 			</>
 		),
 	};
@@ -193,61 +183,68 @@ export default function SettingsPage() {
 		);
 	}
 
-	const mobileSections = [
-		sections.region,
+	const mobilePages = [
 		sections.profile,
-		sections.house,
 		sections.ai,
 		...(isAndroid() ? [] : [sections.import]),
 		sections.backup,
-		sections.tips,
 	];
-	const active = [...mobileSections, sections.erase].find(
-		(item) => item.id === section,
-	);
+	const activePage = mobilePages.find((item) => item.id === section);
 
-	const renderRow = (item: Section) => (
-		<DashboardMobileRow
-			key={item.id}
-			label={item.title}
-			labelClassName={cn(
-				"text-base font-medium",
-				item.destructive ? "text-destructive" : "text-foreground",
-			)}
-			value={null}
-			href={`/settings/${item.id}`}
-			tourId={`settings-${item.id}`}
-			icon={
-				<item.icon
-					className={cn(
-						"size-5",
-						item.destructive ? "text-destructive" : "text-muted-foreground",
-					)}
-				/>
-			}
-			action={<ChevronRight className="size-4 text-muted-foreground" />}
-		/>
-	);
-
-	if (active) {
+	if (activePage) {
 		return (
 			<PageContainer className="gap-3">
 				<MobileBackLink href="/settings" label="More" />
-				<PageHeader title={active.title} description={active.description} />
-				{active.content}
+				<PageHeader
+					title={activePage.title}
+					description={activePage.description}
+				/>
+				{activePage.content}
 			</PageContainer>
 		);
 	}
+
+	const pageRow = (item: Section) => (
+		<SettingsLinkRow
+			href={`/settings/${item.id}`}
+			label={item.title}
+			icon={<IconTile tone="neutral" icon={item.icon} />}
+		/>
+	);
 
 	return (
 		<PageContainer className="gap-3">
 			<PageHeader title="More" />
 			<MobileSettingsGoTo />
-			<h2 className="px-1 pt-2 text-sm font-medium tracking-wide text-muted-foreground uppercase">
+			<h2 className="px-1 pt-2 text-sm font-medium text-muted-foreground">
 				Settings
 			</h2>
-			<Card className="gap-0 py-1">{mobileSections.map(renderRow)}</Card>
-			<Card className="gap-0 py-1">{renderRow(sections.erase)}</Card>
+			<Card className="gap-0 py-1">
+				<CurrencyRow />
+				{pageRow(sections.profile)}
+				<HouseSpendRow excluded={houseExcludedCategories} />
+				{pageRow(sections.ai)}
+				{!isAndroid() && pageRow(sections.import)}
+				{pageRow(sections.backup)}
+				<ResetTipsRow />
+			</Card>
+			<Card className="gap-0 py-1">
+				<SettingsLinkRow
+					href={FEEDBACK_URL}
+					external
+					label="Send feedback"
+					icon={<IconTile tone="neutral" icon={MessageSquare} />}
+				/>
+				<SettingsLinkRow
+					href={PRIVACY_POLICY_URL}
+					external
+					label="Privacy policy"
+					icon={<IconTile tone="neutral" icon={ShieldCheck} />}
+				/>
+			</Card>
+			<Card className="gap-0 py-1">
+				<EraseAllRow />
+			</Card>
 		</PageContainer>
 	);
 }

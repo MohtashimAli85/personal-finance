@@ -11,6 +11,11 @@ import ToBudgetBreakdown from "./to-budget-breakdown";
 export default function BudgetMobileToBudget({ view }: { view: BudgetView }) {
 	const [open, setOpen] = useState(false);
 	const over = view.toBudget < 0;
+	const hint = over
+		? "Lower a category to fix it"
+		: view.toBudget > 0
+			? "Tap a category below to plan it"
+			: null;
 
 	return (
 		<>
@@ -24,8 +29,13 @@ export default function BudgetMobileToBudget({ view }: { view: BudgetView }) {
 					view.toBudget > 0 && "border-positive/40 bg-positive/10",
 				)}
 			>
-				<span className="text-sm text-muted-foreground">
-					{over ? "Planned too much" : "Left to plan"}
+				<span className="flex min-w-0 flex-col gap-0.5">
+					<span className="text-sm text-muted-foreground">
+						{over ? "Planned too much" : "Left to plan"}
+					</span>
+					{hint && (
+						<span className="text-xs text-muted-foreground">{hint}</span>
+					)}
 				</span>
 				<Money
 					value={view.toBudget}

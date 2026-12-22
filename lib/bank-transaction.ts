@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import { db, type Executor } from "@/lib/db";
 import { accounts, categories, transactions } from "@/lib/db/schema";
 
@@ -56,4 +56,24 @@ export async function getBankTransactions(
 		source: r.source,
 		status: r.status,
 	}));
+}
+
+export async function countPendingBankTransactions(
+	executor: Executor = db,
+): Promise<number> {
+	return (
+		(
+			await executor
+				.select({ n: count() })
+				.from(transactions)
+				.innerJoin(accounts, eq(transactions.account_id, accounts.id))
+				.where(
+					and(
+						eq(transactions.source, "email"),
+						eq(transactions.status, "pending"),
+					),
+				)
+				.get()
+		)?.n ?? 0
+	);
 }

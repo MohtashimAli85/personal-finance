@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { MockLanguageModelV4 } from "ai/test";
 import {
 	afterAll,
@@ -269,6 +270,81 @@ describe("rejecting an imported transaction", () => {
 		);
 		await refine.refineBankTransactionsWithAi();
 		expect(await transactionCount()).toBe(0);
+	});
+});
+
+describe("messages absorbed into an existing transaction", () => {
+	let hashEmailId: typeof import("@/lib/email-hash").hashEmailId;
+	beforeAll(async () => {
+		({ hashEmailId } = await import("@/lib/email-hash"));
+	});
+
+	const storeSms = async () => {
+		await ctx.db.delete(ctx.schema.gmail_messages).run();
+		await ctx.db
+			.insert(ctx.schema.gmail_messages)
+			.values({
+				id: "sms:1",
+				from: SENDER,
+				body_text: fixture.email.body,
+			})
+			.run();
+	};
+
+	const reading = aiReply({
+		isTransaction: true,
+		amount: 640,
+		date: "2026-09-13",
+		type: "expense",
+		counterparty: "City Sports",
+	});
+
+	it("never rewrites a manual row an SMS absorbed, and makes no AI call for it", async () => {
+		await storeSms();
+		await ctx.db
+			.insert(ctx.schema.transactions)
+			.values({
+				id: randomUUID(),
+				account_id: ctx.makeAccount({ name: "Cash" }),
+				payment: 64000,
+				date: "2026-09-13",
+				notes: "Groceries",
+				external_hash: await hashEmailId("sms:1"),
+			})
+			.run();
+		const doGenerate = vi.spyOn(reading, "doGenerate");
+		useModel(reading);
+
+		await refine.refineBankTransactionsWithAi();
+
+		expect(doGenerate).not.toHaveBeenCalled();
+		const tx = await onlyTransaction();
+		expect(tx.notes).toBe("Groceries");
+		expect(tx.payment).toBe(64000);
+		expect(tx.source).toBe("manual");
+	});
+
+	it("does not add a second row for an SMS absorbed by an email row", async () => {
+		await storeSms();
+		await ctx.db
+			.insert(ctx.schema.transactions)
+			.values({
+				id: randomUUID(),
+				account_id: ctx.makeAccount({ name: "Cash" }),
+				payment: 64000,
+				date: "2026-09-13",
+				notes: "K.SPORTS",
+				source: "email",
+				status: "pending",
+				external_hash: await hashEmailId("email-msg-1"),
+			})
+			.run();
+		useModel(reading);
+
+		await refine.refineBankTransactionsWithAi();
+
+		const tx = await onlyTransaction();
+		expect(tx.notes).toBe("K.SPORTS");
 	});
 });
 

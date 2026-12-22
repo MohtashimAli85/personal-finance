@@ -41,14 +41,14 @@ export default function TransactionAmountField({
 					canTransfer ? "grid-cols-3" : "grid-cols-2",
 				)}
 			>
-				<ToggleGroupItem value="spent" className={cn("h-10", SPENT_ON)}>
+				<ToggleGroupItem value="spent" className={cn("h-11", SPENT_ON)}>
 					Spent
 				</ToggleGroupItem>
-				<ToggleGroupItem value="received" className={cn("h-10", RECEIVED_ON)}>
+				<ToggleGroupItem value="received" className={cn("h-11", RECEIVED_ON)}>
 					Received
 				</ToggleGroupItem>
 				{canTransfer && (
-					<ToggleGroupItem value="transfer" className={cn("h-10", TRANSFER_ON)}>
+					<ToggleGroupItem value="transfer" className={cn("h-11", TRANSFER_ON)}>
 						Transfer
 					</ToggleGroupItem>
 				)}

@@ -7,6 +7,7 @@ import {
 import { withTransaction } from "@/lib/db";
 import { categories, category_group } from "@/lib/db/schema";
 import { seedHouseExcludedCategories } from "@/lib/house-spend-categories";
+import { ensureIncomeCategories } from "@/lib/income-categories";
 import type { Region } from "@/lib/region";
 
 const HOUSE_SPEND = [
@@ -20,6 +21,7 @@ const HOUSE_SPEND = [
 
 const STARTER_BUDGETS: Record<Region, [group: string, names: string[]][]> = {
 	pk: [
+		["Everyday", ["Groceries", "Fast food", "Transport", "Shopping"]],
 		[
 			"Bills",
 			[
@@ -30,16 +32,15 @@ const STARTER_BUDGETS: Record<Region, [group: string, names: string[]][]> = {
 				BANK_CHARGES_CATEGORY,
 			],
 		],
-		["Everyday", ["Groceries", "Fast food", "Transport", "Shopping"]],
 		["Family", ["Family support", "Charity"]],
 		["Savings", ["Emergency fund", "Eid"]],
 	],
 	intl: [
+		["Everyday", ["Groceries", "Eating out", "Transport", "Shopping"]],
 		[
 			"Bills",
 			["Rent", "Utilities", "Internet & mobile", BANK_CHARGES_CATEGORY],
 		],
-		["Everyday", ["Groceries", "Eating out", "Transport", "Shopping"]],
 		["Family", ["Family support", "Gifts"]],
 		["Savings", ["Emergency fund", "Holidays"]],
 	],
@@ -75,6 +76,7 @@ export async function createStarterBudget(region: Region | null) {
 			}
 		}
 		await seedHouseExcludedCategories(excluded, tx);
+		await ensureIncomeCategories(tx);
 		return true;
 	});
 }

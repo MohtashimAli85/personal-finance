@@ -3,10 +3,10 @@
 import { Check, Trash2 } from "lucide-react";
 import { useRef } from "react";
 import SignedAmount from "@/components/signed-amount";
-import { Badge } from "@/components/ui/badge";
 import { useTransactionSelection } from "@/context/transaction-selection-context";
 import { useSwipeRow } from "@/hooks/use-swipe-row";
 import { cn } from "@/lib/tailwindcss/utils";
+import TransactionCategoryIcon from "./transaction-category-icon";
 import { useIsOffBudget } from "./use-is-off-budget";
 
 const LONG_PRESS_MS = 450;
@@ -152,6 +152,11 @@ export default function TransactionMobileRow({
 						{selected && <Check className="size-3" />}
 					</span>
 				)}
+				<TransactionCategoryIcon
+					transfer={transfer}
+					categoryId={tx.category_id}
+					categoryName={tx.category_name}
+				/>
 				<span className="flex min-w-0 flex-1 flex-col gap-1">
 					<span
 						className={cn(
@@ -163,12 +168,7 @@ export default function TransactionMobileRow({
 						{title}
 					</span>
 					<span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-						<Badge
-							variant="secondary"
-							className="max-w-full truncate text-sm md:text-xs"
-						>
-							{category}
-						</Badge>
+						<span className="truncate">{category}</span>
 						{showAccount && tx.account_name && (
 							<span className="truncate">{tx.account_name}</span>
 						)}

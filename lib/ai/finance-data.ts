@@ -9,6 +9,7 @@ import {
 	transactions,
 } from "@/lib/db/schema";
 import { fromCents } from "@/lib/money";
+import { excludeStartingBalances } from "@/lib/summary";
 
 export const pkr = (cents: number) => Math.round(fromCents(cents) * 100) / 100;
 
@@ -86,7 +87,7 @@ export async function getMonthlyTotals(
 		})
 		.from(transactions)
 		.innerJoin(accounts, eq(transactions.account_id, accounts.id))
-		.where(reportableTransactions(start, end))
+		.where(and(reportableTransactions(start, end), excludeStartingBalances))
 		.groupBy(sql`substr(${transactions.date}, 1, 7)`)
 		.all();
 	const byMonth = new Map(rows.map((row) => [row.month, row]));

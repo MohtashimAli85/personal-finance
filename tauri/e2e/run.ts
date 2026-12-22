@@ -2494,7 +2494,7 @@ async function main() {
 				.getByRole("button", { name: "Erase all data", exact: true })
 				.click();
 			await page.getByLabel("Type ERASE to confirm").fill("ERASE");
-			await page.getByRole("button", { name: /Erase — type ERASE/ }).click();
+			await page.getByRole("button", { name: "Erase everything" }).click();
 			await page.waitForFunction(
 				() => (document.body.textContent ?? "").includes("All data erased."),
 				{ timeout: 30000 },
@@ -2531,12 +2531,12 @@ async function main() {
 					window as unknown as { __pfDialog?: Record<string, unknown> }
 				).__pfDialog = { open: p };
 			}, backupPath);
-			await page.getByRole("button", { name: "Restore", exact: true }).click();
+			await page
+				.getByRole("button", { name: "Restore a backup", exact: true })
+				.click();
 			await page.getByLabel("Passphrase").fill("e2e-passphrase-123");
 			await page.getByRole("button", { name: "Check backup" }).click();
-			await page
-				.getByRole("button", { name: "Replace current data & restore" })
-				.click();
+			await page.getByRole("button", { name: "Restore", exact: true }).click();
 			await page.waitForFunction(
 				() => (document.body.textContent ?? "").includes("Restore finished."),
 				{ timeout: 30000 },
@@ -2598,7 +2598,9 @@ async function main() {
 					window as unknown as { __pfDialog?: Record<string, unknown> }
 				).__pfDialog = { open: p };
 			}, backupPath);
-			await page.getByRole("button", { name: "Restore", exact: true }).click();
+			await page
+				.getByRole("button", { name: "Restore a backup", exact: true })
+				.click();
 			await page.getByLabel("Passphrase").fill("definitely-wrong-passphrase");
 			await page.getByRole("button", { name: "Check backup" }).click();
 			await page.waitForFunction(
@@ -2733,7 +2735,7 @@ async function main() {
 				.getByRole("button", { name: "Erase all data", exact: true })
 				.click();
 			const eraseButton = page.getByRole("button", {
-				name: /Erase — type ERASE/,
+				name: "Erase everything",
 			});
 			await eraseButton.waitFor({ timeout: 10000 });
 			const disabledBefore = await eraseButton.isDisabled();
@@ -3641,19 +3643,19 @@ async function main() {
 				{ timeout: 10000 },
 			);
 			await mobilePage.waitForFunction(
-				() => document.body.textContent?.includes("Bank transactions") ?? false,
+				() => document.body.textContent?.includes("AI Coach") ?? false,
 				{ timeout: 10000 },
 			);
 			const settingsText = await mobilePage.textContent("body");
 			const hasSettingsDestinations =
-				!!settingsText?.includes("Bank transactions") &&
+				!settingsText?.includes("Bank transactions") &&
 				!!settingsText?.includes("Goals") &&
 				!!settingsText?.includes("AI Coach");
 			record(
-				"mobile Settings page lists the destinations",
+				"mobile Settings page lists Goals and AI Coach, not bank transactions",
 				hasSettingsDestinations,
 				hasSettingsDestinations
-					? "all destinations present"
+					? "destinations present"
 					: String(settingsText?.slice(0, 200)),
 			);
 
@@ -3685,8 +3687,29 @@ async function main() {
 				JSON.stringify(tabItems),
 			);
 
+			await mobilePage.goto(`${viteUrl}/transactions`, {
+				waitUntil: "load",
+				timeout: 60000,
+			});
+			await mobilePage
+				.getByRole("tab", { name: /From bank/ })
+				.first()
+				.click();
+			await mobilePage.waitForFunction(
+				() => window.location.pathname.startsWith("/bank-transactions"),
+				{ timeout: 15000 },
+			);
+			const activeTabHref = await mobilePage.getAttribute(
+				'nav[aria-label="Mobile navigation"] a[aria-current="page"]',
+				"href",
+			);
+			record(
+				"mobile From bank segment opens bank transactions and keeps the Transactions tab lit",
+				activeTabHref === "/transactions",
+				`active tab href: ${activeTabHref}`,
+			);
+
 			for (const dest of [
-				{ label: "Bank transactions", path: "/bank-transactions" },
 				{ label: "Goals", path: "/goals" },
 				{ label: "AI Coach", path: "/chat" },
 			]) {
@@ -5819,7 +5842,7 @@ async function main() {
 			}
 
 			try {
-				await gotoPage("/settings/tips");
+				await gotoPage("/settings");
 				await mobilePage
 					.getByRole("button", { name: "Show tips again" })
 					.click();
@@ -5875,16 +5898,18 @@ async function main() {
 			await mobilePage.evaluate(() => localStorage.removeItem("pf:e2e:tours"));
 
 			try {
-				await gotoPage("/settings/region");
+				await gotoPage("/settings");
+				await mobilePage.getByRole("button", { name: /^Currency/ }).click();
 				const currencyInput = mobilePage.getByRole("combobox", {
 					name: "Currency",
 				});
 				await currencyInput.fill("USD");
 				await mobilePage.getByRole("option", { name: /^USD/ }).click();
-				await mobilePage.getByText("Currency saved").first().waitFor();
+				await mobilePage.getByText("Currency changed to USD").first().waitFor();
+				await mobilePage.getByRole("button", { name: /^Currency/ }).click();
 				await currencyInput.fill("PKR");
 				await mobilePage.getByRole("option", { name: /^PKR/ }).click();
-				await mobilePage.getByText("Currency saved").first().waitFor();
+				await mobilePage.getByText("Currency changed to PKR").first().waitFor();
 				await gotoPage("/");
 				const netWorth = await netWorthText();
 				record(
@@ -5970,7 +5995,7 @@ async function main() {
 						.waitFor();
 					await uiScreenshot(`welcome-ai-${theme}.png`);
 					await mobilePage
-						.getByRole("button", { name: "Skip", exact: true })
+						.getByRole("button", { name: "Not now", exact: true })
 						.click();
 					await mobilePage
 						.getByRole("dialog", { name: "How it works" })

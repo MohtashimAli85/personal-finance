@@ -1,4 +1,5 @@
 import {
+	and,
 	asc,
 	count,
 	desc,
@@ -12,6 +13,7 @@ import { cache } from "react";
 import { accountBalance } from "@/lib/balance";
 import { db, type Executor } from "@/lib/db";
 import { accounts, transactions } from "@/lib/db/schema";
+import { excludeStartingBalances } from "@/lib/summary";
 
 const selectAccounts = async (executor: Executor, where?: SQL) =>
 	await executor
@@ -56,7 +58,7 @@ export const getDefaultAccountId = cache(
 			.select({ id: accounts.id })
 			.from(transactions)
 			.innerJoin(accounts, eq(accounts.id, transactions.account_id))
-			.where(isNull(accounts.closed_at))
+			.where(and(isNull(accounts.closed_at), excludeStartingBalances))
 			.orderBy(desc(transactions.date), desc(sql`${transactions}.rowid`))
 			.limit(1)
 			.get();

@@ -1,27 +1,35 @@
+import {
+	Banknote,
+	ChevronRight,
+	House,
+	Landmark,
+	ReceiptText,
+	TriangleAlert,
+} from "lucide-react";
 import Link from "next/link";
-import VerifyBalanceSheet from "@/components/balance-check/verify-balance-sheet";
+import BalanceCard from "@/components/dashboard/balance-card";
 import CashFlowChart from "@/components/dashboard/cash-flow-chart";
 import ChartCard from "@/components/dashboard/chart-card";
 import DashboardChartsSection from "@/components/dashboard/dashboard-charts-section";
 import DashboardMobileRow from "@/components/dashboard/dashboard-mobile-row";
-import { formatVerifiedAt } from "@/components/dashboard/format-verified-at";
 import GoalsCard from "@/components/dashboard/goals-card";
 import HouseSpendDialog from "@/components/dashboard/house-spend-dialog";
 import NetWorthChart from "@/components/dashboard/net-worth-chart";
 import RecentTransactions from "@/components/dashboard/recent-transactions";
 import SpendingByGroupChart from "@/components/dashboard/spending-by-group-chart";
+import IconTile from "@/components/icon-tile";
 import { Money } from "@/components/money";
 import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import {
 	Card,
-	CardContent,
 	CardDescription,
 	CardFooter,
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
 import { getHouseSpend } from "@/lib/dashboard";
+import { plural } from "@/lib/helper";
 import type { DashboardPageData } from "@/lib/views/dashboard";
 
 export default function DashboardMobileScreen({
@@ -42,6 +50,7 @@ export default function DashboardMobileScreen({
 	cashFlow,
 	netWorthTrend,
 	spendingByGroup,
+	pendingBankCount,
 }: DashboardPageData) {
 	const netWorth = onBudget + offBudget;
 	const houseSpend = getHouseSpend(budget, houseExcluded);
@@ -57,24 +66,25 @@ export default function DashboardMobileScreen({
 				description={`Your money in ${monthYear}`}
 			/>
 
-			<Card className="gap-2 py-4" data-tour="net-worth">
-				<CardHeader className="gap-1">
-					<CardDescription>Net worth</CardDescription>
-					<CardTitle data-money className="text-3xl font-semibold tabular-nums">
-						<Money value={netWorth} />
-					</CardTitle>
-				</CardHeader>
-				<CardContent className="space-y-1 text-xs text-muted-foreground">
-					<div>
-						On budget <Money value={onBudget} /> · Off budget{" "}
-						<Money value={offBudget} />
-					</div>
-					<div className="flex items-center gap-1">
-						{formatVerifiedAt(verifiedAt)} ·
-						<VerifyBalanceSheet pendingTotal={pendingTotal} />
-					</div>
-				</CardContent>
-			</Card>
+			<BalanceCard
+				netWorth={netWorth}
+				onBudget={onBudget}
+				offBudget={offBudget}
+				verifiedAt={verifiedAt}
+				pendingTotal={pendingTotal}
+			/>
+
+			{pendingBankCount > 0 && (
+				<Card className="gap-0 py-1">
+					<DashboardMobileRow
+						label={`${pendingBankCount} from your bank`}
+						icon={<IconTile tone="green" icon={Landmark} />}
+						value="Review"
+						action={<ChevronRight className="size-4 text-muted-foreground" />}
+						href="/bank-transactions"
+					/>
+				</Card>
+			)}
 
 			<div className="grid grid-cols-2 gap-2">
 				<Link href="/budget" className="block min-w-0">
@@ -95,9 +105,9 @@ export default function DashboardMobileScreen({
 							{budget.toBudget < 0 ? (
 								"Move money to cover it"
 							) : (
-								<>
+								<span className="whitespace-nowrap">
 									Budgeted <Money value={budget.budgeted} />
-								</>
+								</span>
 							)}
 							{budget.toBudget > 0 && (
 								<span className="font-medium text-primary">Plan it →</span>
@@ -124,16 +134,22 @@ export default function DashboardMobileScreen({
 			<Card className="gap-0 py-1">
 				<DashboardMobileRow
 					label={`Income · ${monthName}`}
+					icon={<IconTile tone="teal" icon={Banknote} />}
 					value={<Money value={summary.income} />}
 					note={
-						<>
-							Net {net >= 0 && "+"}
-							<Money value={net} />
-						</>
+						summary.income === 0 ? (
+							"Add your salary with + when it arrives"
+						) : (
+							<>
+								Net {net >= 0 && "+"}
+								<Money value={net} />
+							</>
+						)
 					}
 				/>
 				<DashboardMobileRow
 					label="Spent today"
+					icon={<IconTile tone="purple" icon={ReceiptText} />}
 					value={<Money value={daily.today} />}
 					note={
 						<>
@@ -145,21 +161,25 @@ export default function DashboardMobileScreen({
 				/>
 				<DashboardMobileRow
 					label={`House spend · ${monthName}`}
+					icon={<IconTile tone="blue" icon={House} />}
 					value={<Money value={houseSpend} />}
 					note={
 						houseExcluded.length > 0
-							? `Leaves out ${houseExcluded.length}`
+							? `Skips ${plural(houseExcluded.length, "category", "categories")}`
 							: "Counts every category"
 					}
 					action={<HouseSpendDialog excluded={houseExcluded} />}
 				/>
 				<DashboardMobileRow
 					label={`Overspent · ${monthName}`}
-					value={<Money value={overspent.total} />}
+					icon={<IconTile tone="orange" icon={TriangleAlert} />}
+					value={overspent.planned ? <Money value={overspent.total} /> : "—"}
 					note={
-						overspent.worst
-							? `${overspent.count} over · ${overspent.worst.name}`
-							: "All categories on track"
+						!overspent.planned
+							? "No plan yet · tap to make one"
+							: overspent.worst
+								? `${overspent.count} over · ${overspent.worst.name}`
+								: "All categories on track"
 					}
 					href="/budget"
 				/>

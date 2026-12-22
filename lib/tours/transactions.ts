@@ -5,11 +5,11 @@ export const transactionsTour: TourDefinition = {
 	matches: (pathname) => pathname === "/transactions",
 	steps: () => [
 		{
-			element: '[data-tour="transaction-row"]',
+			element: '[data-tour="transactions-source"]',
 			popover: {
-				title: "Your transactions",
+				title: "All or from bank",
 				description:
-					"Every payment in or out of your accounts, newest first. Tap one to change it.",
+					"All lists every payment, newest first. From bank holds bank messages waiting for your review.",
 				side: "bottom",
 			},
 		},

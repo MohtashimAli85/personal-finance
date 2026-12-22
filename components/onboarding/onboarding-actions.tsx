@@ -28,8 +28,7 @@ export default function OnboardingActions(props: OnboardingState) {
 		onDevice,
 	} = props;
 	const showBack = !isFirst;
-	const showSkip = step !== "how";
-	const onSkip = step === "ai" ? next : skip;
+	const showSkip = step !== "how" && step !== "ai";
 	const downloadOnDevice =
 		choice === "device" &&
 		!!onDevice &&
@@ -56,9 +55,19 @@ export default function OnboardingActions(props: OnboardingState) {
 				</Button>
 			)}
 			{step === "ai" && (
-				<Button className={BUTTON} onClick={onAiNext}>
-					{downloadOnDevice ? "Download and continue" : "Next"}
-				</Button>
+				<>
+					<Button className={BUTTON} onClick={onAiNext}>
+						{downloadOnDevice ? "Download and continue" : "Next"}
+					</Button>
+					<Button
+						className={BUTTON}
+						variant="outline"
+						disabled={isPending}
+						onClick={next}
+					>
+						Not now
+					</Button>
+				</>
 			)}
 			{step === "how" && (
 				<>
@@ -91,7 +100,7 @@ export default function OnboardingActions(props: OnboardingState) {
 						className={BUTTON}
 						variant="ghost"
 						disabled={isPending}
-						onClick={onSkip}
+						onClick={skip}
 					>
 						Skip
 					</Button>

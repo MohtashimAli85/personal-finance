@@ -8,6 +8,7 @@ import GoalDialog, {
 	type LinkableCategory,
 } from "@/components/goals/goal-dialog";
 import { Money } from "@/components/money";
+import { TONE_CLASS } from "@/components/note-tone-classes";
 import PageContainer from "@/components/page-container";
 import PageFigure from "@/components/page-figure";
 import PageHeader from "@/components/page-header";
@@ -91,7 +92,7 @@ export default function GoalsClient({
 			{active.length === 0 ? (
 				<Empty className="border">
 					<EmptyHeader>
-						<EmptyMedia variant="icon">
+						<EmptyMedia variant="icon" className={TONE_CLASS.mustard.tile}>
 							<Target />
 						</EmptyMedia>
 						<EmptyTitle>No active goals</EmptyTitle>

@@ -16,6 +16,7 @@ import {
 	TransactionSelectionProvider,
 	useTransactionSelection,
 } from "@/context/transaction-selection-context";
+import { useHasAccounts } from "@/hooks/use-has-accounts";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { plural } from "@/lib/helper";
 import type { TransactionRegisterData } from "@/lib/views/transactions";
@@ -28,6 +29,7 @@ import TransactionList from "./transaction-list";
 import TransactionMobileActionBar from "./transaction-mobile-action-bar";
 import TransactionMobileList from "./transaction-mobile-list";
 import TransactionSortSheet from "./transaction-sort-sheet";
+import TransactionSourceSwitch from "./transaction-source-switch";
 import TransactionToolbar from "./transaction-toolbar";
 import TransactionsEmpty from "./transactions-empty";
 
@@ -49,8 +51,10 @@ function TransactionRegisterContent({
 	transactions,
 	hasMore,
 	totals,
+	pendingBankCount,
 }: TransactionRegisterData) {
 	const isMobile = useIsMobile();
+	const hasAccounts = useHasAccounts();
 	const showAccountCell = !accountId;
 	const { initializeTransaction } = useTransactionContext();
 	const { selectionMode } = useTransactionSelection();
@@ -60,6 +64,9 @@ function TransactionRegisterContent({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col gap-4 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+			{!accountId && (
+				<TransactionSourceSwitch active="all" pendingCount={pendingBankCount} />
+			)}
 			{isMobile && accountId && (
 				<div className="flex items-center justify-between">
 					<MobileBackLink />
@@ -69,7 +76,7 @@ function TransactionRegisterContent({
 
 			{isMobile ? (
 				<div className="flex items-baseline justify-between gap-3">
-					<h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
+					<h1 className="min-w-0 truncate font-display text-xl font-semibold tracking-tight">
 						{title}
 					</h1>
 					<div className="flex shrink-0 items-baseline gap-3 text-sm">
@@ -110,7 +117,7 @@ function TransactionRegisterContent({
 						hasMore={hasMore}
 						showAccount={showAccountCell}
 					/>
-					{!selectionMode && (
+					{!selectionMode && hasAccounts && (
 						<div
 							className="fixed inset-x-0 z-20 border-t bg-background/95 px-3 py-2 text-sm text-muted-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden"
 							style={{ bottom: "calc(7.75rem + env(safe-area-inset-bottom))" }}
@@ -130,13 +137,15 @@ function TransactionRegisterContent({
 							</div>
 						</div>
 					)}
-					<TransactionMobileActionBar
-						accountId={accountId}
-						onAdd={initializeTransaction}
-						onOpenAccountSwitcher={() => setAccountSheetOpen(true)}
-						onOpenFilter={() => setFilterSheetOpen(true)}
-						onOpenSort={() => setSortSheetOpen(true)}
-					/>
+					{hasAccounts && (
+						<TransactionMobileActionBar
+							accountId={accountId}
+							onAdd={initializeTransaction}
+							onOpenAccountSwitcher={() => setAccountSheetOpen(true)}
+							onOpenFilter={() => setFilterSheetOpen(true)}
+							onOpenSort={() => setSortSheetOpen(true)}
+						/>
+					)}
 					<TransactionAccountSwitcherSheet
 						open={accountSheetOpen}
 						onOpenChange={setAccountSheetOpen}

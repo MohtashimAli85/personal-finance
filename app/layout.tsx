@@ -1,5 +1,11 @@
 import type { Metadata } from "next";
-import { Figtree, Geist, Geist_Mono, Raleway } from "next/font/google";
+import {
+	Bricolage_Grotesque,
+	Figtree,
+	Geist,
+	Geist_Mono,
+	Raleway,
+} from "next/font/google";
 import { cookies } from "next/headers";
 import { ThemeProvider } from "next-themes";
 import AppHeader from "@/components/header/app-header";
@@ -34,6 +40,11 @@ const raleway = Raleway({
 	subsets: ["latin"],
 });
 
+const bricolage = Bricolage_Grotesque({
+	variable: "--font-bricolage",
+	subsets: ["latin"],
+});
+
 export const metadata: Metadata = {
 	title: { default: "Personal Finance", template: "%s · Personal Finance" },
 	description: "Made by Mohtashim, github.com/mohtashimali85",
@@ -53,7 +64,7 @@ export default async function RootLayout({
 		<html
 			lang="en"
 			suppressHydrationWarning
-			className={`${geistSans.variable} ${geistMono.variable} ${figtree.variable} ${raleway.variable} dark`}
+			className={`${geistSans.variable} ${geistMono.variable} ${figtree.variable} ${raleway.variable} ${bricolage.variable} dark`}
 		>
 			<head>
 				<script

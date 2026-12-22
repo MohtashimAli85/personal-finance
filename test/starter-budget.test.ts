@@ -59,15 +59,15 @@ async function budgetByGroup() {
 }
 
 const PK_BUDGET = {
-	Bills: ["Rent", "Electricity", "Gas", "Internet & mobile", "Bank charges"],
 	Everyday: ["Groceries", "Fast food", "Transport", "Shopping"],
+	Bills: ["Rent", "Electricity", "Gas", "Internet & mobile", "Bank charges"],
 	Family: ["Family support", "Charity"],
 	Savings: ["Emergency fund", "Eid"],
 };
 
 const INTL_BUDGET = {
-	Bills: ["Rent", "Utilities", "Internet & mobile", "Bank charges"],
 	Everyday: ["Groceries", "Eating out", "Transport", "Shopping"],
+	Bills: ["Rent", "Utilities", "Internet & mobile", "Bank charges"],
 	Family: ["Family support", "Gifts"],
 	Savings: ["Emergency fund", "Holidays"],
 };
@@ -76,11 +76,15 @@ describe("createStarterBudget", () => {
 	it("creates the Pakistani groups and categories", async () => {
 		await starter.createStarterBudget("pk");
 		expect(await budgetByGroup()).toEqual(PK_BUDGET);
+		expect(Object.keys(await budgetByGroup())).toEqual(Object.keys(PK_BUDGET));
 	});
 
 	it("creates the international groups and categories", async () => {
 		await starter.createStarterBudget("intl");
 		expect(await budgetByGroup()).toEqual(INTL_BUDGET);
+		expect(Object.keys(await budgetByGroup())).toEqual(
+			Object.keys(INTL_BUDGET),
+		);
 	});
 
 	it("defaults to the Pakistani budget when there is no region", async () => {
@@ -239,5 +243,101 @@ describe("onboarding seeding", () => {
 
 		await settings.storeOnboarding({ region: "intl", currency: "USD" });
 		expect(await budgetByGroup()).toEqual({ Mine: ["Hobbies"] });
+	});
+});
+
+describe("income categories", () => {
+	const incomeGroupId = async () => {
+		const { category_group } = ctx.schema;
+		const existing = await ctx.db
+			.select({ id: category_group.id })
+			.from(category_group)
+			.where(eq(category_group.is_income, true))
+			.get();
+		if (existing) return existing.id;
+		const id = randomUUID();
+		await ctx.db
+			.insert(category_group)
+			.values({ id, name: "Income", is_income: true, sort_order: 9999 })
+			.run();
+		return id;
+	};
+
+	const incomeNames = async () => {
+		const { categories, category_group } = ctx.schema;
+		const rows = await ctx.db
+			.select({ name: categories.name })
+			.from(categories)
+			.innerJoin(category_group, eq(categories.group_id, category_group.id))
+			.where(eq(category_group.is_income, true))
+			.all();
+		return rows.map((row) => row.name).sort();
+	};
+
+	const incomeGroupCount = async () => {
+		const { category_group } = ctx.schema;
+		const rows = await ctx.db
+			.select({ id: category_group.id })
+			.from(category_group)
+			.where(eq(category_group.is_income, true))
+			.all();
+		return rows.length;
+	};
+
+	const EXPECTED = ["Other income", "Salary", "Starting Balances"];
+
+	it("adds Salary and Other income to the income group", async () => {
+		await starter.createStarterBudget("pk");
+		expect(await incomeNames()).toEqual(["Other income", "Salary"]);
+	});
+
+	it("adds them when the first account came before the starter", async () => {
+		await accountMutations.createAccountRecord({
+			name: "Bank",
+			startingBalance: 100_00,
+			offBudget: false,
+		});
+		await starter.createStarterBudget("pk");
+		expect(await incomeNames()).toEqual(EXPECTED);
+	});
+
+	it("adds them when the starter ran before the first account", async () => {
+		await starter.createStarterBudget("pk");
+		await accountMutations.createAccountRecord({
+			name: "Bank",
+			startingBalance: 100_00,
+			offBudget: false,
+		});
+		expect(await incomeNames()).toEqual(EXPECTED);
+		expect(await incomeGroupCount()).toBe(1);
+	});
+
+	it("does not add them twice", async () => {
+		await accountMutations.createAccountRecord({
+			name: "Bank",
+			startingBalance: 100_00,
+			offBudget: false,
+		});
+		await starter.createStarterBudget("pk");
+		await starter.createStarterBudget("pk");
+		expect(await incomeNames()).toEqual(EXPECTED);
+	});
+
+	it("leaves a user's own income category alone", async () => {
+		await ctx.db
+			.insert(ctx.schema.categories)
+			.values({
+				id: randomUUID(),
+				name: "Income",
+				group_id: await incomeGroupId(),
+			})
+			.run();
+		await accountMutations.createAccountRecord({
+			name: "Bank",
+			startingBalance: 100_00,
+			offBudget: false,
+		});
+		await starter.createStarterBudget("pk");
+		expect(await incomeNames()).toEqual(["Income", "Starting Balances"]);
 	});
 });

@@ -58,14 +58,13 @@ export default function TransactionSheetFields({
 				(fields.offBudget ? (
 					<p className="text-sm italic text-muted-foreground">Off budget</p>
 				) : (
-					fields.direction === "spent" && (
-						<TransactionCategoryRow
-							value={fields.categoryId}
-							onChange={fields.onCategoryChange}
-							open={popups.categoryOpen}
-							onOpenChange={popups.setCategoryOpen}
-						/>
-					)
+					<TransactionCategoryRow
+						direction={fields.direction}
+						value={fields.categoryId}
+						onChange={fields.onCategoryChange}
+						open={popups.categoryOpen}
+						onOpenChange={popups.setCategoryOpen}
+					/>
 				))}
 			<TransactionDateChips
 				date={fields.date}

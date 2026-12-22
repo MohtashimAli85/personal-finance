@@ -2,6 +2,7 @@ import { listUnparsedBankEmailsAction } from "@/app/actions/bank/sender-config";
 import {
 	BANK_HISTORY_LIMIT,
 	type BankTransactionRow,
+	countPendingBankTransactions,
 	getBankTransactions,
 } from "@/lib/bank-transaction";
 import {
@@ -19,17 +20,25 @@ export type BankTransactionsPageData = {
 	senderConfigs: BankSenderConfig[];
 	unparsed: Awaited<ReturnType<typeof listUnparsedBankEmailsAction>>;
 	lastSyncAt: number | null;
+	pendingBankCount: number;
 };
 
 export async function loadBankTransactionsPage(): Promise<BankTransactionsPageData> {
-	const [mailStatus, transactions, senderConfigs, unparsed, lastSyncAt] =
-		await Promise.all([
-			getMailStatus(),
-			getBankTransactions(),
-			getBankSenderConfigs(),
-			listUnparsedBankEmailsAction(),
-			getBankSyncAt(),
-		]);
+	const [
+		mailStatus,
+		transactions,
+		senderConfigs,
+		unparsed,
+		lastSyncAt,
+		pendingBankCount,
+	] = await Promise.all([
+		getMailStatus(),
+		getBankTransactions(),
+		getBankSenderConfigs(),
+		listUnparsedBankEmailsAction(),
+		getBankSyncAt(),
+		countPendingBankTransactions(),
+	]);
 
 	return {
 		transactions,
@@ -39,5 +48,6 @@ export async function loadBankTransactionsPage(): Promise<BankTransactionsPageDa
 		senderConfigs,
 		unparsed,
 		lastSyncAt,
+		pendingBankCount,
 	};
 }

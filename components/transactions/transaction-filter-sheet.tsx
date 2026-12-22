@@ -150,6 +150,7 @@ export default function TransactionFilterSheet({
 								variant="default"
 								value={draft.categoryId || undefined}
 								onChange={(value) => set("categoryId", value)}
+								showStartingBalances
 							/>
 						</Field>
 						<Field>

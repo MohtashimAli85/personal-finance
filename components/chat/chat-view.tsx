@@ -1,6 +1,5 @@
 "use client";
 
-import type { BankSource } from "@/app/bank-transactions/source-copy";
 import type { CoachUIMessage } from "@/lib/ai/message-types";
 import type { ModelEntry } from "@/lib/ai/models";
 import ChatComposer from "./chat-composer";
@@ -19,7 +18,6 @@ export default function ChatView({
 	models,
 	hasProfile,
 	aiSettings = WEB_AI_SETTINGS,
-	bankSource = "gmail",
 }: {
 	id: string;
 	initialMessages: CoachUIMessage[];
@@ -27,7 +25,6 @@ export default function ChatView({
 	models: ModelEntry[];
 	hasProfile: boolean;
 	aiSettings?: AiSettingsLink;
-	bankSource?: BankSource;
 }) {
 	const {
 		messages,
@@ -72,7 +69,6 @@ export default function ChatView({
 				onSuggestion={send}
 				composer={composer}
 				aiSettings={aiSettings}
-				bankSource={bankSource}
 			/>
 		);
 	}

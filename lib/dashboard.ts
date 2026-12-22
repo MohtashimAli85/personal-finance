@@ -90,5 +90,9 @@ export function getOverspent(view: BudgetView) {
 		total: -over.reduce((sum, category) => sum + category.balance, 0),
 		count: over.length,
 		worst: over[0] ?? null,
+		planned:
+			view.budgeted !== 0 ||
+			view.lastMonthOverspent !== 0 ||
+			over.some((category) => category.carryover),
 	};
 }

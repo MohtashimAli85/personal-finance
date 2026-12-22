@@ -155,6 +155,20 @@ export function detectDirectionBeside(
 const NOTICE =
 	/\b(?:declined|OTP (?:is|for)|one[- ]time password (?:\(OTP\) )?(?:is|for)|amount due|statement (?:for|is ready)|offer valid|off your|cashback (?:on|up to|is waiting)|earn [^.]*\bpoints|successfully activated|is now active|successfully logged (?:in|on))\b/i;
 
+// A verification code (4-8 digits) tied to a passcode word or a "use code" /
+// "code is" phrase. Transaction, reference and auth numbers in real alerts are
+// not tied to these words, so those alerts still parse.
+const VERIFICATION_CODE = new RegExp(
+	[
+		String.raw`\b(?:OTP|one[- ]time (?:password|passcode|PIN)|verification code|security code|login code|passcode)(?:\s*\(OTP\))?\s*(?:code\s*)?(?:is|for|:|=|-)?\s*\d{4,8}\b`,
+		String.raw`\b(?:use|your|the|this|verification|security|login)\s+code\s*(?:is|:|-|=)?\s*\d{4,8}\b`,
+		String.raw`\bcode\s*:?\s*\d{4,8}\s+to\s+(?:authori[sz]e|confirm|verify|complete)\b`,
+		String.raw`\bdo not share\b[^.\n]{0,20}\d{4,8}\b`,
+		String.raw`\b\d{4,8}\s+(?:is|as)\s+your\s+(?:OTP|one[- ]time (?:password|passcode|PIN)|verification code|passcode)\b`,
+	].join("|"),
+	"i",
+);
+
 export const FALLBACK_TITLE = "Bank Transaction";
 export const BANK_FEE_TITLE = "Bank fee";
 export const BANK_CHARGES_CATEGORY = "Bank charges";
@@ -168,7 +182,11 @@ const BALANCE_LINE = /\bcurrent balance is\b/i;
 
 export const isNotice = (email: { subject: string | null; body: string }) => {
 	const text = `${email.subject ?? ""} ${email.body}`;
-	return NOTICE.test(text) || (BALANCE_LINE.test(text) && !POSTED.test(text));
+	return (
+		NOTICE.test(text) ||
+		VERIFICATION_CODE.test(text) ||
+		(BALANCE_LINE.test(text) && !POSTED.test(text))
+	);
 };
 
 // A mail that names a positive amount with a direction word beside it is a

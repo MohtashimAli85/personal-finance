@@ -51,6 +51,7 @@ export default function OnboardingFlow(props: OnboardingFlowProps) {
 								onDevice={onDevice}
 								choice={choice}
 								onChoice={setChoice}
+								region={region}
 							/>
 						)}
 						{step === "how" && <HowItWorksStep region={region} />}

@@ -11,6 +11,7 @@ import { Money } from "@/components/money";
 import PageContainer from "@/components/page-container";
 import PageFigure from "@/components/page-figure";
 import PageHeader from "@/components/page-header";
+import TransactionSourceSwitch from "@/components/transactions/transaction-source-switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,7 @@ export default function BankTransactionsClient({
 	senderConfigs,
 	unparsed,
 	lastSyncAt = null,
+	pendingBankCount,
 	mailSyncAvailable = true,
 	autoSync = false,
 	source = "gmail",
@@ -58,6 +60,7 @@ export default function BankTransactionsClient({
 	senderConfigs: BankSenderConfig[];
 	unparsed: UnparsedEmail[];
 	lastSyncAt?: number | null;
+	pendingBankCount: number;
 	mailSyncAvailable?: boolean;
 	autoSync?: boolean;
 	source?: BankSource;
@@ -81,13 +84,25 @@ export default function BankTransactionsClient({
 	const monthSpent = useMonthSpent(transactions);
 	const senders = useSendersSheet();
 	const accepted = transactions.filter((t) => t.status !== "pending");
-	const pendingCount = transactions.length - accepted.length;
 
-	if (isSms && sms.granted === null) return <BankTransactionsSkeleton />;
+	if (isSms && sms.granted === null)
+		return (
+			<>
+				<TransactionSourceSwitch
+					active="bank"
+					pendingCount={pendingBankCount}
+				/>
+				<BankTransactionsSkeleton />
+			</>
+		);
 
 	if (!connected) {
 		return (
 			<PageContainer className="max-w-4xl">
+				<TransactionSourceSwitch
+					active="bank"
+					pendingCount={pendingBankCount}
+				/>
 				<PageHeader title={TITLE} description={copy.intro} />
 				{isSms ? (
 					sms.granted === false && <SmsAccessCard onAllow={sms.allow} />
@@ -100,6 +115,7 @@ export default function BankTransactionsClient({
 
 	return (
 		<PageContainer className="max-w-4xl">
+			<TransactionSourceSwitch active="bank" pendingCount={pendingBankCount} />
 			<PageHeader
 				title={TITLE}
 				description={
@@ -109,9 +125,9 @@ export default function BankTransactionsClient({
 				}
 				figures={
 					<>
-						{pendingCount > 0 && (
+						{pendingBankCount > 0 && (
 							<PageFigure label="To review" className="text-warning">
-								{pendingCount}
+								{pendingBankCount}
 							</PageFigure>
 						)}
 						<PageFigure label="Spent this month">

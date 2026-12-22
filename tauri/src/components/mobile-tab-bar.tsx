@@ -5,46 +5,37 @@ import {
 	ReceiptText,
 	Wallet,
 } from "lucide-react";
-import Link from "next/link";
 import { useLocation } from "react-router";
-import { cn } from "@/lib/tailwindcss/utils";
 import { useKeyboardOpen } from "../hooks/use-keyboard-open";
-import { usePendingBankCount } from "../hooks/use-pending-bank-count";
+import { MobileTabLink } from "./mobile-tab-link";
 
-const tabs = [
-	{ href: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
-	{ href: "/budget", label: "Budget", icon: Wallet },
-] as const;
-
-const trailingTabs = [
-	{
-		href: "/transactions",
-		label: "Transactions",
-		icon: ReceiptText,
-		exact: true,
-	},
-] as const;
-
-function isActive(pathname: string, href: string, exact?: boolean) {
-	if (exact) return pathname === href;
-	return pathname === href || pathname.startsWith(`${href}/`);
+function isAt(pathname: string, base: string) {
+	return pathname === base || pathname.startsWith(`${base}/`);
 }
 
-function isSettingsActive(pathname: string) {
+function isTransactionsActive(pathname: string) {
 	return (
-		pathname.startsWith("/settings") ||
-		pathname.startsWith("/bank-transactions") ||
-		pathname.startsWith("/goals") ||
-		pathname.startsWith("/chat")
+		isAt(pathname, "/transactions") || isAt(pathname, "/bank-transactions")
 	);
 }
 
-export function MobileTabBar({ onAdd }: { onAdd: () => void }) {
+function isMoreActive(pathname: string) {
+	return (
+		isAt(pathname, "/settings") ||
+		isAt(pathname, "/goals") ||
+		isAt(pathname, "/chat")
+	);
+}
+
+export function MobileTabBar({
+	onAdd,
+	pendingBankCount,
+}: {
+	onAdd: () => void;
+	pendingBankCount: number;
+}) {
 	const { pathname } = useLocation();
 	const keyboardOpen = useKeyboardOpen();
-	const pendingCount = usePendingBankCount(
-		isSettingsActive(pathname) ? pathname : null,
-	);
 
 	if (keyboardOpen) return null;
 
@@ -55,28 +46,18 @@ export function MobileTabBar({ onAdd }: { onAdd: () => void }) {
 			style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
 		>
 			<div className="grid h-16 grid-cols-5 items-end px-2">
-				{tabs.map((tab) => {
-					const active = isActive(
-						pathname,
-						tab.href,
-						"exact" in tab && tab.exact,
-					);
-					const Icon = tab.icon;
-					return (
-						<Link
-							key={tab.href}
-							href={tab.href}
-							className={cn(
-								"flex min-h-11 min-w-11 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-[11px]",
-								active ? "text-foreground" : "text-muted-foreground",
-							)}
-							aria-current={active ? "page" : undefined}
-						>
-							<Icon className="size-5" />
-							<span>{tab.label}</span>
-						</Link>
-					);
-				})}
+				<MobileTabLink
+					href="/"
+					label="Dashboard"
+					icon={LayoutDashboard}
+					active={pathname === "/"}
+				/>
+				<MobileTabLink
+					href="/budget"
+					label="Budget"
+					icon={Wallet}
+					active={isAt(pathname, "/budget")}
+				/>
 				<button
 					type="button"
 					onClick={onAdd}
@@ -89,43 +70,20 @@ export function MobileTabBar({ onAdd }: { onAdd: () => void }) {
 					</span>
 					<span className="sr-only">Add</span>
 				</button>
-				{trailingTabs.map((tab) => {
-					const active = isActive(pathname, tab.href, tab.exact);
-					const Icon = tab.icon;
-					return (
-						<Link
-							key={tab.href}
-							href={tab.href}
-							className={cn(
-								"flex min-h-11 min-w-11 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-[11px]",
-								active ? "text-foreground" : "text-muted-foreground",
-							)}
-							aria-current={active ? "page" : undefined}
-						>
-							<Icon className="size-5" />
-							<span>{tab.label}</span>
-						</Link>
-					);
-				})}
-				<Link
+				<MobileTabLink
+					href="/transactions"
+					label="Transactions"
+					icon={ReceiptText}
+					active={isTransactionsActive(pathname)}
+					badge={pendingBankCount}
+				/>
+				<MobileTabLink
 					href="/settings"
-					data-tour="more-tab"
-					className={cn(
-						"relative flex min-h-11 min-w-11 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-[11px]",
-						isSettingsActive(pathname)
-							? "text-foreground"
-							: "text-muted-foreground",
-					)}
-					aria-current={pathname.startsWith("/settings") ? "page" : undefined}
-				>
-					<span className="relative">
-						<Ellipsis className="size-5" />
-						{pendingCount > 0 && (
-							<span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-destructive" />
-						)}
-					</span>
-					<span>More</span>
-				</Link>
+					label="More"
+					icon={Ellipsis}
+					active={isMoreActive(pathname)}
+					tourId="more-tab"
+				/>
 			</div>
 		</nav>
 	);

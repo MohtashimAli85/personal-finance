@@ -3,6 +3,8 @@ import { getAccounts, getDefaultAccountId } from "@/lib/account";
 import { detectDirection } from "@/lib/bank-parsers/helpers";
 import { db, withTransaction } from "@/lib/db";
 import { categories as categoriesTable, category_group } from "@/lib/db/schema";
+import { ensureIncomeCategories } from "@/lib/income-categories";
+import { STARTING_BALANCE_CATEGORY } from "@/lib/starting-balance";
 import { createTransactionRecord } from "@/lib/transaction-mutations";
 import { UserError } from "@/lib/user-error";
 import {
@@ -83,6 +85,7 @@ async function visibleCategories(): Promise<QuickAddCategory[]> {
 	const result: QuickAddCategory[] = [];
 	for (const row of rows) {
 		if (row.category_id == null) continue;
+		if (row.category_name === STARTING_BALANCE_CATEGORY) continue;
 		if (row.group_hidden || row.category_hidden) continue;
 		result.push({
 			id: row.category_id,
@@ -97,6 +100,7 @@ async function loadContext(options?: {
 	today?: Date;
 	pickCategory?: PickCategoryFn;
 }): Promise<QuickAddContext> {
+	await ensureIncomeCategories();
 	const categories = await visibleCategories();
 	const accounts = (await getAccounts()).map(({ id, name }) => ({ id, name }));
 	return {

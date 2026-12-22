@@ -27,7 +27,7 @@ export const SOURCE_COPY = {
 		intro: "Import transactions from the SMS alerts your bank sends.",
 		sheetTitle: "Bank SMS settings",
 		sheetDescription:
-			"Choose which SMS senders to read. Nothing is uploaded from this phone.",
+			"Choose which SMS senders to read. Their messages stay on this phone unless you add a cloud AI key.",
 		senderSection:
 			"Only texts from these senders are read. Each one imports into its own account.",
 		senderLabel: "Bank SMS sender",

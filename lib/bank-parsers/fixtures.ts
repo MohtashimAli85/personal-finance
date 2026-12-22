@@ -628,4 +628,113 @@ export const FIXTURES: Fixture[] = [
 			description: "FOODMART",
 		},
 	},
+	{
+		name: "verification: use code to authorize a debit is not a transaction",
+		email: bank(
+			"Use code 884422 to authorize debit of PKR 10,000 from your account.",
+		),
+		expect: { transaction: false, failure: "not-a-transaction" },
+	},
+	{
+		name: "verification: OTP code quoting an amount is not a transaction",
+		email: bank(
+			"Your OTP code is 493021 for PKR 5,000 transfer. Do not share it.",
+		),
+		expect: { transaction: false, failure: "not-a-transaction" },
+	},
+	{
+		name: "verification: code then OTP word is not a transaction",
+		email: bank("493021 is your OTP. Do not share it with anyone."),
+		expect: { transaction: false, failure: "not-a-transaction" },
+	},
+	{
+		name: "verification: one-time password (OTP) is not a transaction",
+		email: bank("One-time password (OTP) is 774410 for a login attempt."),
+		expect: { transaction: false, failure: "not-a-transaction" },
+	},
+	{
+		name: "verification: verification code with validity is not a transaction",
+		email: bank("Verification code: 556610. Valid for 5 mins."),
+		expect: { transaction: false, failure: "not-a-transaction" },
+	},
+	{
+		name: "verification: security code is not a transaction",
+		email: bank("Your security code is 99182."),
+		expect: { transaction: false, failure: "not-a-transaction" },
+	},
+	{
+		name: "verification: login code is not a transaction",
+		email: bank("Login code 120934 for your mobile banking app."),
+		expect: { transaction: false, failure: "not-a-transaction" },
+	},
+	{
+		name: "verification: passcode is not a transaction",
+		email: bank("Your passcode is 4471."),
+		expect: { transaction: false, failure: "not-a-transaction" },
+	},
+	{
+		name: "debit alert ending with OTP advice still imports",
+		email: bank(
+			"Never share your OTP or PIN with anyone. PKR 2,500 debited from acc xx1234 to SAMPLE SHOP on 10-Dec-26. Ref 123456.",
+		),
+		expect: {
+			transaction: true,
+			amount: 2500,
+			date: "2026-12-10T12:00:00.000Z",
+			type: "expense",
+			description: "SAMPLE SHOP",
+		},
+	},
+	{
+		name: "debit alert with a transaction code still imports",
+		email: bank(
+			"PKR 1,200 debited from your account xx1234 at SAMPLE SHOP on 10-Dec-26. Transaction code 884422.",
+		),
+		expect: {
+			transaction: true,
+			amount: 1200,
+			date: "2026-12-10T12:00:00.000Z",
+			type: "expense",
+			description: "SAMPLE SHOP",
+		},
+	},
+	{
+		name: "debit alert with an authorization code still imports",
+		email: bank(
+			"Authorization code 556677: PKR 3,400 debited from account xx9876 to ALPHA STORE, 12-Dec-26.",
+		),
+		expect: {
+			transaction: true,
+			amount: 3400,
+			date: "2026-12-12T12:00:00.000Z",
+			type: "expense",
+			description: "ALPHA STORE",
+		},
+	},
+	{
+		name: "debit alert with do-not-share card advice and a reference still imports",
+		email: bank(
+			"PKR 900 debited to ALI KHAN on 10-Dec-26. Do not share your card details. Ref 123456.",
+		),
+		expect: {
+			transaction: true,
+			amount: 900,
+			date: "2026-12-10T12:00:00.000Z",
+			type: "expense",
+			description: "ALI KHAN",
+		},
+	},
+	{
+		name: "transfer alert with a reference number and OTP advice still imports",
+		email: bank(
+			"Rs. 750 sent from your account to AHMED KHAN on 11-Dec-26. Reference 998877. Never share OTP with anyone.",
+		),
+		expect: {
+			transaction: true,
+			amount: 750,
+			date: "2026-12-11T12:00:00.000Z",
+			type: "expense",
+			description: "AHMED KHAN",
+		},
+	},
 ];

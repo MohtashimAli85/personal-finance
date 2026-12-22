@@ -8,7 +8,7 @@ export const moreTour: TourDefinition = {
 			element: '[data-tour="more-go-to"]',
 			popover: {
 				title: "Everything else",
-				description: "Bank messages, goals and the AI coach.",
+				description: "Goals and the AI coach.",
 				side: "bottom",
 			},
 		},

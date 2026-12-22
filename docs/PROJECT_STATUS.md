@@ -3,7 +3,7 @@
 Read this first. It says where the project is, so a new session doesn't need to
 explore the codebase again. Update it when a feature ships or a plan changes.
 
-Last updated: 2026-12-21 (v0.1.0)
+Last updated: 2026-12-22 (v0.1.0). Privacy policy: [PRIVACY](../PRIVACY.md).
 
 ## What it is
 
@@ -47,11 +47,11 @@ Vercel AI SDK 7, vaul (drawers), Vitest 5, Biome + oxlint.
 | --- | --- | --- | --- | --- |
 | Dashboard | `app/page.tsx` | `dashboard-page.tsx` | `components/dashboard/dashboard-mobile-screen.tsx` | Tab bar |
 | Budget | `app/budget/page.tsx` | `budget-page.tsx` | `components/budget/budget-screen.tsx` | Tab bar |
-| Transactions | `app/transactions/page.tsx`, `[accountId]` | `transactions-page.tsx`, `account-transactions-page.tsx` | `components/transactions/transaction-register.tsx` | Tab bar |
-| Bank transactions | `app/bank-transactions/` | `bank-transactions-page.tsx` | `app/bank-transactions/` | More tab, top list |
+| Transactions | `app/transactions/page.tsx`, `[accountId]` | `transactions-page.tsx`, `account-transactions-page.tsx` | `components/transactions/transaction-register.tsx` | Tab bar. On phones, "All" / "From bank" segment (`components/transactions/transaction-source-switch.tsx`) |
+| Bank transactions | `app/bank-transactions/` | `bank-transactions-page.tsx` | `app/bank-transactions/` | Transactions tab, "From bank" segment |
 | Goals | `app/goals/` | `goals-page.tsx` | `components/goals/` | More tab, top list |
 | AI Coach | `app/chat/` | `chat-layout-page.tsx`, `chat-page.tsx`, `new-chat-page.tsx` | `components/chat/` | More tab, top list |
-| Settings ("More" on phones) | `app/settings/` | `settings-page.tsx` (`/settings/:section`: region, profile, house, ai, import, backup, erase, and tips on phones) | `components/settings/` | Tab bar |
+| Settings ("More" on phones) | `app/settings/` | `settings-page.tsx` (`/settings/:section`; on phones only profile, ai, import and backup are pages, the rest are rows on More) | `components/settings/` | Tab bar |
 
 Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
 `/dev/import`, `/dev/pilot`.
@@ -62,26 +62,72 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
 - `tauri/src/app-layout.tsx` is the root layout. On phones it wraps the page in
   a `ScrollArea` (`data-mobile-scroll`) and renders `MobileShell`.
 - Bottom tab bar: `tauri/src/components/mobile-tab-bar.tsx` with Dashboard,
-  Budget, a big **+** (quick add), Transactions and **More**. More is the
-  `/settings` route; it also lights up for Bank transactions, Goals and AI
-  Coach, and shows a red dot when bank transactions are waiting.
+  Budget, a big **+** (quick add), Transactions and **More**, built from
+  `mobile-tab-link.tsx`. Transactions also lights up for `/bank-transactions`.
+  Its badge is the number of bank imports waiting for review (capped "9+"),
+  read in the root loader (`tauri/src/app-layout.tsx`), so it refreshes after
+  every action. More is the `/settings` route; it also lights up for Goals and
+  AI Coach.
+- Transactions and bank transactions on phones share one segment, "All" and
+  "From bank" (`transaction-source-switch.tsx`, shadcn Tabs of replace-history
+  links, 44px tall). It shows only with accounts. The "From bank" count comes
+  from `countPendingBankTransactions` (`lib/bank-transaction.ts`).
+- Dashboard shows "N bank transactions to review" under the net worth card when
+  imports are waiting (count in `lib/views/dashboard.ts`).
+- Background SMS sync (Android): on app launch and when the app returns to the
+  foreground, `tauri/src/hooks/use-background-bank-sync.ts` runs the bank SMS
+  sync quietly if SMS permission is already granted, a sender is enabled and the
+  last sync is over 5 minutes old. It never asks for permission. It toasts only
+  when something new imported ("3 new bank transactions" with Review). All SMS
+  syncs go through `queueSmsSync` (`app/bank-transactions/sms-sync-queue.ts`),
+  which runs them one at a time; the background run skips if one is already
+  running, and the bank page's auto sync skips too.
 - On phones, the More page (titled "More") starts with `MobileSettingsGoTo`
-  (`tauri/src/components/mobile-settings-go-to.tsx`): links to Bank
-  transactions, Goals and AI Coach, the accounts list, Hide amounts and Theme.
-  Under a "Settings" heading come the settings sections. Desktop still calls it
-  Settings.
+  (`tauri/src/components/mobile-settings-go-to.tsx`): links to Goals and AI
+  Coach, the accounts list, Hide amounts and Theme.
+  Under a "Settings" heading: Currency (opens a sheet with the currency
+  picker), Profile, House spend (category dialog), AI and Backup and restore
+  (pages), and Show tips again (runs at once). Then Send feedback (a new GitHub
+  issue, `FEEDBACK_URL`) and Privacy policy (`PRIVACY_POLICY_URL`, both in
+  `lib/privacy-policy.ts`), then Erase all data, which opens its confirmation
+  dialog directly and lands on the dashboard. Old `/settings/region`, `house`,
+  `tips` and `erase` links show More. Desktop still calls it Settings.
 - Bank transactions on Android read bank SMS instead of Gmail. Senders are
   SMS senders (`app/bank-transactions/source-copy.ts`), suggestions come from
   the last 90 days of SMS, and an AI setup prompt shows until a key or the
   on-device model is set up. Sync imports with the regex parsers at once; the
-  AI pass runs in the background (`use-ai-refine.ts`). Imports skip messages
+  AI pass runs in the background (`use-ai-refine.ts`). On open or return to the
+  app, `use-background-bank-sync.ts` syncs without a prompt when access is
+  allowed, a sender is on and the last sync was over 5 minutes ago
+  (`sms-background-sync.ts`). Verification codes (OTP, passcode, "use code")
+  are notices in `lib/bank-parsers/helpers.ts`. Imports skip messages
   dated before the linked account's start (its starting-balance date, else
   creation date), because the starting balance already covers them
   (`lib/bank-import.ts`). Bank charges import as "Bank fee" and preselect the
-  starter "Bank charges" category.
+  starter "Bank charges" category. Before the Android prompt, `SmsAccessCard`
+  (`app/bank-transactions/sms-access-card.tsx`) explains what is read, the
+  sender rule and the cloud AI case. With a cloud AI key, bank messages from
+  the chosen senders go to that provider; `extractWithAi`
+  (`lib/bank-parsers/ai.ts`) skips messages the parser calls non-transactions
+  (OTPs, login alerts, promos) before the call.
 - Budget on phones (`components/budget/budget-mobile-*`): each group shows one Available number. Tapping a category opens one sheet with Name, Budget this month and Group, and rollover, recurring, move money, hide and delete under **More**. **+ Add category** at the bottom asks for a name and an optional monthly amount, and the group defaults to Everyday. Group rename, hide and delete live under the group **…** menu.
 - Unassigned money is labelled **"Left to plan"** everywhere ("Planned too
-  much" when negative), including the AI coach's prompt.
+  much" when negative), including the AI coach's prompt. The phone banner adds
+  a hint line ("Tap a category below to plan it" / "Lower a category to fix it").
+  With no accounts the banner is replaced by `NoAccountEmpty`
+  (`components/accounts/no-account-empty.tsx`, also used by Transactions and
+  quick add). If nothing is planned for the month (`totals.budgeted` is 0),
+  phone rows and group totals show spending as neutral "3,000 spent" with a
+  muted bar instead of red; carried-over negatives with no spending stay red.
+- Dashboard (phones and desktop) figures: starting balances (the "Starting
+  Balances" category) are neither income nor spending, so `getSummary` leaves
+  them out of Income, Spent, cash flow and Spent today; account balances and
+  net worth still include them. Uncategorised rows count. The Net worth card
+  shows "To spend · Track only" only when there are off-budget accounts.
+  Overspent shows "No plan yet · tap to make one" with no amount until a
+  category is budgeted or carries overspending (`getOverspent().planned`).
+  Income shows "Add your salary with + when it arrives" until income arrives.
+  House spend says "Skips N categories" (the excluded list is editable).
 - Quick add: `mobile-quick-add-dock.tsx` (the desktop popover shares the input).
   Write one entry per line, like a WhatsApp note (`3000 groceries`, `Rs 1.5k
   petrol kal`, `groceries 3000`, bullets and blank lines are fine). Send
@@ -93,6 +139,18 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   `app_settings.quick_add_aliases` (`lib/quick-add/aliases.ts`). AI, if set up,
   runs last. Picking a category teaches the word, so it matches without AI next
   time. Phone keyboard: the drawer sits above it (`useVisibleViewport`).
+  Income: the starter budget (and quick add, for installs that predate it) adds
+  **Salary** and **Other income** to the income group when it holds only
+  Starting Balances (`lib/income-categories.ts`). Quick add never picks
+  Starting Balances (`lib/starting-balance.ts`); words like "salary", "bonus",
+  "refund" map to income, and a user with one income category gets them there.
+  "pay" is not an alias (it would claim expense lines). New-entry pickers
+  (chips, sheet, combobox) hide Starting Balances unless it is the row's current
+  category. "Received" shows income chips; switching direction clears a category
+  that does not fit it.
+  With no accounts the drawer shows "Add an account first" instead of the
+  input. Its Add account button closes the drawer, then opens the account sheet
+  (mounted outside the drawer, `use-dock-add-account.ts`), so the two never nest.
 - The desktop header (`components/header/app-header.tsx`) is hidden on phones.
   Each screen shows its own title through `components/page-header.tsx`.
 - Android back button: `tauri/src/lib/back-stack.ts`, plus `useBackClose` for
@@ -102,11 +160,41 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   phones (`components/dashboard/recent-transactions-mobile.tsx`).
 - Add and edit transaction sheets (`components/transactions/transaction-sheet-fields.tsx`): one big amount with Spent/Received (maps to payment/deposit) and Transfer (from 2+ accounts; saves a transfer pair with From/To pickers), six most-used category chips (`getFrequentCategoryIds`, in the store) plus More…, Today/Yesterday/Pick date, account only with 2+ accounts, and "More options" for Account, Confirmed by bank and Delete. Transfer legs open read-only.
 
+## Colour and icons
+
+- Colour comes from Pakistani banknotes: `note-blue` (1000), `note-purple`
+  (50), `note-green` (500, olive), `note-orange` (20), `note-mustard` (5000) and
+  `note-teal`, defined in `app/globals.css` for both themes (OKLCH, tile text at
+  least 4.5:1 on its 15% tile). Status colours (`positive`, `warning`,
+  `destructive`) keep their meaning, so note colours never mean "act now".
+- Each budget group has one colour (`groupTone` in `lib/category-visual.ts`):
+  Everyday orange, Bills blue, Family purple, Savings mustard, income teal, and
+  other groups a stable hash of their id. Starting balances are always neutral
+  grey, even though they sit in the income group.
+- Each category gets a lucide icon from its name (`categoryMark`, whole words,
+  English and Roman Urdu), or its first letter. `IconTile`
+  (`components/icon-tile.tsx`) draws the tile; `CategoryIcon` wraps it for
+  categories. `TONE_CLASS` (`components/note-tone-classes.ts`) holds the static
+  tile, text, dot and progress classes.
+- Phone rows (budget, transactions, category sheet, pending review, goals) show
+  the tile at the left. Transfers use ArrowLeftRight and uncategorised rows a
+  neutral "?". Budget progress uses the group colour, red when overspent and
+  muted when nothing is planned.
+- The balance card (`components/dashboard/balance-card.tsx`) is the one bold
+  element: a wine panel (light: soft rose) with a banknote guilloche
+  (`lib/guilloche.ts`, `banknote-pattern.tsx`). Page titles and its number use
+  Bricolage Grotesque (`font-display`); everything else stays in the body font.
+
 ## Data, settings and money
 
 - Settings: key/value table `app_settings` (`lib/db/schema.ts`), read and
   written with `getSetting` and `setSetting` (`lib/settings-store.ts`). Profile
   keys are in `lib/settings.ts`.
+- "Erase all data" on Tauri (`tauri/src/hooks/use-erase-all-data.ts`, dialog in
+  `tauri/src/components/data-transfer/erase-all-dialog.tsx`; the desktop card is
+  `erase-all-data.tsx`, the phone row `erase-all-row.tsx`) also removes the AI
+  keys and the Gmail app password from the secure store, since those are not in
+  the database.
 - UI-only preferences live in localStorage (privacy mode:
   `hooks/use-privacy-mode.ts`).
 - Money is integer cents (`lib/money.ts`). Amounts show **no currency symbol**
@@ -140,8 +228,9 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   opens with an empty search, and Android back closes it first) → "Let AI sort
   your spending" (optional: "On this phone" model, recommended and preselected
   on Tauri, or a key form reused from Settings; with the on-device option the
-  primary button starts the download and moves on; Skip moves on) → "How it
-  works".
+  primary button starts the download and moves on; "Not now" moves on, a
+  full-width outline button under the primary one, with Back below it; the
+  intl copy says "coffee" where pk says "chai") → "How it works".
   Skip saves the currently selected currency. Region is derived from the
   currency (PKR → `pk`, else `intl`). People who already have accounts only see
   the currency step.
@@ -149,6 +238,8 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   Completing or skipping it also seeds a starter budget (`lib/starter-budget.ts`,
   PK or international names by region) when there are no categories yet. The
   Budget empty state offers the same thing as "Use suggested categories".
+  Groups are listed Everyday first, then Bills, Family and Savings; new
+  categories default to Everyday.
 - **Tours** (phones, Tauri only): driver.js 1.14. Steps in `lib/tours/` (one
   file per screen, registered in `lib/tours/index.ts`, targets are
   `data-tour="..."` attributes), engine in `tauri/src/hooks/use-route-tour.ts`
@@ -156,8 +247,9 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   `TourProvider` in `tauri/src/app-layout.tsx` feeds the **?** button
   (`components/tour/tour-help-button.tsx`) that `PageHeader` and the chat
   header render. Seen state is localStorage `pf:tour:<id>:v1`; "Show tips
-  again" is at More → Tips. Each screen has at most two steps. The dashboard
+  again" is a row on More. Each screen has at most two steps. The dashboard
   tour waits until there is an account (`requiresAccount` in `lib/tours/types.ts`).
+  The budget tour does too.
   The bank tour's copy follows the source (`bankSource()` in
   `tauri/src/lib/platform.ts`: SMS on Android, Gmail elsewhere).
 

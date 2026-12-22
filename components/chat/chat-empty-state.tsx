@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { BankSource } from "@/app/bank-transactions/source-copy";
 import { Button } from "@/components/ui/button";
 import {
 	Empty,
@@ -28,6 +27,7 @@ import {
 	ItemMedia,
 	ItemTitle,
 } from "@/components/ui/item";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 const SUGGESTIONS: { text: string; detail: string; icon: LucideIcon }[] = [
 	{
@@ -65,19 +65,16 @@ export default function ChatEmptyState({
 	onSuggestion,
 	composer,
 	aiSettings,
-	bankSource,
 }: {
 	hasModel: boolean;
 	hasProfile: boolean;
 	onSuggestion: (text: string) => void;
 	composer: ReactNode;
 	aiSettings: AiSettingsLink;
-	bankSource: BankSource;
 }) {
-	const bankNoun = bankSource === "sms" ? "bank messages" : "bank emails";
-	const setupHint = aiSettings.localServer
-		? `Add an API key, or on a computer run Ollama or LM Studio. The on-device model only handles quick add and ${bankNoun}.`
-		: `Add an API key. The on-device model only handles quick add and ${bankNoun}.`;
+	const isMobile = useIsMobile();
+	const localServer = aiSettings.localServer && !isMobile;
+	const setupHint = `The coach needs a free AI key from Groq or Google Gemini. It takes about 2 minutes.${localServer ? " On a computer, Ollama or LM Studio works too." : ""}`;
 	return (
 		<Empty className="min-h-0 overflow-y-auto px-0 py-8">
 			<EmptyHeader className="max-w-lg">
