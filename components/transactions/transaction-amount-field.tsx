@@ -2,6 +2,7 @@
 
 import { InputNumber } from "@/components/ui/input-number";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { keepFocus } from "@/lib/keep-focus";
 import { cn } from "@/lib/tailwindcss/utils";
 import type { Direction } from "./use-transaction-direction";
 
@@ -32,6 +33,7 @@ export default function TransactionAmountField({
 			<ToggleGroup
 				type="single"
 				variant="outline"
+				onMouseDown={keepFocus}
 				value={direction}
 				onValueChange={(value) => {
 					if (value) onDirectionChange(value as Direction);

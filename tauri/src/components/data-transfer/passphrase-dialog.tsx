@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -8,9 +8,16 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupButton,
+	InputGroupInput,
+} from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
+import { keepFocus } from "@/lib/keep-focus";
 import { BACKUP_MIN_PASSPHRASE_LENGTH } from "../../hooks/use-backup-restore";
+import { usePassphraseDialog } from "./use-passphrase-dialog";
 
 export default function PassphraseDialog({
 	open,
@@ -31,30 +38,10 @@ export default function PassphraseDialog({
 	pending: boolean;
 	extra?: React.ReactNode;
 }) {
-	const [passphrase, setPassphrase] = useState("");
-	const [error, setError] = useState<string | null>(null);
-
-	const close = (next: boolean) => {
-		if (!next) {
-			setPassphrase("");
-			setError(null);
-		}
-		onOpenChange(next);
-	};
-
-	const submit = () => {
-		if (passphrase.length < BACKUP_MIN_PASSPHRASE_LENGTH) {
-			setError(
-				`Passphrase must be at least ${BACKUP_MIN_PASSPHRASE_LENGTH} characters.`,
-			);
-			return;
-		}
-		setError(null);
-		onSubmit(passphrase);
-	};
+	const dialog = usePassphraseDialog({ open, onOpenChange, onSubmit });
 
 	return (
-		<Dialog open={open} onOpenChange={close}>
+		<Dialog open={open} onOpenChange={dialog.close}>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>{title}</DialogTitle>
@@ -62,22 +49,43 @@ export default function PassphraseDialog({
 				</DialogHeader>
 				<div className="flex flex-col gap-2">
 					<Label htmlFor="passphrase">Passphrase</Label>
-					<Input
-						id="passphrase"
-						type="password"
-						value={passphrase}
-						disabled={pending}
-						autoComplete="new-password"
-						onChange={(event) => setPassphrase(event.target.value)}
-						onKeyDown={(event) => {
-							if (event.key === "Enter" && !pending) submit();
-						}}
-					/>
+					<InputGroup>
+						<InputGroupInput
+							id="passphrase"
+							type={dialog.visible ? "text" : "password"}
+							value={dialog.passphrase}
+							disabled={pending}
+							autoComplete="new-password"
+							autoCapitalize="off"
+							autoCorrect="off"
+							spellCheck={false}
+							onChange={(event) => dialog.setPassphrase(event.target.value)}
+							onKeyDown={(event) => {
+								if (event.key === "Enter" && !pending) dialog.submit();
+							}}
+						/>
+						<InputGroupAddon align="inline-end">
+							<InputGroupButton
+								size="icon-sm"
+								className="size-11 md:size-8"
+								aria-label={
+									dialog.visible ? "Hide passphrase" : "Show passphrase"
+								}
+								disabled={pending}
+								onMouseDown={keepFocus}
+								onClick={dialog.toggleVisible}
+							>
+								{dialog.visible ? <EyeOffIcon /> : <EyeIcon />}
+							</InputGroupButton>
+						</InputGroupAddon>
+					</InputGroup>
 					<p className="text-xs text-muted-foreground">
 						At least {BACKUP_MIN_PASSPHRASE_LENGTH} characters. Not stored.
 					</p>
-					{error && (
-						<p className="text-sm text-destructive wrap-anywhere">{error}</p>
+					{dialog.error && (
+						<p className="text-sm text-destructive wrap-anywhere">
+							{dialog.error}
+						</p>
 					)}
 				</div>
 				{extra}
@@ -85,13 +93,13 @@ export default function PassphraseDialog({
 					<Button
 						variant="outline"
 						disabled={pending}
-						onClick={() => close(false)}
+						onClick={() => dialog.close(false)}
 					>
 						Cancel
 					</Button>
 					<Button
-						disabled={pending || passphrase.length === 0}
-						onClick={submit}
+						disabled={pending || dialog.passphrase.length === 0}
+						onClick={dialog.submit}
 					>
 						{pending ? "Working…" : confirmLabel}
 					</Button>

@@ -138,7 +138,8 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   `lib/quick-add/built-in-aliases.ts`, then words the user taught, stored in
   `app_settings.quick_add_aliases` (`lib/quick-add/aliases.ts`). AI, if set up,
   runs last. Picking a category teaches the word, so it matches without AI next
-  time. Phone keyboard: the drawer sits above it (`useVisibleViewport`).
+  time. Phone keyboard: the drawer sits above it, and centred dialogs
+  shrink to the visible area (`hooks/use-keyboard-dialog.ts`, both use `useVisibleViewport`).
   Income: the starter budget (and quick add, for installs that predate it) adds
   **Salary** and **Other income** to the income group when it holds only
   Starting Balances (`lib/income-categories.ts`). Quick add never picks

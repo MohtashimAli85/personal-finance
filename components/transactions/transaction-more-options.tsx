@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { SHEET_SELECT } from "./transaction-cells";
 import type { AccountField } from "./transaction-sheet-fields";
 
 export default function TransactionMoreOptions({
@@ -51,6 +52,8 @@ export default function TransactionMoreOptions({
 							value={account.value}
 							label={account.label}
 							onChange={account.onChange}
+							className={SHEET_SELECT}
+							showTrigger
 						/>
 					</div>
 				)}

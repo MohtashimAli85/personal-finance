@@ -5,6 +5,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import TransactionAmountField from "./transaction-amount-field";
 import TransactionCategoryRow from "./transaction-category-row";
+import { SHEET_SELECT } from "./transaction-cells";
 import TransactionDateChips from "./transaction-date-chips";
 import TransactionMoreOptions from "./transaction-more-options";
 import type { SheetPopups } from "./use-sheet-popups";
@@ -81,6 +82,8 @@ export default function TransactionSheetFields({
 							value={fields.transfer.from.value}
 							label={fields.transfer.from.label}
 							onChange={fields.transfer.from.onChange}
+							className={SHEET_SELECT}
+							showTrigger
 						/>
 					</Field>
 					<Field>
@@ -90,6 +93,8 @@ export default function TransactionSheetFields({
 							value={fields.transfer.to.value}
 							label={fields.transfer.to.label}
 							onChange={fields.transfer.to.onChange}
+							className={SHEET_SELECT}
+							showTrigger
 						/>
 					</Field>
 				</>
@@ -99,6 +104,8 @@ export default function TransactionSheetFields({
 						value={fields.account.value}
 						label={fields.account.label}
 						onChange={fields.account.onChange}
+						className={SHEET_SELECT}
+						showTrigger
 					/>
 				)
 			)}

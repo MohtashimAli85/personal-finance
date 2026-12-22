@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { keepFocus } from "@/lib/keep-focus";
 import CategoryChipMark from "./category-chip-mark";
 import TransactionCategorySheet from "./transaction-category-sheet";
 import { useCategoryChips } from "./use-category-chips";
@@ -33,6 +34,7 @@ export default function TransactionCategoryRow({
 							variant={selected ? "default" : "outline"}
 							aria-pressed={selected}
 							className="h-9 max-md:min-h-11 gap-1.5 rounded-full px-3"
+							onMouseDown={keepFocus}
 							onClick={() => onChange(category.id)}
 						>
 							<CategoryChipMark

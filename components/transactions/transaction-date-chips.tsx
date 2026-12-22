@@ -8,6 +8,7 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import { dayLabel, parseDateKey, toDateKey } from "@/lib/date";
+import { keepFocus } from "@/lib/keep-focus";
 import { useDayKeys } from "./use-day-keys";
 
 export default function TransactionDateChips({
@@ -34,6 +35,7 @@ export default function TransactionDateChips({
 				size="sm"
 				variant={isToday ? "default" : "outline"}
 				className={chipClass}
+				onMouseDown={keepFocus}
 				onClick={() => onDateChange(today)}
 			>
 				Today
@@ -43,6 +45,7 @@ export default function TransactionDateChips({
 				size="sm"
 				variant={isYesterday ? "default" : "outline"}
 				className={chipClass}
+				onMouseDown={keepFocus}
 				onClick={() => onDateChange(yesterday)}
 			>
 				Yesterday
