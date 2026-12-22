@@ -1,5 +1,6 @@
 "use client";
 
+import type { RefObject } from "react";
 import AccountCombobox from "@/components/accounts/account-combobox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,8 @@ export type SheetFields = {
 	onDirectionChange: (direction: Direction) => void;
 	amount: string;
 	onAmountChange: (amount: string) => void;
+	amountError?: string;
+	amountInputRef?: RefObject<HTMLInputElement | null>;
 	autoFocusAmount?: boolean;
 	categoryId?: string;
 	onCategoryChange: (id: string | null) => void;
@@ -52,6 +55,8 @@ export default function TransactionSheetFields({
 				onDirectionChange={fields.onDirectionChange}
 				amount={fields.amount}
 				onAmountChange={fields.onAmountChange}
+				error={fields.amountError}
+				inputRef={fields.amountInputRef}
 				autoFocus={fields.autoFocusAmount}
 				canTransfer={!!fields.transfer}
 			/>

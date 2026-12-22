@@ -20,7 +20,8 @@ export function useDraftSheetFields(
 	tx: TransactionDraft,
 	showAccount: boolean,
 ): SheetFields {
-	const { updateTransaction } = useTransactionContext();
+	const { updateTransaction, amountError, amountInputRef, clearAmountError } =
+		useTransactionContext();
 	const accounts = useStore((s) => s.accounts);
 	const offBudget = useIsOffBudget(tx.account_id);
 	const value = tx.payment || tx.deposit;
@@ -53,8 +54,12 @@ export function useDraftSheetFields(
 		direction,
 		onDirectionChange,
 		amount: value ? String(value) : "",
-		onAmountChange: (amount) =>
-			updateTransaction(splitAmount(direction, Number(amount))),
+		amountError,
+		amountInputRef,
+		onAmountChange: (amount) => {
+			clearAmountError();
+			updateTransaction(splitAmount(direction, Number(amount)));
+		},
 		autoFocusAmount: true,
 		categoryId: tx.category_id ?? undefined,
 		onCategoryChange: (category_id) => updateTransaction({ category_id }),

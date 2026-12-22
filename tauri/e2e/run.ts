@@ -4217,8 +4217,7 @@ async function main() {
 				assertMobileNoTrackingIssues("m1 selection bulk delete");
 			});
 
-			await m1Scenario("m1 add transaction via the sheet", async () => {
-				await gotoTransactions("/transactions/seed-0001");
+			const openAddSheet = async () => {
 				let addOpened = false;
 				for (let attempt = 0; attempt < 3 && !addOpened; attempt++) {
 					try {
@@ -4243,6 +4242,11 @@ async function main() {
 						.getByRole("heading", { name: "Add transaction", exact: true })
 						.waitFor({ state: "visible", timeout: 5000 });
 				}
+			};
+
+			await m1Scenario("m1 add transaction via the sheet", async () => {
+				await gotoTransactions("/transactions/seed-0001");
+				await openAddSheet();
 				await mobilePage.getByLabel("Note", { exact: true }).fill("M1 e2e add");
 				await mobilePage.getByLabel("Amount", { exact: true }).fill("12.34");
 				await mobilePage
@@ -4255,6 +4259,105 @@ async function main() {
 				);
 				record("m1 add transaction via the sheet", true);
 				assertMobileNoTrackingIssues("m1 add transaction");
+			});
+
+			await m1Scenario(
+				"m1 add sheet blocks Save without an amount",
+				async () => {
+					await gotoTransactions("/transactions/seed-0001");
+					await openAddSheet();
+					const sheet = mobilePage.locator('[data-slot="drawer-content"]');
+					const save = sheet.getByRole("button", { name: "Save", exact: true });
+					const note = mobilePage.getByLabel("Note", { exact: true });
+					const amount = mobilePage.getByLabel("Amount", { exact: true });
+					const message = mobilePage.getByText("Enter an amount first", {
+						exact: true,
+					});
+					const rowCount = () =>
+						mobilePage.locator("[data-transaction-id]").count();
+					const rowsBefore = await rowCount();
+					await note.fill("M1 blank check");
+					await save.click();
+					await message.waitFor({ state: "visible", timeout: 5000 });
+					const focused = await mobilePage.evaluate(
+						() => document.activeElement?.getAttribute("aria-label") ?? "",
+					);
+					const kept = {
+						open: await sheet.isVisible(),
+						note: await note.inputValue(),
+						focused,
+						saveEnabled: await save.isEnabled(),
+						rowsSame: (await rowCount()) === rowsBefore,
+					};
+					record(
+						"m1 add sheet with no amount keeps the sheet open, notes, focuses Amount and saves nothing",
+						kept.open &&
+							kept.note === "M1 blank check" &&
+							kept.focused === "Amount" &&
+							kept.saveEnabled &&
+							kept.rowsSame,
+						JSON.stringify(kept),
+					);
+
+					await mobilePage
+						.getByRole("radio", { name: "Transfer", exact: true })
+						.click();
+					await save.click();
+					await message.waitFor({ state: "visible", timeout: 5000 });
+					record(
+						"m1 transfer with no amount shows the same message and saves nothing",
+						(await sheet.isVisible()) && (await rowCount()) === rowsBefore,
+					);
+
+					await mobilePage
+						.getByRole("radio", { name: "Spent", exact: true })
+						.click();
+					await amount.fill("0");
+					await save.click();
+					await message.waitFor({ state: "visible", timeout: 5000 });
+					await amount.fill("7");
+					await mobilePage.waitForFunction(
+						() => !document.body.textContent?.includes("Enter an amount first"),
+						{ timeout: 5000 },
+					);
+					await save.click();
+					await mobilePage.waitForFunction(
+						() =>
+							document.body.textContent?.includes("M1 blank check") ?? false,
+						{ timeout: 15000 },
+					);
+					record(
+						"m1 add sheet saves once an amount is typed and the message clears",
+						true,
+					);
+					assertMobileNoTrackingIssues("m1 add sheet blank amount");
+				},
+			);
+
+			await m1Scenario("m1 edit sheet cannot clear the amount", async () => {
+				await gotoTransactions("/transactions/seed-0001");
+				await mobilePage.locator("[data-transaction-id]").first().click();
+				const sheet = mobilePage.locator('[data-slot="drawer-content"]');
+				await sheet.waitFor({ state: "visible", timeout: 10000 });
+				await mobilePage.getByLabel("Amount", { exact: true }).fill("");
+				await sheet.getByRole("button", { name: "Save", exact: true }).click();
+				await mobilePage
+					.getByText("Enter an amount first", { exact: true })
+					.waitFor({ state: "visible", timeout: 5000 });
+				record(
+					"m1 edit sheet with the amount cleared stays open with the message",
+					await sheet.isVisible(),
+				);
+				await mobilePage.getByLabel("Amount", { exact: true }).fill("3");
+				await sheet.getByRole("button", { name: "Save", exact: true }).click();
+				await mobilePage.waitForFunction(
+					() =>
+						document.querySelector(
+							'[data-slot="drawer-content"][data-state="open"]',
+						) === null,
+					{ timeout: 15000 },
+				);
+				assertMobileNoTrackingIssues("m1 edit sheet blank amount");
 			});
 
 			await m1Scenario("m1 Load more adds rows", async () => {

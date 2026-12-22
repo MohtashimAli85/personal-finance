@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useStore } from "@/context/store-context";
 import { fromCents, toCents } from "@/lib/money";
 import type { SheetFields } from "./transaction-sheet-fields";
+import { isAmountMissing, useAmountRequired } from "./use-amount-required";
 import { useDeleteTransactions } from "./use-delete-transactions";
 import { useIsOffBudget } from "./use-is-off-budget";
 import { useTransactionDirection } from "./use-transaction-direction";
@@ -29,6 +30,8 @@ export function useTransactionEditForm({
 	const [amount, setAmount] = useState(decimal(tx.deposit || tx.payment));
 	const [status, setStatus] = useState<"pending" | "cleared">(tx.status);
 	const [saving, setSaving] = useState(false);
+	const { amountError, amountInputRef, rejectMissingAmount, clearAmountError } =
+		useAmountRequired();
 	const initialDirection = tx.deposit ? "received" : "spent";
 	const { direction, choose } = useTransactionDirection({
 		initial: initialDirection,
@@ -38,6 +41,10 @@ export function useTransactionEditForm({
 	const offBudget = useIsOffBudget(accountId || tx.account_id);
 
 	const save = async () => {
+		if (isAmountMissing(toCents(amount))) {
+			rejectMissingAmount();
+			return;
+		}
 		setSaving(true);
 		try {
 			const updates: Promise<unknown>[] = [];
@@ -51,11 +58,11 @@ export function useTransactionEditForm({
 			const oldCents =
 				(initialDirection === "received" ? tx.deposit : tx.payment) ?? 0;
 			const amountChanged =
-				direction !== initialDirection || toCents(amount || 0) !== oldCents;
+				direction !== initialDirection || toCents(amount) !== oldCents;
 			if (amountChanged && direction === "received")
-				updates.push(edit("deposit", amount || "0"));
+				updates.push(edit("deposit", amount));
 			if (amountChanged && direction === "spent")
-				updates.push(edit("payment", amount || "0"));
+				updates.push(edit("payment", amount));
 			if (status !== tx.status) updates.push(edit("status", status));
 			await Promise.all(updates);
 			onClose();
@@ -68,7 +75,12 @@ export function useTransactionEditForm({
 		direction,
 		onDirectionChange: choose,
 		amount,
-		onAmountChange: setAmount,
+		amountError,
+		amountInputRef,
+		onAmountChange: (value) => {
+			clearAmountError();
+			setAmount(value);
+		},
 		categoryId: categoryId || undefined,
 		onCategoryChange: (id) => setCategoryId(id ?? ""),
 		offBudget,
