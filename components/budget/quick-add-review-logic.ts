@@ -48,7 +48,25 @@ export function sheetStage(drafts: number, results: number) {
 export const paymentCount = (drafts: ReviewDraft[]) =>
 	drafts.filter((draft) => !draft.bankFee).length;
 
-export function rowFacts(draft: ReviewDraft, severalAccounts: boolean) {
+export function sharedPaymentAccount(
+	drafts: ReviewDraft[],
+	severalAccounts: boolean,
+) {
+	if (!severalAccounts) return null;
+	const payments = drafts.filter((draft) => !draft.bankFee);
+	const [first] = payments;
+	if (!first?.accountId || !first.accountName) return null;
+	const sameAccount = payments.every(
+		(draft) => draft.accountId === first.accountId,
+	);
+	return sameAccount ? { id: first.accountId, name: first.accountName } : null;
+}
+
+export function rowFacts(
+	draft: ReviewDraft,
+	severalAccounts: boolean,
+	sharedAccountId: string | null = null,
+) {
 	const facts: { text: string; tone?: "missing" | "income" | "warning" }[] = [
 		draft.categoryName
 			? { text: draft.categoryName }
@@ -58,7 +76,11 @@ export function rowFacts(draft: ReviewDraft, severalAccounts: boolean) {
 	if (draft.income) facts.push({ text: "Money in", tone: "income" });
 	if (draft.alreadyAdded)
 		facts.push({ text: "Already added", tone: "warning" });
-	if (severalAccounts && draft.accountName)
+	if (
+		severalAccounts &&
+		draft.accountName &&
+		draft.accountId !== sharedAccountId
+	)
 		facts.push({ text: draft.accountName });
 	return facts;
 }

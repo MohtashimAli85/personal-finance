@@ -10,6 +10,7 @@ import {
 	ComboboxTrigger,
 } from "@/components/ui/combobox";
 import { useStore } from "@/context/store-context";
+import { useBackPopup } from "@/hooks/use-back-popup";
 import { PLAIN_BUTTON } from "./entry-styles";
 
 export default function EntryAccount({
@@ -22,11 +23,14 @@ export default function EntryAccount({
 	const accounts = useStore((state) => state.accounts);
 	const items = accounts.map(({ id, name }) => ({ value: id, label: name }));
 	const selected = items.find((item) => item.value === value) ?? null;
+	const popup = useBackPopup();
 
 	return (
 		<Combobox
 			items={items}
 			value={selected}
+			open={popup.open}
+			onOpenChange={popup.onOpenChange}
 			onValueChange={(item) => item && onChange(item.value)}
 		>
 			<ComboboxTrigger

@@ -45,6 +45,8 @@ export function MobileQuickAddDock() {
 					onEscapeKeyDown={(event) => {
 						if (quickAdd.review.editingIndex < 0) return;
 						event.preventDefault();
+						if (document.querySelector('[data-slot="combobox-content"]'))
+							return;
 						quickAdd.review.closeEditor();
 					}}
 				>

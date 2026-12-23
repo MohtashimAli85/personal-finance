@@ -8,6 +8,7 @@ import {
 	returnsToList,
 	rowFacts,
 	saveState,
+	sharedPaymentAccount,
 	sheetStage,
 	textAfterRemoval,
 	textWithoutEntry,
@@ -61,6 +62,18 @@ describe("list row", () => {
 		expect(rowFacts(draft(), false).map((fact) => fact.text)).toEqual([
 			"Groceries",
 			expect.any(String),
+		]);
+	});
+
+	it("hides the account in the row when it is the shared one", () => {
+		expect(rowFacts(draft(), true, "acc-1").map((fact) => fact.text)).toEqual([
+			"Groceries",
+			expect.any(String),
+		]);
+		expect(rowFacts(draft(), true, "acc-2").map((fact) => fact.text)).toEqual([
+			"Groceries",
+			expect.any(String),
+			"Cash",
 		]);
 	});
 
@@ -244,5 +257,39 @@ describe("sheetStage", () => {
 	it("shows the result once every row is handled, else the text box", () => {
 		expect(sheetStage(0, 2)).toBe("done");
 		expect(sheetStage(0, 0)).toBe("write");
+	});
+});
+
+describe("sharedPaymentAccount", () => {
+	it("returns the account when every payment uses it, ignoring fee rows", () => {
+		const drafts = [
+			draft({ key: 1 }),
+			draft({ key: 2, accountId: "acc-1", accountName: "Cash" }),
+			draft({ key: 3, bankFee: true, accountId: "acc-2", accountName: "Bank" }),
+		];
+		expect(sharedPaymentAccount(drafts, true)).toEqual({
+			id: "acc-1",
+			name: "Cash",
+		});
+	});
+
+	it("returns null when payments use different accounts", () => {
+		const drafts = [
+			draft({ key: 1 }),
+			draft({ key: 2, accountId: "acc-2", accountName: "Bank" }),
+		];
+		expect(sharedPaymentAccount(drafts, true)).toBeNull();
+	});
+
+	it("returns null when a payment has no account", () => {
+		const drafts = [
+			draft({ key: 1 }),
+			draft({ key: 2, accountId: null, accountName: null }),
+		];
+		expect(sharedPaymentAccount(drafts, true)).toBeNull();
+	});
+
+	it("returns null with one account", () => {
+		expect(sharedPaymentAccount([draft()], false)).toBeNull();
 	});
 });

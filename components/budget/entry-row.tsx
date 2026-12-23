@@ -18,12 +18,14 @@ const TONES = {
 export default function EntryRow({
 	draft,
 	severalAccounts,
+	sharedAccountId,
 	saving,
 	autoFocus,
 	onOpen,
 }: {
 	draft: ReviewDraft;
 	severalAccounts: boolean;
+	sharedAccountId: string | null;
 	saving: boolean;
 	autoFocus: boolean;
 	onOpen: () => void;
@@ -43,14 +45,16 @@ export default function EntryRow({
 						{draftName(draft)}
 					</span>
 					<span className="text-sm font-normal text-muted-foreground">
-						{rowFacts(draft, severalAccounts).map((fact, i) => (
-							<Fragment key={fact.text}>
-								{i > 0 && " · "}
-								<span className={cn(fact.tone && TONES[fact.tone])}>
-									{fact.text}
-								</span>
-							</Fragment>
-						))}
+						{rowFacts(draft, severalAccounts, sharedAccountId).map(
+							(fact, i) => (
+								<Fragment key={fact.text}>
+									{i > 0 && " · "}
+									<span className={cn(fact.tone && TONES[fact.tone])}>
+										{fact.text}
+									</span>
+								</Fragment>
+							),
+						)}
 					</span>
 				</span>
 				{draft.amount ? (
