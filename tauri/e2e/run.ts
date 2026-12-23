@@ -1283,7 +1283,10 @@ async function main() {
 				timeout: 60000,
 			});
 			await page.waitForFunction(
-				() => (document.body.textContent ?? "").includes("On-device AI"),
+				() => {
+					const text = document.body.textContent ?? "";
+					return text.includes("On-device AI") && text.includes("Download");
+				},
 				{ timeout: 60000 },
 			);
 			const body = (await page.locator("body").innerText()) ?? "";
