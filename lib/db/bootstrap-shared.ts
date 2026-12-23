@@ -1,4 +1,4 @@
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { parseBankEmail } from "@/lib/bank-email-parse";
 import { db, type Executor, withTransaction } from "@/lib/db";
 import { CREATE_INCOME_GROUP_TRIGGER } from "@/lib/db/income-trigger";
@@ -119,124 +119,114 @@ export async function backfillEmailTransactionHashes(executor: Executor = db) {
 }
 
 export async function normalizeCategoryGroupState(executor: Executor = db) {
-	await executor
-		.update(category_group)
-		.set({
-			is_income: sql`CASE WHEN lower(${category_group.name}) = 'income' THEN 1 ELSE 0 END`,
-		})
-		.where(
-			sql`lower(${category_group.name}) = 'income' OR ${category_group.is_income} = 1`,
-		)
-		.run();
-
-	const incomeGroups = await executor
-		.select({ id: category_group.id })
-		.from(category_group)
-		.where(eq(category_group.is_income, true))
-		.orderBy(asc(category_group.id))
-		.all();
-
-	if (incomeGroups.length > 1) {
-		const keepId = incomeGroups[0]?.id;
-		await executor
-			.update(category_group)
-			.set({ is_income: false })
-			.where(
-				and(eq(category_group.is_income, true), ne(category_group.id, keepId)),
-			)
-			.run();
-	}
-
-	if (incomeGroups.length === 0) {
-		const incomeGroupId = uid();
-		await executor
-			.insert(category_group)
-			.values({
-				id: incomeGroupId,
-				name: "Income",
-				sort_order: 9999,
-				is_income: true,
+	const [groups, cats] = await Promise.all([
+		executor
+			.select({
+				id: category_group.id,
+				sort_order: category_group.sort_order,
+				is_income: category_group.is_income,
+				named_income: sql<number>`lower(${category_group.name}) = 'income'`,
 			})
-			.run();
-
-		const existingIncomeCategory = await executor
-			.select({ id: categories.id })
+			.from(category_group)
+			.orderBy(asc(category_group.sort_order), asc(category_group.id))
+			.all(),
+		executor
+			.select({
+				id: categories.id,
+				group_id: categories.group_id,
+				sort_order: categories.sort_order,
+				named_income: sql<number>`lower(${categories.name}) = 'income'`,
+			})
 			.from(categories)
-			.where(sql`lower(${categories.name}) = 'income'`)
-			.get();
-
-		if (!existingIncomeCategory) {
-			await executor
-				.insert(categories)
-				.values({
-					id: uid(),
-					name: "Income",
-					group_id: incomeGroupId,
-					sort_order: 1,
-				})
-				.run();
-		}
-	}
-
-	const allGroups = await executor
-		.select({ id: category_group.id, is_income: category_group.is_income })
-		.from(category_group)
-		.orderBy(asc(category_group.sort_order), asc(category_group.id))
-		.all();
-
-	let sortOrder = 1;
-	for (const group of allGroups) {
-		if (group.is_income) continue;
-		await executor
-			.update(category_group)
-			.set({ sort_order: sortOrder })
-			.where(eq(category_group.id, group.id))
-			.run();
-		sortOrder += 1;
-	}
-
-	const incomeGroup = await executor
-		.select({ id: category_group.id })
-		.from(category_group)
-		.where(eq(category_group.is_income, true))
-		.limit(1)
-		.get();
-	if (incomeGroup) {
-		await executor
-			.update(category_group)
-			.set({ sort_order: 9999 })
-			.where(eq(category_group.id, incomeGroup.id))
-			.run();
-	}
-
-	const groupsWithCategories = await executor
-		.select({ id: category_group.id })
-		.from(category_group)
-		.orderBy(asc(category_group.id))
-		.all();
-
-	for (const group of groupsWithCategories) {
-		const groupCategories = await executor
-			.select({ id: categories.id })
-			.from(categories)
-			.where(and(eq(categories.group_id, group.id)))
 			.orderBy(
 				asc(categories.sort_order),
 				asc(categories.name),
 				asc(categories.id),
 			)
-			.all();
+			.all(),
+	]);
 
-		let categoryOrder = 1;
-		for (const category of groupCategories) {
-			await executor
-				.update(categories)
-				.set({ sort_order: categoryOrder })
-				.where(eq(categories.id, category.id))
-				.run();
-			categoryOrder += 1;
+	const incomeId = groups
+		.filter((group) => group.named_income)
+		.map((group) => group.id)
+		.sort()[0];
+	const writes: ((tx: Executor) => unknown)[] = [];
+	const updateGroup = (
+		id: string,
+		values: Partial<typeof category_group.$inferInsert>,
+	) =>
+		writes.push((tx) =>
+			tx
+				.update(category_group)
+				.set(values)
+				.where(eq(category_group.id, id))
+				.run(),
+		);
+
+	// Flags are cleared first: only one group may be flagged at a time.
+	for (const group of groups) {
+		if (group.is_income && group.id !== incomeId) {
+			updateGroup(group.id, { is_income: false });
 		}
 	}
+
+	if (!incomeId) {
+		const incomeGroupId = uid();
+		writes.push((tx) =>
+			tx
+				.insert(category_group)
+				.values({
+					id: incomeGroupId,
+					name: "Income",
+					sort_order: 9999,
+					is_income: true,
+				})
+				.run(),
+		);
+		if (!cats.some((category) => category.named_income)) {
+			writes.push((tx) =>
+				tx
+					.insert(categories)
+					.values({
+						id: uid(),
+						name: "Income",
+						group_id: incomeGroupId,
+						sort_order: 1,
+					})
+					.run(),
+			);
+		}
+	}
+
+	let groupOrder = 0;
+	for (const group of groups) {
+		const isIncome = group.id === incomeId;
+		const sortOrder = isIncome ? 9999 : ++groupOrder;
+		if (group.sort_order !== sortOrder || (isIncome && !group.is_income)) {
+			updateGroup(group.id, { sort_order: sortOrder, is_income: isIncome });
+		}
+	}
+
+	const categoryOrders = new Map(groups.map((group) => [group.id, 0]));
+	for (const category of cats) {
+		const previous = categoryOrders.get(category.group_id ?? "");
+		if (previous === undefined) continue;
+		const sortOrder = previous + 1;
+		categoryOrders.set(category.group_id ?? "", sortOrder);
+		if (category.sort_order === sortOrder) continue;
+		writes.push((tx) =>
+			tx
+				.update(categories)
+				.set({ sort_order: sortOrder })
+				.where(eq(categories.id, category.id))
+				.run(),
+		);
+	}
+
+	if (writes.length === 0) return;
+	await withTransaction(async (tx) => {
+		for (const write of writes) await write(tx);
+	});
 }
 
 export async function bootstrapDatabase(executor: Executor = db) {

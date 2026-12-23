@@ -104,3 +104,96 @@ describe("bootstrapDatabase", () => {
 		}
 	});
 });
+
+describe("normalizeCategoryGroupState", () => {
+	const totalChanges = () =>
+		ctx.sqlite.prepare("SELECT total_changes()").pluck().get();
+
+	const seed = (
+		groups: [id: string, name: string, sort: number, income?: boolean][],
+		cats: [name: string, groupId: string, sort: number][],
+	) => {
+		ctx.sqlite.exec(
+			"DROP TRIGGER IF EXISTS prevent_income_group_delete; DELETE FROM categories; DELETE FROM category_group",
+		);
+		const group = ctx.sqlite.prepare(
+			"INSERT INTO category_group (id, name, sort_order, is_income) VALUES (?, ?, ?, ?)",
+		);
+		for (const [id, name, sort, income] of groups) {
+			group.run(id, name, sort, income ? 1 : 0);
+		}
+		const category = ctx.sqlite.prepare(
+			"INSERT INTO categories (id, name, group_id, sort_order) VALUES (?, ?, ?, ?)",
+		);
+		for (const [name, groupId, sort] of cats) {
+			category.run(name, name, groupId, sort);
+		}
+	};
+
+	const groups = () =>
+		ctx.sqlite
+			.prepare(
+				"SELECT name, sort_order, is_income FROM category_group ORDER BY sort_order, id",
+			)
+			.raw()
+			.all();
+	const cats = () =>
+		ctx.sqlite
+			.prepare(
+				"SELECT c.name, g.name, c.sort_order FROM categories c JOIN category_group g ON g.id = c.group_id ORDER BY g.sort_order, c.sort_order",
+			)
+			.raw()
+			.all();
+
+	it("writes nothing on a normal launch", async () => {
+		await bootstrap.bootstrapDatabase();
+		const before = totalChanges();
+		await bootstrap.bootstrapDatabase();
+		expect(totalChanges()).toBe(before);
+	});
+
+	it("repairs gaps, ties and a wrongly flagged income group", async () => {
+		seed(
+			[
+				["c", "Bills", 7],
+				["b", "Food", 7, true],
+				["a", "income", 3],
+				["d", "INCOME", 1],
+			],
+			[
+				["Water", "c", 4],
+				["Gas", "c", 4],
+				["Salary", "a", 9],
+			],
+		);
+
+		await bootstrap.normalizeCategoryGroupState();
+
+		expect(groups()).toEqual([
+			["INCOME", 1, 0],
+			["Food", 2, 0],
+			["Bills", 3, 0],
+			["income", 9999, 1],
+		]);
+		expect(cats()).toEqual([
+			["Gas", "Bills", 1],
+			["Water", "Bills", 2],
+			["Salary", "income", 1],
+		]);
+		const before = totalChanges();
+		await bootstrap.normalizeCategoryGroupState();
+		expect(totalChanges()).toBe(before);
+	});
+
+	it("creates a missing income group and category", async () => {
+		seed([["a", "Bills", 5, true]], []);
+
+		await bootstrap.normalizeCategoryGroupState();
+
+		expect(groups()).toEqual([
+			["Bills", 1, 0],
+			["Income", 9999, 1],
+		]);
+		expect(cats()).toEqual([["Income", "Income", 1]]);
+	});
+});

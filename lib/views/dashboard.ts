@@ -44,13 +44,33 @@ export async function loadDashboardPage(): Promise<DashboardPageData> {
 	const monthName = format(now, "MMMM");
 	const monthYear = format(now, "MMMM yyyy");
 	const { start, end } = getMonthRange(month);
-	const accounts = await getAccounts();
-	const summary = await getSummary(start, end);
-	const budget = await getBudgetViewWithRecurring(month);
-	const { data: recentTransactions } = await getTransactions({ limit: "10" });
-	const goals = (await getGoals())
-		.filter((goal) => !goal.achievedAt)
-		.slice(0, 4);
+	const budgetLoad = getBudgetViewWithRecurring(month);
+	const [
+		accounts,
+		summary,
+		budget,
+		allGoals,
+		{ data: recentTransactions },
+		daily,
+		houseExcluded,
+		verifiedAt,
+		pendingTotal,
+		history,
+		pendingBankCount,
+	] = await Promise.all([
+		getAccounts(),
+		getSummary(start, end),
+		budgetLoad,
+		budgetLoad.then((budget) => getGoals({ budget })),
+		getTransactions({ limit: "10" }),
+		getDailySpend(),
+		getHouseExcludedCategories(),
+		getBalanceVerifiedAt(),
+		getPendingTotal(),
+		getMonthlyHistory(),
+		countPendingBankTransactions(),
+	]);
+	const goals = allGoals.filter((goal) => !goal.achievedAt).slice(0, 4);
 	const onBudget = sumBalances(
 		accounts.filter((a) => a.account_type === "on_budget"),
 	);
@@ -58,13 +78,7 @@ export async function loadDashboardPage(): Promise<DashboardPageData> {
 		accounts.filter((a) => a.account_type === "off_budget"),
 	);
 	const net = summary.income - summary.expense;
-	const daily = await getDailySpend();
-	const houseExcluded = await getHouseExcludedCategories();
 	const overspent = getOverspent(budget);
-	const verifiedAt = await getBalanceVerifiedAt();
-	const pendingTotal = await getPendingTotal();
-	const history = await getMonthlyHistory();
-	const pendingBankCount = await countPendingBankTransactions();
 
 	return {
 		monthName,

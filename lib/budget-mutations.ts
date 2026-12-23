@@ -175,13 +175,15 @@ export async function setCategoryRecurring(categoryId: string, amount: number) {
  * first so the dashboard, budget page, goals and AI coach all agree. Other
  * months are read as they are. */
 export async function getBudgetViewWithRecurring(month: string) {
-	if (month === getMonthKey()) await applyRecurringBudgets(month);
-	return getBudgetView(month);
+	const view =
+		month === getMonthKey() ? await applyRecurringBudgets(month) : undefined;
+	return view ?? getBudgetView(month);
 }
 
 /** Once the month has income, tops each recurring category up to its amount
  * from To Budget, in budget order. After every one is fully funded the month
- * is marked filled, so later manual edits stick. */
+ * is marked filled, so later manual edits stick. Returns the view it computed
+ * if that is still current. */
 export async function applyRecurringBudgets(month: string) {
 	const filled = (
 		await db
@@ -196,17 +198,23 @@ export async function applyRecurringBudgets(month: string) {
 	const recurring = view.groups
 		.flatMap((group) => group.categories)
 		.filter((category) => category.recurring > 0);
-	if (view.income <= 0 || recurring.length === 0) return;
+	if (view.income <= 0 || recurring.length === 0) return view;
 
 	let available = Math.max(view.toBudget, 0);
 	let short = false;
+	const topUps: { id: string; amount: number }[] = [];
+	for (const category of recurring) {
+		const missing = Math.max(category.recurring - category.budgeted, 0);
+		const amount = Math.min(missing, available);
+		if (amount > 0) topUps.push({ id: category.id, amount });
+		available -= amount;
+		if (amount < missing) short = true;
+	}
+	if (short && topUps.length === 0) return view;
+
 	await withTransaction(async (tx) => {
-		for (const category of recurring) {
-			const missing = Math.max(category.recurring - category.budgeted, 0);
-			const topUp = Math.min(missing, available);
-			if (topUp > 0) await addToBudget(category.id, month, topUp, tx);
-			available -= topUp;
-			if (topUp < missing) short = true;
+		for (const { id, amount } of topUps) {
+			await addToBudget(id, month, amount, tx);
 		}
 		if (short) return;
 		await tx
@@ -218,4 +226,5 @@ export async function applyRecurringBudgets(month: string) {
 			})
 			.run();
 	});
+	return topUps.length === 0 ? view : undefined;
 }

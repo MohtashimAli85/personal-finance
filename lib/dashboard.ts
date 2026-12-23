@@ -21,12 +21,16 @@ export async function getDailySpend(now = new Date(), executor: Executor = db) {
 	const tomorrow = toDateKey(addDays(now, 1));
 	const yesterday = toDateKey(subDays(now, 1));
 	const { start } = getMonthRange(getMonthKey(now));
-	const monthToDate = (await getSummary(start, tomorrow, executor)).expense;
+	const [monthToDate, todaySummary, yesterdaySummary] = await Promise.all([
+		getSummary(start, tomorrow, executor),
+		getSummary(today, tomorrow, executor),
+		getSummary(yesterday, today, executor),
+	]);
 
 	return {
-		today: (await getSummary(today, tomorrow, executor)).expense,
-		yesterday: (await getSummary(yesterday, today, executor)).expense,
-		average: Math.round(monthToDate / now.getDate() / 100) * 100,
+		today: todaySummary.expense,
+		yesterday: yesterdaySummary.expense,
+		average: Math.round(monthToDate.expense / now.getDate() / 100) * 100,
 	};
 }
 
@@ -38,7 +42,7 @@ export async function getMonthlyHistory(
 	const throughNow = lt(transactions.date, getMonthRange(currentMonth).end);
 	const monthOf = sql<string>`substr(${transactions.date}, 1, 7)`;
 
-	const flows = await executor
+	const flowsQuery = executor
 		.select({
 			month: monthOf,
 			income: sql<number>`coalesce(sum(${transactions.deposit}), 0)`,
@@ -50,7 +54,7 @@ export async function getMonthlyHistory(
 		.groupBy(monthOf)
 		.all();
 
-	const changes = await executor
+	const changesQuery = executor
 		.select({
 			month: monthOf,
 			change: sql<number>`coalesce(sum(coalesce(${transactions.deposit}, 0) - coalesce(${transactions.payment}, 0)), 0)`,
@@ -60,7 +64,7 @@ export async function getMonthlyHistory(
 		.groupBy(monthOf)
 		.all();
 
-	const groups = await executor
+	const groupsQuery = executor
 		.select({
 			month: monthOf,
 			id: category_group.id,
@@ -87,6 +91,11 @@ export async function getMonthlyHistory(
 		)
 		.groupBy(monthOf, category_group.id)
 		.all();
+	const [flows, changes, groups] = await Promise.all([
+		flowsQuery,
+		changesQuery,
+		groupsQuery,
+	]);
 
 	const byMonth = new Map<string, MonthHistory>();
 	const entry = (month: string) => {
