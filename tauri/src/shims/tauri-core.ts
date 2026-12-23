@@ -29,3 +29,7 @@ export async function invoke<T>(
 		return data.result;
 	}
 }
+
+export async function addPluginListener() {
+	return { unregister: async () => {} };
+}
