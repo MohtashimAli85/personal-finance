@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { SmsMessage, SmsPermission } from "../../../lib/mail/sms-inbox";
-import { isAndroid } from "../lib/platform";
+import { bankSource } from "../lib/platform";
 
 type PluginPermission =
 	| "granted"
@@ -14,7 +14,7 @@ const toSmsPermission = (state: PluginPermission): SmsPermission =>
 	state === "prompt-with-rationale" ? "prompt" : state;
 
 export function smsAvailable(): boolean {
-	return isAndroid();
+	return bankSource() === "sms";
 }
 
 export async function smsPermission(): Promise<SmsPermission> {
@@ -32,6 +32,7 @@ export async function requestSmsPermission(): Promise<SmsPermission> {
 }
 
 export async function readSmsInbox(sinceMs: number): Promise<SmsMessage[]> {
+	if (!smsAvailable()) throw new Error("SMS import is off in this app");
 	const { messages } = await invoke<{ messages: SmsMessage[] }>(
 		"plugin:sms|read_inbox",
 		{ sinceMs },

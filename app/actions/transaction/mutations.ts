@@ -83,11 +83,32 @@ export const createTransaction = serverAction(
 	},
 );
 
-export const previewQuickAdd = serverAction(
-	z.string().trim().min(1, "Type an amount and a category.").max(2000),
+const quickAddText = z
+	.string()
+	.trim()
+	.min(1, "Type an amount and a category.")
+	.max(2000);
+
+const BANK_TEXT_CHARS = 5000;
+
+const bankMessageText = z
+	.string()
+	.trim()
+	.min(1, "Paste a bank message.")
+	.max(BANK_TEXT_CHARS);
+
+export const previewQuickAdd = serverAction(quickAddText, async (text) => ({
+	success: true,
+	payload: { drafts: await draftQuickAdd(text, { pickCategory }) },
+}));
+
+export const previewBankMessage = serverAction(
+	bankMessageText,
 	async (text) => ({
 		success: true,
-		payload: { drafts: await draftQuickAdd(text, { pickCategory }) },
+		payload: {
+			drafts: await draftQuickAdd(text, { pickCategory, bankMessage: true }),
+		},
 	}),
 );
 
@@ -96,15 +117,18 @@ export const saveQuickAdd = serverAction(
 		entries: z
 			.array(
 				z.object({
-					text: z.string().trim().min(1).max(2000),
+					text: z.string().trim().min(1).max(BANK_TEXT_CHARS),
 					categoryId: optionalId,
 					accountId: optionalId,
 					amount: z.number().int().positive().nullish(),
 					learn: z.boolean(),
+					bankMessage: z.boolean().optional(),
+					bankFee: z.boolean().optional(),
+					date: dateKey.optional(),
 				}),
 			)
 			.min(1)
-			.max(20),
+			.max(200),
 	}),
 	async ({ entries }) => ({
 		success: true,

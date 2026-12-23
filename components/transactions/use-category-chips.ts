@@ -37,6 +37,7 @@ export function useCategoryChips(
 		.flatMap((group) => group.categories)
 		.find((category) => category.id === selectedId);
 	const inChips = chips.some((category) => category.id === selectedId);
-	const moreLabel = selected && !inChips ? selected.name : "More…";
-	return { chips, selectedId, moreLabel };
+	const moreSelected = !!selected && !inChips;
+	const moreLabel = moreSelected ? selected.name : "More…";
+	return { chips, selectedId, moreLabel, moreSelected };
 }

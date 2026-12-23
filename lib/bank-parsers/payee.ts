@@ -14,11 +14,12 @@ const NAME_STOP =
 const MASKED = /x{3,}/i;
 const IBAN_LIKE = /^[A-Z]{2}\d{2}[A-Za-z0-9]{6,}$/;
 const MAX_NAME_WORDS = 5;
+const IN_ACCOUNT = /\s+in(?:to)?\s+(?:your|the|a\/?c|account)\b/i;
 
 function readName(rest: string): string {
 	const words: string[] = [];
 	let named = 0;
-	for (const token of rest.split(/\s+/).slice(0, 10)) {
+	for (const token of rest.split(IN_ACCOUNT)[0].split(/\s+/).slice(0, 10)) {
 		if (token === "-") {
 			words.push(token);
 			continue;

@@ -8,6 +8,7 @@ import {
 	extractLabeledField,
 	FALLBACK_TITLE,
 	formatAccountTitle,
+	isCompletedMovement,
 	normalizeDate,
 	resolveDate,
 } from "./helpers";
@@ -109,7 +110,8 @@ function parseBody(email: BankEmail): ParsedBankTransaction | null {
 
 	// Without a banking noun this is not an account alert. Job ads quoting
 	// salaries and newsletters quoting prices otherwise sail through.
-	if (!BANKING_CONTEXT.test(text)) return null;
+	const banking = BANKING_CONTEXT.test(text);
+	if (!banking && !(email.userPicked && isCompletedMovement(text))) return null;
 
 	const match = extractAmountMatch(text);
 	if (!match) return null;
@@ -128,11 +130,13 @@ function parseBody(email: BankEmail): ParsedBankTransaction | null {
 	if (!date) return null;
 
 	const fee = extractFee(text);
+	const payee = describe(text);
 	return {
 		amount: match.amount,
 		date,
 		type,
-		description: payeeOf(describe(text)),
+		// Wallet texts end "NAME. Trx ID", where the name match keeps the "T".
+		description: payeeOf(banking ? payee : payee.replace(/\.\s+[A-Z]$/, "")),
 		...(fee ? { fee } : {}),
 	};
 }

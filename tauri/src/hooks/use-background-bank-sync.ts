@@ -3,13 +3,13 @@ import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { syncSmsInBackground } from "@/app/bank-transactions/sms-background-sync";
 import { plural } from "@/lib/helper";
-import { isAndroid } from "../lib/platform";
+import { bankSource } from "../lib/platform";
 
 export function useBackgroundBankSync() {
 	const navigate = useNavigate();
 
 	useEffect(() => {
-		if (!isAndroid()) return;
+		if (bankSource() !== "sms") return;
 		const syncWhenVisible = () => {
 			if (document.visibilityState !== "visible") return;
 			syncSmsInBackground()

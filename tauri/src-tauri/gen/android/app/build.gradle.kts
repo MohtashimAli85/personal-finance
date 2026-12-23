@@ -21,12 +21,18 @@ val tauriProperties = Properties().apply {
     }
 }
 
+val smsImport = System.getenv("VITE_SMS_IMPORT") == "1"
+val testApp = System.getenv("TEST_APP") == "1"
+
 android {
     compileSdk = 37
     namespace = "com.personal_finance.app"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
+        manifestPlaceholders["appLabel"] = if (testApp) "Finance Test" else "@string/app_name"
+        manifestPlaceholders["activityLabel"] = if (testApp) "Finance Test" else "@string/main_activity_title"
         applicationId = "com.personal_finance.app"
+        if (testApp) applicationIdSuffix = ".test"
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
@@ -96,6 +102,14 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
+}
+
+androidComponents {
+    onVariants { variant ->
+        if (!smsImport) {
+            variant.sources.manifests.addStaticManifestFile(file("src/no-sms/AndroidManifest.xml").absolutePath)
+        }
+    }
 }
 
 apply(from = file("tauri.build.gradle.kts"))

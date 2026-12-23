@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowUp } from "lucide-react";
-import { type KeyboardEvent, useRef } from "react";
 import FeedbackText from "@/components/feedback-text";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -9,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/tailwindcss/utils";
 import QuickAddResult from "./quick-add-result";
 import QuickAddReview from "./quick-add-review";
+import { submitOnModEnter } from "./submit-on-mod-enter";
 import type { useQuickAdd } from "./use-quick-add";
 
 type QuickAdd = ReturnType<typeof useQuickAdd>;
@@ -22,20 +22,10 @@ export default function QuickAddInput({
 	className?: string;
 	autoFocus?: boolean;
 }) {
-	const formRef = useRef<HTMLFormElement>(null);
-
-	const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-		if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-			event.preventDefault();
-			formRef.current?.requestSubmit();
-		}
-	};
-
 	const hasResult = quickAdd.added.length > 0 || quickAdd.failed.length > 0;
 
 	return (
 		<form
-			ref={formRef}
 			onSubmit={quickAdd.submit}
 			className={cn("flex flex-col gap-2", className)}
 		>
@@ -55,7 +45,7 @@ export default function QuickAddInput({
 				disabled={quickAdd.isSaving}
 				value={quickAdd.text}
 				onChange={(event) => quickAdd.setText(event.target.value)}
-				onKeyDown={onKeyDown}
+				onKeyDown={submitOnModEnter}
 				placeholder={quickAdd.placeholder}
 				aria-label="Describe the transactions"
 				maxLength={2000}
@@ -81,6 +71,7 @@ export default function QuickAddInput({
 					review={quickAdd.review}
 					saving={quickAdd.isPending}
 					onSave={quickAdd.save}
+					onRemove={quickAdd.removeDraft}
 				/>
 			)}
 			<FeedbackText feedback={quickAdd.error} />

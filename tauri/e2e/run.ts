@@ -190,11 +190,13 @@ const quickAddInput = (scope: Locator) =>
 
 async function sendQuickAdd(scope: Locator, text: string) {
 	await quickAddInput(scope).fill(text);
-	await scope.getByRole("button", { name: "Send", exact: true }).click();
+	await scope.getByRole("button", { name: /^(Send|Next)$/ }).click();
 }
 
+const SAVE_LABEL = /^Save( all( \d+)?| \d+ of \d+)?$/;
+
 async function saveQuickAdd(scope: Locator) {
-	await scope.getByRole("button", { name: /^Save \d+$/ }).click();
+	await scope.getByRole("button", { name: SAVE_LABEL }).click();
 }
 
 async function main() {
@@ -1252,10 +1254,10 @@ async function main() {
 			const popover = page.locator('[data-slot="popover-content"]');
 			await sendQuickAdd(popover, "12 qzxjunknown");
 			await popover
-				.getByRole("button", { name: "Save 0", exact: true })
+				.getByRole("button", { name: "Pick a category", exact: true })
 				.waitFor({ timeout: 60000 });
 			const saveDisabled = await popover
-				.getByRole("button", { name: "Save 0", exact: true })
+				.getByRole("button", { name: "Pick a category", exact: true })
 				.isDisabled();
 			await screenshot("quick-add-no-model.png");
 			record(
@@ -1283,7 +1285,10 @@ async function main() {
 				timeout: 60000,
 			});
 			await page.waitForFunction(
-				() => (document.body.textContent ?? "").includes("On-device AI"),
+				() => {
+					const text = document.body.textContent ?? "";
+					return text.includes("On-device AI") && text.includes("Download");
+				},
 				{ timeout: 60000 },
 			);
 			const body = (await page.locator("body").innerText()) ?? "";
@@ -1463,7 +1468,7 @@ async function main() {
 			await textarea.pressSequentially("400 dining");
 			await popover.getByRole("button", { name: "Send", exact: true }).click();
 			await popover
-				.getByRole("button", { name: "Save 2", exact: true })
+				.getByRole("button", { name: "Save all 2", exact: true })
 				.waitFor({ timeout: 60000 });
 			await saveQuickAdd(popover);
 			await page.waitForFunction(
@@ -2245,6 +2250,162 @@ async function main() {
 		} catch (error) {
 			record(
 				"Android hides Ollama or LM Studio in settings and chat",
+				false,
+				String(error),
+			);
+		}
+
+		// Scenario: Android bank page offers paste or share instead of SMS sync
+		try {
+			resetTracking();
+			const androidBankDir = fs.mkdtempSync(
+				path.join(os.tmpdir(), "pf-e2e-android-bank-"),
+			);
+			tempDirs.push(androidBankDir);
+			const androidBankContext = await chromium.launchPersistentContext(
+				androidBankDir,
+				{
+					executablePath: chromiumPath,
+					headless: true,
+					...mobileProfile,
+					userAgent:
+						"Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36",
+					args: ["--headless=new"],
+				},
+			);
+			try {
+				await androidBankContext.addInitScript(
+					suppressTours,
+					TOUR_IDS.map(tourSeenKey),
+				);
+				const androidBankPage =
+					androidBankContext.pages()[0] ?? (await androidBankContext.newPage());
+				await androidBankPage.goto(`${viteUrl}/bank-transactions`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await androidBankPage.waitForFunction(
+					() =>
+						(document.body.textContent ?? "").includes(
+							"Add from a bank message",
+						),
+					undefined,
+					{ timeout: 60000 },
+				);
+				const bankBodyText =
+					(await androidBankPage.locator("body").textContent()) ?? "";
+				const offersPasteOrShare =
+					bankBodyText.includes("Paste a message") &&
+					bankBodyText.includes("No Share button?");
+				const hasSmsSync =
+					bankBodyText.includes("Sync bank SMS") ||
+					bankBodyText.includes("Allow SMS access");
+				await androidBankPage
+					.getByRole("button", { name: "Paste a message", exact: true })
+					.click();
+				const messageBox = androidBankPage.getByPlaceholder(
+					"Paste one or more bank messages here",
+				);
+				await messageBox.waitFor({ state: "visible", timeout: 60000 });
+				const drawer = androidBankPage
+					.locator('[data-slot="drawer-content"]')
+					.first();
+				await messageBox.fill(
+					"Rs. 1,234.00 sent to ZAID TRADERS on 14-Dec-2026 via Easypaisa. Fee: Rs. 5.00 Trx ID 55667788",
+				);
+				await drawer
+					.getByRole("button", { name: "Read message", exact: true })
+					.click();
+				await drawer
+					.getByRole("heading", { name: "Check and save", exact: true })
+					.waitFor({ timeout: 60000 });
+				const save = drawer.getByRole("button", { name: SAVE_LABEL });
+				const removeFee = drawer.getByRole("button", {
+					name: "Remove Bank fee",
+					exact: true,
+				});
+				await removeFee.click({ timeout: 60000 });
+				await removeFee.waitFor({ state: "detached", timeout: 60000 });
+				const amount = await drawer.getByLabel("Amount").inputValue();
+				const showsPayee = (await drawer.textContent())?.includes(
+					"ZAID TRADERS",
+				);
+				await drawer
+					.getByRole("button", { name: "Groceries", exact: true })
+					.click();
+				await save.click();
+				await drawer.locator("output").waitFor({ timeout: 60000 });
+				const saved = await dbQuery(
+					"SELECT payment, deposit, date FROM transactions WHERE notes = 'ZAID TRADERS'",
+				);
+				const savedRow = JSON.stringify(saved);
+				const savedFee = await dbQuery(
+					"SELECT payment FROM transactions WHERE notes = 'Bank fee' AND date = '2026-12-14' AND payment = 500",
+				);
+				record(
+					"Android bank page offers paste or share instead of SMS sync",
+					offersPasteOrShare &&
+						!hasSmsSync &&
+						amount.replaceAll(",", "").startsWith("1234") &&
+						showsPayee === true &&
+						savedRow === '[[123400,null,"2026-12-14"]]' &&
+						savedFee.length === 0,
+					`offersPasteOrShare=${offersPasteOrShare} hasSmsSync=${hasSmsSync} amount=${amount} showsPayee=${showsPayee} saved=${savedRow} savedFee=${JSON.stringify(savedFee)}`,
+				);
+				await drawer
+					.getByRole("button", { name: "Add another", exact: true })
+					.click();
+				await messageBox.fill(
+					[
+						"Rs. 111.00 sent to ALI KHAN on 14-Dec-2026 via Easypaisa. Trx ID 11111111",
+						"Rs. 222.00 sent to SARA AHMED on 14-Dec-2026 via Easypaisa. Trx ID 22222222",
+						"Rs. 333.00 sent to CITY MART on 14-Dec-2026 via Easypaisa. Trx ID 33333333",
+					].join("\n"),
+				);
+				await drawer
+					.getByRole("button", { name: "Read message", exact: true })
+					.click();
+				await drawer
+					.getByText("3 payments", { exact: true })
+					.waitFor({ timeout: 60000 });
+				const missing = drawer.locator("li button", {
+					hasText: "Pick a category",
+				});
+				while ((await missing.count()) > 0) {
+					await missing.first().click();
+					await drawer
+						.getByRole("button", { name: "Groceries", exact: true })
+						.click();
+					await drawer
+						.getByRole("heading", { name: "Check and save", exact: true })
+						.waitFor({ timeout: 60000 });
+				}
+				await drawer
+					.getByRole("button", { name: "Save all", exact: true })
+					.click();
+				await drawer.locator("output").waitFor({ timeout: 60000 });
+				const savedThree = JSON.stringify(
+					await dbQuery(
+						"SELECT payment FROM transactions WHERE date = '2026-12-14' AND payment IN (11100, 22200, 33300) ORDER BY payment",
+					),
+				);
+				record(
+					"pasting 3 bank messages saves all 3",
+					savedThree === "[[11100],[22200],[33300]]",
+					savedThree,
+				);
+				await drawer.getByRole("button", { name: "Done", exact: true }).click();
+				await drawer.waitFor({ state: "hidden", timeout: 60000 });
+				await dbQuery(
+					"DELETE FROM transactions WHERE notes IN ('ZAID TRADERS', 'ALI KHAN', 'SARA AHMED', 'CITY MART') AND date = '2026-12-14'",
+					"run",
+				);
+			} finally {
+				await androidBankContext.close().catch(() => {});
+			}
+		} catch (error) {
+			record(
+				"Android bank page offers paste or share instead of SMS sync",
 				false,
 				String(error),
 			);
@@ -3616,7 +3777,7 @@ async function main() {
 			await sendQuickAdd(drawer, "12 groceries");
 			await saveQuickAdd(drawer);
 			await mobilePage.waitForFunction(
-				() => document.body.textContent?.includes("Added") ?? false,
+				() => document.body.textContent?.includes("for Groceries") ?? false,
 				{ timeout: 60000 },
 			);
 			await mobilePage.goBack();
@@ -5524,7 +5685,7 @@ async function main() {
 			}
 
 			await mobileQuickAddScenario(
-				"mobile quick-add: unmatched entry stays in textarea and review after Save",
+				"mobile quick-add: unmatched entry stays on the check screen after Save",
 				async () => {
 					await openMobileQuickAdd();
 					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
@@ -5541,14 +5702,17 @@ async function main() {
 						{ timeout: 60000 },
 					);
 					await delay(300);
-					const value = await quickAddInput(drawer).inputValue();
-					const reviewText = (await drawer.textContent()) ?? "";
-					const ok =
-						value.trim() === "pizza" && reviewText.includes("Pick category");
+					const needsAmount = await drawer
+						.getByRole("button", { name: "Enter an amount", exact: true })
+						.isDisabled();
 					await mobileScreenshot("mobile-quick-add-partial-fail.png");
+					await drawer
+						.getByRole("button", { name: "Edit text", exact: true })
+						.click();
+					const value = await quickAddInput(drawer).inputValue();
 					return {
-						ok,
-						detail: `textarea=${JSON.stringify(value)} review=${reviewText.includes("Pick category")}`,
+						ok: value.trim() === "pizza" && needsAmount,
+						detail: `textarea=${JSON.stringify(value)} needsAmount=${needsAmount}`,
 					};
 				},
 			);
@@ -5565,7 +5729,7 @@ async function main() {
 					const hasNewline = (await textarea.inputValue()).includes("\n");
 					await textarea.press("Control+Enter");
 					await drawer
-						.getByRole("button", { name: "Save 2", exact: true })
+						.getByRole("button", { name: "Save all 2", exact: true })
 						.waitFor({ timeout: 60000 });
 					await mobileScreenshot("mobile-quick-add-enter-submit.png");
 					return { ok: hasNewline, detail: `hasNewline=${hasNewline}` };
@@ -5573,7 +5737,7 @@ async function main() {
 			);
 
 			await mobileQuickAddScenario(
-				"mobile quick-add: focus survives Undo and result stays within limit",
+				"mobile quick-add: Add another after Undo returns to the focused box",
 				async () => {
 					await openMobileQuickAdd();
 					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
@@ -5593,25 +5757,23 @@ async function main() {
 						.first()
 						.click();
 					await mobilePage.waitForFunction(
-						() => {
-							const active = document.activeElement as HTMLElement | null;
-							return (
-								active?.getAttribute("aria-label") ===
-								"Describe the transactions"
-							);
-						},
+						() =>
+							!document
+								.querySelector("output")
+								?.textContent?.includes("Undo all"),
 						undefined,
 						{ timeout: 10000 },
 					);
+					await drawer
+						.getByRole("button", { name: "Add another", exact: true })
+						.click();
+					await quickAddInput(drawer).waitFor({ timeout: 10000 });
 					const focused = await mobilePage.evaluate(
 						() =>
 							document.activeElement?.getAttribute("aria-label") ===
 							"Describe the transactions",
 					);
-					const box = await output.boundingBox();
 					const viewport = mobilePage.viewportSize();
-					const withinLimit =
-						!!box && !!viewport ? box.height <= viewport.height / 3 + 2 : false;
 					const drawerBox = await drawer.boundingBox();
 					const drawerVisible =
 						!!drawerBox && !!viewport
@@ -5620,8 +5782,8 @@ async function main() {
 							: false;
 					await mobileScreenshot("mobile-quick-add-focus-undo.png");
 					return {
-						ok: focused && withinLimit && drawerVisible,
-						detail: `focused=${focused} withinLimit=${withinLimit} drawerVisible=${drawerVisible}`,
+						ok: focused && drawerVisible,
+						detail: `focused=${focused} drawerVisible=${drawerVisible}`,
 					};
 				},
 			);
@@ -6234,7 +6396,7 @@ async function main() {
 				await sendQuickAdd(drawer, "4321 groceries");
 				await saveQuickAdd(drawer);
 				await mobilePage
-					.getByText("Added 4,321 for Groceries")
+					.getByText("4,321 for Groceries")
 					.first()
 					.waitFor({ timeout: 30000 });
 				await mobilePage.keyboard.press("Escape");

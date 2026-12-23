@@ -24,11 +24,13 @@ const AccountCombobox = ({
 	placeholder = "Select an account",
 	className,
 	showTrigger = false,
+	"aria-label": ariaLabel,
 }: ComboboxProps & {
 	extraItems?: { value: string; label: string }[];
 	placeholder?: string;
 	className?: string;
 	showTrigger?: boolean;
+	"aria-label"?: string;
 }) => {
 	const accounts = useStore((state) => state.accounts);
 	const comboBtn = useRef<HTMLButtonElement>(null);
@@ -71,6 +73,7 @@ const AccountCombobox = ({
 				>
 					<ComboboxTrigger hidden ref={comboBtn} />
 					<ComboboxInput
+						aria-label={ariaLabel}
 						className={className}
 						showTrigger={showTrigger}
 						variant={variant}

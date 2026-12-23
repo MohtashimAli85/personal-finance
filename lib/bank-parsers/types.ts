@@ -4,6 +4,8 @@ export interface BankEmail {
 	body: string;
 	/** Header date, used when the body carries no transaction date. */
 	receivedAt?: string | null;
+	/** The user shared or pasted this message, so it needs no banking word. */
+	userPicked?: boolean;
 }
 
 export interface ParsedBankTransaction {

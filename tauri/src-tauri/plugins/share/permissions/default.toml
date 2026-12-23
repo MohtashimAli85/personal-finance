@@ -1,0 +1,9 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Lets the app take text shared into it from other apps and listen for new shared text."
+permissions = [
+  "allow-take-shared-text",
+  "allow-register-listener",
+  "allow-remove-listener",
+]

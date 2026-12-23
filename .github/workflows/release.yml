@@ -4,12 +4,22 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      sms:
+        description: "Android build with SMS import"
+        type: boolean
+        default: false
+      test_app:
+        description: "Separate Finance Test app"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 jobs:
   desktop:
+    if: ${{ !inputs.sms && !inputs.test_app }}
     strategy:
       fail-fast: false
       matrix:
@@ -119,6 +129,9 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    env:
+      VITE_SMS_IMPORT: ${{ inputs.sms && '1' || '' }}
+      TEST_APP: ${{ inputs.test_app && '1' || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -178,6 +191,15 @@ jobs:
           apk=$(find tauri/src-tauri/gen/android/app/build/outputs/apk -name "*release*.apk" | head -1)
           apksigner=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/apksigner | tail -1)
           "$apksigner" verify "$apk"
+          aapt2=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 | tail -1)
+          want=0
+          if [ "$VITE_SMS_IMPORT" = "1" ]; then want=1; fi
+          has=0
+          if "$aapt2" dump permissions "$apk" | grep -q "android.permission.READ_SMS"; then has=1; fi
+          if [ "$has" != "$want" ]; then
+            echo "READ_SMS in APK: $has, expected: $want (VITE_SMS_IMPORT='$VITE_SMS_IMPORT')"
+            exit 1
+          fi
           cp "$apk" "out/Personal-Finance-$version-android-arm64.apk"
       - uses: actions/upload-artifact@v7
         with:

@@ -1,4 +1,7 @@
-import { useMobileShell } from "../hooks/use-mobile-shell";
+import { useStore } from "@/context/store-context";
+import { useOpenSharedMessage } from "../hooks/use-open-shared-message";
+import { useSharedMessage } from "../hooks/use-shared-message";
+import { quickAddDock } from "../lib/quick-add-dock";
 import { MobileQuickAddDock } from "./mobile-quick-add-dock";
 import { MobileTabBar } from "./mobile-tab-bar";
 
@@ -7,18 +10,17 @@ export function MobileShell({
 }: {
 	pendingBankCount: number;
 }) {
-	const shell = useMobileShell();
+	const onboardingDone = useStore((state) => state.region.onboardingDone);
+	useSharedMessage();
+	useOpenSharedMessage(onboardingDone);
 
 	return (
 		<>
 			<MobileTabBar
-				onAdd={shell.openQuickAdd}
+				onAdd={quickAddDock.openTyped}
 				pendingBankCount={pendingBankCount}
 			/>
-			<MobileQuickAddDock
-				open={shell.quickAddOpen}
-				onOpenChange={shell.setQuickAddOpen}
-			/>
+			<MobileQuickAddDock />
 		</>
 	);
 }
