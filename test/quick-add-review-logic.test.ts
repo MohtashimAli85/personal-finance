@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+	bankMessageStage,
 	draftsWithout,
 	pickingAfterRemoval,
-	saveLabel,
+	saveState,
 	textAfterRemoval,
 	textWithoutEntry,
 } from "@/components/budget/quick-add-review-logic";
@@ -23,24 +24,41 @@ const draft = (patch: Partial<ReviewDraft> = {}): ReviewDraft => ({
 	...patch,
 });
 
-describe("saveLabel", () => {
-	it("says what is missing on the first row when nothing can be saved", () => {
-		expect(saveLabel([draft({ amount: null })], 0)).toBe("Enter an amount");
-		expect(saveLabel([draft({ amount: 0 })], 0)).toBe("Enter an amount");
-		expect(saveLabel([draft({ categoryId: null })], 0)).toBe("Pick a category");
-		expect(saveLabel([draft({ accountId: null })], 0)).toBe(
-			"Choose an account",
-		);
+describe("saveState", () => {
+	const label = (rows: ReviewDraft[]) => saveState(rows).label;
+
+	it("says what is missing when nothing can be saved", () => {
+		expect(label([draft({ amount: null })])).toBe("Enter an amount");
+		expect(label([draft({ amount: 0 })])).toBe("Enter an amount");
+		expect(label([draft({ categoryId: null })])).toBe("Pick a category");
+		expect(label([draft({ accountId: null })])).toBe("Choose an account");
+		expect(saveState([draft({ categoryId: null })]).canSave).toBe(false);
 	});
 
-	it("says Save for one row and Save all for every row", () => {
-		expect(saveLabel([draft()], 1)).toBe("Save");
-		expect(saveLabel([draft(), draft({ key: 2 })], 2)).toBe("Save all 2");
+	it("counts the typed rows that are ready", () => {
+		expect(label([draft()])).toBe("Save");
+		expect(label([draft(), draft({ key: 2 })])).toBe("Save all 2");
+		const partly = [draft(), draft({ key: 2, categoryId: null })];
+		expect(saveState(partly)).toEqual({ canSave: true, label: "Save 1 of 2" });
 	});
 
-	it("counts savable rows out of the rows shown", () => {
-		const rows = [draft(), draft({ key: 2, categoryId: null })];
-		expect(saveLabel(rows, 1)).toBe("Save 1 of 2");
+	it("never saves a bank fee without its payment", () => {
+		const payment = draft({ bankMessage: true, categoryId: null });
+		const fee = draft({ key: 2, bankMessage: true, bankFee: true });
+		expect(saveState([payment, fee])).toEqual({
+			canSave: false,
+			label: "Pick a category",
+		});
+		expect(saveState([{ ...payment, categoryId: "cat-1" }, fee])).toEqual({
+			canSave: true,
+			label: "Save",
+		});
+	});
+
+	it("names what is missing on the bank row that is not ready", () => {
+		const payment = draft({ bankMessage: true });
+		const fee = draft({ key: 2, bankMessage: true, categoryId: null });
+		expect(saveState([payment, fee]).label).toBe("Pick a category");
 	});
 });
 
@@ -104,5 +122,17 @@ describe("text after removing a bank message row", () => {
 
 	it("clears the message once no rows are left", () => {
 		expect(textAfterRemoval(message, payment, 0)).toBe("");
+	});
+});
+
+describe("bankMessageStage", () => {
+	it("checks rows while any are left, even after some were saved", () => {
+		expect(bankMessageStage(1, 0)).toBe("check");
+		expect(bankMessageStage(1, 1)).toBe("check");
+	});
+
+	it("shows the result once every row is handled, else the text box", () => {
+		expect(bankMessageStage(0, 2)).toBe("done");
+		expect(bankMessageStage(0, 0)).toBe("paste");
 	});
 });

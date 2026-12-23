@@ -3,6 +3,7 @@ import type { PointerEvent } from "react";
 import { Money } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { dayLabel } from "@/lib/date";
+import { cn } from "@/lib/tailwindcss/utils";
 import type { QuickAdded, QuickAddFailure } from "./use-quick-add";
 
 export default function QuickAddResult({
@@ -12,6 +13,7 @@ export default function QuickAddResult({
 	onUndoAll,
 	isUndoing,
 	isUndoingAll,
+	className,
 }: {
 	added: QuickAdded[];
 	failed: QuickAddFailure[];
@@ -19,19 +21,26 @@ export default function QuickAddResult({
 	onUndoAll: () => void;
 	isUndoing: (id: string) => boolean;
 	isUndoingAll: boolean;
+	className?: string;
 }) {
 	const keepFocus = (event: PointerEvent<HTMLButtonElement>) => {
 		event.preventDefault();
 	};
 
 	return (
-		<output className="flex max-h-[33vh] flex-col gap-1 overflow-y-auto overscroll-contain rounded-md bg-muted/50 px-2.5 py-2 text-sm">
+		<output
+			className={cn(
+				"flex max-h-[33vh] flex-col gap-1 overflow-y-auto overscroll-contain rounded-md bg-muted/50 px-2.5 py-2 text-sm",
+				className,
+			)}
+		>
 			{added.length > 1 && (
 				<div className="flex items-center justify-end">
 					<Button
 						type="button"
 						variant="ghost"
 						size="xs"
+						className="max-md:h-11"
 						onPointerDown={keepFocus}
 						onClick={onUndoAll}
 						disabled={isUndoingAll}
@@ -56,6 +65,7 @@ export default function QuickAddResult({
 						type="button"
 						variant="ghost"
 						size="xs"
+						className="max-md:h-11 max-md:px-3"
 						onPointerDown={keepFocus}
 						onClick={() => onUndo(entry.id)}
 						disabled={isUndoing(entry.id) || isUndoingAll}

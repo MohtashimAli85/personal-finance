@@ -6,17 +6,12 @@ import { toCents } from "@/lib/money";
 import type { QuickAddDraft } from "@/lib/quick-add/add";
 import {
 	draftsWithout,
+	isSaveable,
 	pickingAfterRemoval,
-	saveLabel,
+	saveState,
 } from "./quick-add-review-logic";
 
 export type ReviewDraft = QuickAddDraft & { picked: boolean; key: number };
-
-export const isSaveable = (draft: ReviewDraft) =>
-	draft.categoryId !== null &&
-	draft.accountId !== null &&
-	draft.amount !== null &&
-	draft.amount > 0;
 
 export function useQuickAddReview() {
 	const [drafts, setDrafts] = useState<ReviewDraft[]>([]);
@@ -71,13 +66,11 @@ export function useQuickAddReview() {
 		setPickingIndex(null);
 	};
 
-	const saveable = drafts.filter(isSaveable);
-
 	return {
 		drafts,
-		saveable,
+		saveable: drafts.filter(isSaveable),
 		unsaved: drafts.filter((draft) => !isSaveable(draft)),
-		saveLabel: saveLabel(drafts, saveable.length),
+		saveState: saveState(drafts),
 		replace: (next: ReviewDraft[]) => setDrafts(next),
 		show,
 		clear,

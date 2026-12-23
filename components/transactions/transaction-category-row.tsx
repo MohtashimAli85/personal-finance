@@ -20,7 +20,10 @@ export default function TransactionCategoryRow({
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }) {
-	const { chips, selectedId, moreLabel } = useCategoryChips(value, direction);
+	const { chips, selectedId, moreLabel, moreSelected } = useCategoryChips(
+		value,
+		direction,
+	);
 	return (
 		<>
 			<div className="flex flex-wrap gap-2">
@@ -49,7 +52,7 @@ export default function TransactionCategoryRow({
 				<Button
 					type="button"
 					size="sm"
-					variant="outline"
+					variant={moreSelected ? "default" : "outline"}
 					className="h-9 max-md:min-h-11 rounded-full px-3"
 					onClick={() => onOpenChange(true)}
 				>

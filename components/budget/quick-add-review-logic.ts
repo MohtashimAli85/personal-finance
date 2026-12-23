@@ -1,17 +1,34 @@
 import { splitQuickAddEntries } from "@/lib/quick-add/split";
 import type { ReviewDraft } from "./use-quick-add-review";
 
-export function saveLabel(drafts: ReviewDraft[], count: number) {
+export const isSaveable = (draft: ReviewDraft) =>
+	draft.categoryId !== null &&
+	draft.accountId !== null &&
+	draft.amount !== null &&
+	draft.amount > 0;
+
+export function saveState(drafts: ReviewDraft[]) {
 	const total = drafts.length;
-	if (count === 0) {
-		const first = drafts[0];
-		if (!first) return "Save";
-		if ((first.amount ?? 0) <= 0) return "Enter an amount";
-		if (first.categoryId === null) return "Pick a category";
-		return "Choose an account";
-	}
-	if (count === total) return total === 1 ? "Save" : `Save all ${count}`;
-	return `Save ${count} of ${total}`;
+	const count = drafts.filter(isSaveable).length;
+	const bankMessage = drafts.some((draft) => draft.bankMessage);
+	const canSave = bankMessage ? count === total : count > 0;
+	if (!canSave) return { canSave, label: missingLabel(drafts) };
+	if (bankMessage || total === 1) return { canSave, label: "Save" };
+	if (count === total) return { canSave, label: `Save all ${count}` };
+	return { canSave, label: `Save ${count} of ${total}` };
+}
+
+function missingLabel(drafts: ReviewDraft[]) {
+	const draft = drafts.find((item) => !isSaveable(item));
+	if (!draft) return "Save";
+	if ((draft.amount ?? 0) <= 0) return "Enter an amount";
+	if (draft.categoryId === null) return "Pick a category";
+	return "Choose an account";
+}
+
+export function bankMessageStage(drafts: number, results: number) {
+	if (drafts > 0) return "check";
+	return results > 0 ? "done" : "paste";
 }
 
 export function draftsWithout(drafts: ReviewDraft[], index: number) {

@@ -2309,11 +2309,16 @@ async function main() {
 				await messageBox.waitFor({ state: "visible", timeout: 60000 });
 				const drawer = androidBankPage
 					.locator('[data-slot="drawer-content"]')
-					.filter({ has: messageBox });
+					.first();
 				await messageBox.fill(
 					"Rs. 1,234.00 sent to ZAID TRADERS on 14-Dec-2026 via Easypaisa. Fee: Rs. 5.00 Trx ID 55667788",
 				);
-				await drawer.getByRole("button", { name: "Send", exact: true }).click();
+				await drawer
+					.getByRole("button", { name: "Read message", exact: true })
+					.click();
+				await drawer
+					.getByRole("heading", { name: "Check and save", exact: true })
+					.waitFor({ timeout: 60000 });
 				const save = drawer.getByRole("button", { name: SAVE_LABEL });
 				const removeFee = drawer.getByRole("button", {
 					name: "Remove Bank fee",
@@ -2325,15 +2330,9 @@ async function main() {
 				const showsPayee = (await drawer.textContent())?.includes(
 					"ZAID TRADERS",
 				);
-				const pick = drawer.getByRole("button", { name: "Pick category" });
-				if ((await pick.count()) > 0) {
-					await pick.click();
-					await androidBankPage
-						.locator('[data-slot="drawer-content"]')
-						.filter({ hasText: "Choose a category" })
-						.getByRole("button", { name: "Groceries", exact: true })
-						.click();
-				}
+				await drawer
+					.getByRole("button", { name: "Groceries", exact: true })
+					.click();
 				await save.click();
 				await drawer.locator("output").waitFor({ timeout: 60000 });
 				const saved = await dbQuery(
@@ -2353,6 +2352,8 @@ async function main() {
 						savedFee.length === 0,
 					`offersPasteOrShare=${offersPasteOrShare} hasSmsSync=${hasSmsSync} amount=${amount} showsPayee=${showsPayee} saved=${savedRow} savedFee=${JSON.stringify(savedFee)}`,
 				);
+				await drawer.getByRole("button", { name: "Done", exact: true }).click();
+				await drawer.waitFor({ state: "hidden", timeout: 60000 });
 				await dbQuery(
 					"DELETE FROM transactions WHERE notes = 'ZAID TRADERS'",
 					"run",

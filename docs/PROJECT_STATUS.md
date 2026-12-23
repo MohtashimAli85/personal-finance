@@ -29,8 +29,8 @@ and [tauri/README](../tauri/README.md) for the app shell, Rust side and e2e.
   user presses and holds a bank SMS, taps **Share** and picks Personal Finance
   (Android `SEND` intent in `tauri/src-tauri/gen/android/app/src/main/AndroidManifest.xml`,
   handled by `tauri/src-tauri/plugins/share`). The app opens quick add in
-  bank-message mode, showing amount, payee, category and account to check; the
-  user taps **Save**. Without a Share button, the user copies the message and
+  bank-message mode ("Check and save"), showing amount, payee, category and
+  account to check; the user taps **Save**. Without a Share button, the user copies the message and
   taps **Paste a message** on the Bank transactions page. Automatic SMS import
   still exists, behind a build switch (see Build switches).
 - **Recent work (0.3.4 to 0.3.7):** suggest bank sender emails from the
@@ -154,7 +154,8 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   N** when some are), and a row that is not ready gets **Pick category** (the
   category sheet on phones, the combobox on desktop). The button says what the
   first row is missing when nothing is ready (**Enter an amount**, **Pick a
-  category**, **Choose an account**). Each row has an **X** to remove it; a
+  category**, **Choose an account**). On phones each row is name, amount and **X**,
+  then equal account and category buttons. Each row has an **X** to remove it; a
   removed typed line leaves the text box too, and a bank message is cleared from
   it once its last row is removed. Categories match by
   name, then word aliases: built-in Pakistani words in
@@ -178,11 +179,15 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
 - Shared or pasted bank messages open in quick add's bank-message mode
   (`tauri/src/hooks/use-open-shared-message.ts`, `use-bank-message-read.ts`,
   `lib/quick-add/add.ts` with `bankMessage`). The phone parser (`lib/quick-add/bank-message.ts`,
-  `lib/bank-parsers/`) reads amount, payee and date; the review row shows the
-  amount, payee, category and account, with **Money in** for income and
-  **Already added** when the same date, amount, direction and payee is saved
-  (`components/budget/quick-add-review.tsx`). A bank fee found in the message is
-  a second row. Only the amount and payee can reach cloud AI, and only when no
+  `lib/bank-parsers/`) reads amount, payee and date. The bank screen
+  (`components/budget/bank-message-*.tsx`, roomy like Add transaction) has three
+  steps: paste and **Read message**; **Check and save** (quoted message with
+  **Edit**, payee, date, **Money in** for income, **Already added** when the
+  same date, amount, direction and payee is saved, a big amount, category chips,
+  account only with 2+ accounts, and a fixed **Save** button that
+  works only when every row shown is ready); then the result
+  with Undo, **Done** and **Add another message**. A bank fee found in the
+  message is a slim second row; tap it to pick its category. Only the amount and payee can reach cloud AI, and only when no
   category matches (`categoryFromAi` in `lib/quick-add/add.ts`). For a shared
   message, only the amount and payee go to cloud AI, never the full text.
 - The desktop header (`components/header/app-header.tsx`) is hidden on phones.

@@ -50,6 +50,7 @@ export function useQuickAdd(options?: {
 	const placeholder = `${examples.quickAddByName}\n500 petrol yesterday\n${examples.quickAdd}`;
 
 	const focusTextarea = () => {
+		if (options?.bankMessage) return;
 		requestAnimationFrame(() => textareaRef.current?.focus());
 	};
 
@@ -135,6 +136,12 @@ export function useQuickAdd(options?: {
 		setTextValue(textAfterRemoval(text, draft, remaining));
 	};
 
+	const startOver = (value: string) => {
+		setText(value);
+		setAdded([]);
+		setFailed([]);
+	};
+
 	const readBankMessage = (message: string) => {
 		setTextValue(message);
 		review.clear();
@@ -208,6 +215,7 @@ export function useQuickAdd(options?: {
 		isSaving: saving,
 		submit,
 		readBankMessage,
+		startOver,
 		removeDraft,
 		save,
 		review,
