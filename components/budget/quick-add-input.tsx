@@ -13,14 +13,18 @@ import type { useQuickAdd } from "./use-quick-add";
 
 type QuickAdd = ReturnType<typeof useQuickAdd>;
 
+const BANK_MESSAGE_PLACEHOLDER = "Paste your bank message here";
+
 export default function QuickAddInput({
 	quickAdd,
 	className,
 	autoFocus = false,
+	bankMessage = false,
 }: {
 	quickAdd: QuickAdd;
 	className?: string;
 	autoFocus?: boolean;
+	bankMessage?: boolean;
 }) {
 	const formRef = useRef<HTMLFormElement>(null);
 
@@ -56,8 +60,10 @@ export default function QuickAddInput({
 				value={quickAdd.text}
 				onChange={(event) => quickAdd.setText(event.target.value)}
 				onKeyDown={onKeyDown}
-				placeholder={quickAdd.placeholder}
-				aria-label="Describe the transactions"
+				placeholder={
+					bankMessage ? BANK_MESSAGE_PLACEHOLDER : quickAdd.placeholder
+				}
+				aria-label={bankMessage ? "Bank message" : "Describe the transactions"}
 				maxLength={2000}
 				enterKeyHint="enter"
 				rows={3}
@@ -65,7 +71,9 @@ export default function QuickAddInput({
 			/>
 			<div className="flex items-center justify-between gap-2">
 				<p className="text-xs text-muted-foreground">
-					One per line, like a quick note.
+					{bankMessage
+						? "Check the amount and payee, then tap Save."
+						: "One per line, like a quick note."}
 				</p>
 				<Button
 					type="submit"

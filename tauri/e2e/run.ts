@@ -2250,6 +2250,110 @@ async function main() {
 			);
 		}
 
+		// Scenario: Android bank page offers paste or share instead of SMS sync
+		try {
+			resetTracking();
+			const androidBankDir = fs.mkdtempSync(
+				path.join(os.tmpdir(), "pf-e2e-android-bank-"),
+			);
+			tempDirs.push(androidBankDir);
+			const androidBankContext = await chromium.launchPersistentContext(
+				androidBankDir,
+				{
+					executablePath: chromiumPath,
+					headless: true,
+					...mobileProfile,
+					userAgent:
+						"Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36",
+					args: ["--headless=new"],
+				},
+			);
+			try {
+				await androidBankContext.addInitScript(
+					suppressTours,
+					TOUR_IDS.map(tourSeenKey),
+				);
+				const androidBankPage =
+					androidBankContext.pages()[0] ?? (await androidBankContext.newPage());
+				await androidBankPage.goto(`${viteUrl}/bank-transactions`, {
+					waitUntil: "load",
+					timeout: 60000,
+				});
+				await androidBankPage.waitForFunction(
+					() =>
+						(document.body.textContent ?? "").includes(
+							"Add from a bank message",
+						),
+					undefined,
+					{ timeout: 60000 },
+				);
+				const bankBodyText =
+					(await androidBankPage.locator("body").textContent()) ?? "";
+				const offersPasteOrShare =
+					bankBodyText.includes("Paste a message") &&
+					bankBodyText.includes("No Share button?");
+				const hasSmsSync =
+					bankBodyText.includes("Sync bank SMS") ||
+					bankBodyText.includes("Allow SMS access");
+				await androidBankPage
+					.getByRole("button", { name: "Paste a message", exact: true })
+					.click();
+				const messageBox = androidBankPage.getByPlaceholder(
+					"Paste your bank message here",
+				);
+				await messageBox.waitFor({ state: "visible", timeout: 60000 });
+				const drawer = androidBankPage
+					.locator('[data-slot="drawer-content"]')
+					.filter({ has: messageBox });
+				await messageBox.fill(
+					"Rs. 1,234.00 sent to ZAID TRADERS on 14-Dec-2026 via Easypaisa. Trx ID 55667788",
+				);
+				await drawer.getByRole("button", { name: "Send", exact: true }).click();
+				const save = drawer.getByRole("button", { name: /^Save \d+$/ });
+				await save.waitFor({ timeout: 60000 });
+				const amount = await drawer.getByLabel("Amount").inputValue();
+				const showsPayee = (await drawer.textContent())?.includes(
+					"ZAID TRADERS",
+				);
+				const pick = drawer.getByRole("button", { name: "Pick category" });
+				if ((await pick.count()) > 0) {
+					await pick.click();
+					await androidBankPage
+						.locator('[data-slot="drawer-content"]')
+						.filter({ hasText: "Choose a category" })
+						.getByRole("button", { name: "Groceries", exact: true })
+						.click();
+				}
+				await save.click();
+				await drawer.locator("output").waitFor({ timeout: 60000 });
+				const saved = await dbQuery(
+					"SELECT payment, deposit, date FROM transactions WHERE notes = 'ZAID TRADERS'",
+				);
+				const savedRow = JSON.stringify(saved);
+				record(
+					"Android bank page offers paste or share instead of SMS sync",
+					offersPasteOrShare &&
+						!hasSmsSync &&
+						amount.replaceAll(",", "").startsWith("1234") &&
+						showsPayee === true &&
+						savedRow === '[[123400,null,"2026-12-14"]]',
+					`offersPasteOrShare=${offersPasteOrShare} hasSmsSync=${hasSmsSync} amount=${amount} showsPayee=${showsPayee} saved=${savedRow}`,
+				);
+				await dbQuery(
+					"DELETE FROM transactions WHERE notes = 'ZAID TRADERS'",
+					"run",
+				);
+			} finally {
+				await androidBankContext.close().catch(() => {});
+			}
+		} catch (error) {
+			record(
+				"Android bank page offers paste or share instead of SMS sync",
+				false,
+				String(error),
+			);
+		}
+
 		// Scenario: add an API key (shows "stored", the value never appears in the page) and delete it
 		try {
 			resetTracking();

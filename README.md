@@ -4,7 +4,7 @@
 [![CI](https://github.com/MohtashimAli85/personal-finance/actions/workflows/ci.yml/badge.svg)](https://github.com/MohtashimAli85/personal-finance/actions/workflows/ci.yml)
 [![Release build](https://github.com/MohtashimAli85/personal-finance/actions/workflows/release.yml/badge.svg)](https://github.com/MohtashimAli85/personal-finance/actions/workflows/release.yml)
 
-**Free, open-source budgeting app that reads your bank and Easypaisa SMS on Android (or Gmail alerts on desktop) and turns them into a budget. Your data stays on your device unless you turn on a cloud AI key.**
+**Free, open-source budgeting app that turns your bank and Easypaisa alerts into a budget: Gmail alerts on desktop, and bank messages you share or paste on Android. Your data stays on your device unless you turn on a cloud AI key.**
 
 No account, no subscription, no ads, no server. Runs on macOS, Windows, Linux and Android.
 
@@ -15,8 +15,8 @@ Read the [privacy policy](PRIVACY.md) for exactly what leaves your device.
 - Open source under MIT. Anyone can read the code.
 - There is no server and no account. The developer receives nothing.
 - Your data is in an encrypted SQLite (SQLCipher) database on your device. The key is kept in the OS keychain: macOS Keychain, Windows Credential Manager, Linux Secret Service, or Android Keystore.
-- On Android the app asks for permission to read SMS. It only uses it to find bank and wallet alerts from senders you pick, and nothing is added to your budget until you accept it. The SMS code is in [`tauri/src-tauri/plugins/sms/`](tauri/src-tauri/plugins/sms/) and parsing is in [`lib/bank-parsers/`](lib/bank-parsers/).
-- The internet is only used for features you turn on: Gmail alerts, cloud AI providers with your own API key, and downloading the on-device model. If you add a cloud AI key, the text the AI needs (alert text, or a snapshot of your budget for the coach) is sent to that provider. With the on-device model it stays on the phone.
+- On Android the app does not ask for SMS permission. You share a bank message to the app from your SMS app, or paste it, and only that message is read. Nothing is added to your budget until you accept it. Parsing is in [`lib/bank-parsers/`](lib/bank-parsers/).
+- The internet is only used for features you turn on: Gmail alerts, cloud AI providers with your own API key, and downloading the on-device model. If you add a cloud AI key, the text the AI needs (alert text, a line you typed, the amount and payee of a shared message, or a snapshot of your budget for the coach) is sent to that provider. With the on-device model it stays on the phone.
 - The APK and desktop builds are built by GitHub Actions from this repo ([`release.yml`](.github/workflows/release.yml)). They aren't signed by Apple or Microsoft, so your OS warns you on first open (see [Installing](#installing)).
 
 ## Features
@@ -27,9 +27,10 @@ Read the [privacy policy](PRIVACY.md) for exactly what leaves your device.
   overspent categories and a configurable "house spend" total.
 - **Accounts and transactions**, on-budget and off-budget, with CSV import and
   export.
-- **Bank transactions from SMS and Gmail.** Bank and wallet SMS on Android, Gmail
-  alert emails on desktop. Alerts are parsed into a review queue, and nothing
-  reaches your budget until you accept it.
+- **Bank transactions from Gmail and shared messages.** Gmail alert emails on
+  desktop are parsed into a review queue, and nothing reaches your budget until
+  you accept it. On Android, a bank or wallet SMS that you share or paste opens
+  for you to check, and is added when you tap **Save**.
 - **Pakistan support.** PKR and Rs amounts, lakh number grouping, and Easypaisa
   alerts.
 - **Savings goals** backed by budget categories, showing the monthly amount
@@ -80,7 +81,10 @@ and run it, or install the package with
 `sudo apt install ./Personal-Finance-*-linux-amd64.deb`.
 
 **Android.** Open the `.apk` on your phone and allow installs from your browser
-or file manager when asked.
+or file manager when asked. The app does not ask for SMS access. To add a bank
+message, press and hold it in your SMS app, tap **Share** and pick **Personal
+Finance**. If your SMS app has no Share button, copy the message and tap **Paste
+a message** on the Bank transactions page.
 
 ### Updating
 
@@ -157,6 +161,21 @@ Email parsing lives in `lib/bank-parsers/`. Anonymised real-world alerts in
 `lib/bank-parsers/fixtures.ts` run in the test suite; use
 `pnpm tsx scripts/check-parsers.ts` to iterate on them quickly. To add your
 bank's alerts, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Build with automatic SMS import
+
+The Android APK on the Releases page does not read SMS. To build one that
+reads bank SMS automatically (the developer's own phone), set `VITE_SMS_IMPORT=1`
+when you build:
+
+```bash
+VITE_SMS_IMPORT=1 pnpm tauri android build --apk --target aarch64
+```
+
+This build asks for SMS access. It is for the developer's own phone and a
+possible later Play Store version. Don't share it as a downloaded APK, because
+Google Play Protect blocks it. Without the variable, Android uses the share and
+paste flow.
 
 ## Releasing
 

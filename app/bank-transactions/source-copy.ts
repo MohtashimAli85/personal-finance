@@ -1,4 +1,4 @@
-export type BankSource = "gmail" | "sms";
+export type BankSource = "gmail" | "sms" | "share";
 
 export const SOURCE_COPY = {
 	gmail: {
@@ -40,6 +40,26 @@ export const SOURCE_COPY = {
 		senderHint: "Tell the app which sender your bank texts from, then sync.",
 		tourSetup: "Allow SMS access, then pick the sender your bank texts from.",
 		scanning: "Looking for bank senders in your SMS…",
+		unit: "message",
+	},
+	share: {
+		intro:
+			"Add bank transactions from the bank messages you share with this app.",
+		sheetTitle: "Bank messages",
+		sheetDescription:
+			"Bank messages are read only when you share or paste them.",
+		senderSection: "",
+		senderLabel: "Bank sender",
+		senderPlaceholder: "Sender name or number",
+		senderType: "text",
+		syncNoun: "bank messages",
+		unreadableOne: "bank message",
+		unreadableMany: "bank messages",
+		syncHint: "Share a bank message to this app to add it here.",
+		senderHint: "Share a bank message to this app to add it here.",
+		tourSetup:
+			"Press and hold a bank message, tap Share, then pick Personal Finance.",
+		scanning: "",
 		unit: "message",
 	},
 } as const;

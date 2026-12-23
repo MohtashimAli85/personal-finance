@@ -109,6 +109,17 @@ export function detectDirection(text: string): "income" | "expense" | null {
 	return null;
 }
 
+const MOVEMENT_VERB = new RegExp(
+	`${EXPENSE_VERBS.source}|${INCOME_VERBS.source}`,
+	"i",
+);
+const UNFINISHED =
+	/\b(?:is due|due (?:date|on|by)|payable|will be (?:debited|deducted|charged)|failed|unsuccessful|could not|insufficient)\b/i;
+
+// Without a banking word, bill reminders and failed payments read like alerts.
+export const isCompletedMovement = (text: string) =>
+	MOVEMENT_VERB.test(text) && !UNFINISHED.test(text);
+
 // How far from the amount a debit/credit word may sit and still be describing
 // it. Real alerts put them in the same sentence ("PKR 640.00 sent from your
 // account"); a newsletter quoting a salary range and using the word "paid"

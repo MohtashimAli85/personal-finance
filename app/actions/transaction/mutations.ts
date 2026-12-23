@@ -83,13 +83,23 @@ export const createTransaction = serverAction(
 	},
 );
 
-export const previewQuickAdd = serverAction(
-	z.string().trim().min(1, "Type an amount and a category.").max(2000),
-	async (text) => ({
-		success: true,
-		payload: { drafts: await draftQuickAdd(text, { pickCategory }) },
-	}),
-);
+const quickAddText = z
+	.string()
+	.trim()
+	.min(1, "Type an amount and a category.")
+	.max(2000);
+
+export const previewQuickAdd = serverAction(quickAddText, async (text) => ({
+	success: true,
+	payload: { drafts: await draftQuickAdd(text, { pickCategory }) },
+}));
+
+export const previewBankMessage = serverAction(quickAddText, async (text) => ({
+	success: true,
+	payload: {
+		drafts: await draftQuickAdd(text, { pickCategory, bankMessage: true }),
+	},
+}));
 
 export const saveQuickAdd = serverAction(
 	z.object({
@@ -101,6 +111,9 @@ export const saveQuickAdd = serverAction(
 					accountId: optionalId,
 					amount: z.number().int().positive().nullish(),
 					learn: z.boolean(),
+					bankMessage: z.boolean().optional(),
+					bankFee: z.boolean().optional(),
+					date: dateKey.optional(),
 				}),
 			)
 			.min(1)

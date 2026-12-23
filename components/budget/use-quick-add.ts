@@ -2,6 +2,7 @@
 
 import { type FormEvent, type RefObject, useRef, useState } from "react";
 import {
+	previewBankMessage,
 	previewQuickAdd,
 	saveQuickAdd,
 } from "@/app/actions/transaction/mutations";
@@ -29,6 +30,7 @@ const errorText = (error: unknown, fallback: string) =>
 export function useQuickAdd(options?: {
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
+	bankMessage?: boolean;
 }) {
 	const [internalOpen, setInternalOpen] = useState(false);
 	const open = options?.open ?? internalOpen;
@@ -70,6 +72,7 @@ export function useQuickAdd(options?: {
 		if (options?.onOpenChange) options.onOpenChange(value);
 		else setInternalOpen(value);
 		if (!value) {
+			if (options?.bankMessage) setTextValue("");
 			previewRunRef.current += 1;
 			saveRunRef.current += 1;
 			clear();
@@ -81,9 +84,7 @@ export function useQuickAdd(options?: {
 		}
 	};
 
-	const submit = (event: FormEvent) => {
-		event.preventDefault();
-		if (!text.trim() || previewing || saving) return;
+	const preview = (value: string, bankMessage: boolean) => {
 		clear();
 		setAdded([]);
 		setFailed([]);
@@ -91,7 +92,9 @@ export function useQuickAdd(options?: {
 		setPreviewing(true);
 		void (async () => {
 			try {
-				const result = await previewQuickAdd(text);
+				const result = bankMessage
+					? await previewBankMessage(value)
+					: await previewQuickAdd(value);
 				if (previewRunRef.current !== runId) return;
 				if (result.success) {
 					const payload = result.payload as unknown as {
@@ -117,6 +120,18 @@ export function useQuickAdd(options?: {
 		})();
 	};
 
+	const submit = (event: FormEvent) => {
+		event.preventDefault();
+		if (!text.trim() || previewing || saving) return;
+		preview(text, options?.bankMessage ?? false);
+	};
+
+	const readBankMessage = (message: string) => {
+		setTextValue(message);
+		review.clear();
+		preview(message, true);
+	};
+
 	const save = () => {
 		const { saveable, unsaved } = review;
 		if (saveable.length === 0 || previewing || saving) return;
@@ -126,6 +141,9 @@ export function useQuickAdd(options?: {
 			accountId: draft.accountId,
 			amount: draft.amount,
 			learn: draft.picked,
+			bankMessage: draft.bankMessage,
+			bankFee: draft.bankFee,
+			date: draft.date,
 		}));
 		const runId = ++saveRunRef.current;
 		setSaving(true);
@@ -142,7 +160,13 @@ export function useQuickAdd(options?: {
 					setAdded(payload.added);
 					setFailed(payload.failed);
 					review.replace(unsaved);
-					setTextValue(unsaved.map((draft) => draft.text).join("\n"));
+					// A bank message can hold a saved row too, so Send must not draft it again.
+					setTextValue(
+						unsaved
+							.filter((draft) => !draft.bankMessage)
+							.map((draft) => draft.text)
+							.join("\n"),
+					);
 					focusTextarea();
 				} else {
 					setFeedback({
@@ -174,6 +198,7 @@ export function useQuickAdd(options?: {
 		isPending: previewing || saving,
 		isSaving: saving,
 		submit,
+		readBankMessage,
 		save,
 		review,
 		added,

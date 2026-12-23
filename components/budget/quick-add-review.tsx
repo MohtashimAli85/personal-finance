@@ -92,6 +92,10 @@ function DraftRow({
 			</div>
 			<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
 				<span>{dayLabel(draft.date)}</span>
+				{draft.income && <span>Money in</span>}
+				{draft.alreadyAdded && (
+					<span className="text-warning">Already added</span>
+				)}
 				<AccountCombobox
 					value={draft.accountId ?? undefined}
 					label={draft.accountName ?? undefined}

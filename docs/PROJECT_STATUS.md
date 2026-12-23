@@ -3,7 +3,7 @@
 Read this first. It says where the project is, so a new session doesn't need to
 explore the codebase again. Update it when a feature ships or a plan changes.
 
-Last updated: 2026-12-22 (v0.1.0). Privacy policy: [PRIVACY](../PRIVACY.md).
+Last updated: 2026-12-23 (v0.1.0). Privacy policy: [PRIVACY](../PRIVACY.md).
 
 ## What it is
 
@@ -24,6 +24,15 @@ and [tauri/README](../tauri/README.md) for the app shell, Rust side and e2e.
 - **Page cache (Tauri):** dashboard, budget, transactions and goals reopen
   from an in-memory cache (`tauri/src/lib/page-cache.ts`) until any database
   write or revalidate clears it. The loading bar is grey and appears after 500 ms.
+- **Android bank messages (share):** the APK from GitHub does not ask for SMS
+  access, because Google Play Protect blocks a shared APK that does. Instead the
+  user presses and holds a bank SMS, taps **Share** and picks Personal Finance
+  (Android `SEND` intent in `tauri/src-tauri/gen/android/app/src/main/AndroidManifest.xml`,
+  handled by `tauri/src-tauri/plugins/share`). The app opens quick add in
+  bank-message mode, showing amount, payee, category and account to check; the
+  user taps **Save**. Without a Share button, the user copies the message and
+  taps **Paste a message** on the Bank transactions page. Automatic SMS import
+  still exists, behind a build switch (see Build switches).
 - **Recent work (0.3.4 to 0.3.7):** suggest bank sender emails from the
   connected Gmail, cache those suggestions and refresh them in the background,
   and show a skeleton while scanning. Mobile onboarding shipped in 0.3.7 on
@@ -77,7 +86,7 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   from `countPendingBankTransactions` (`lib/bank-transaction.ts`).
 - Dashboard shows "N bank transactions to review" under the net worth card when
   imports are waiting (count in `lib/views/dashboard.ts`).
-- Background SMS sync (Android): on app launch and when the app returns to the
+- Background SMS sync (Android builds with `VITE_SMS_IMPORT=1` only): on app launch and when the app returns to the
   foreground, `tauri/src/hooks/use-background-bank-sync.ts` runs the bank SMS
   sync quietly if SMS permission is already granted, a sender is enabled and the
   last sync is over 5 minutes old. It never asks for permission. It toasts only
@@ -95,7 +104,7 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   `lib/privacy-policy.ts`), then Erase all data, which opens its confirmation
   dialog directly and lands on the dashboard. Old `/settings/region`, `house`,
   `tips` and `erase` links show More. Desktop still calls it Settings.
-- Bank transactions on Android read bank SMS instead of Gmail. Senders are
+- Bank transactions on Android read bank SMS instead of Gmail only in builds with `VITE_SMS_IMPORT=1`. Other Android builds show the share screen (`tauri/src/components/bank-share-client.tsx`, chosen in `bank-transactions-page.tsx` by `bankSource()`): three steps, a **Paste a message** button, then the pending review list and history. Senders are
   SMS senders (`app/bank-transactions/source-copy.ts`), suggestions come from
   the last 90 days of SMS, and an AI setup prompt shows until a key or the
   on-device model is set up. Sync imports with the regex parsers at once; the
@@ -161,6 +170,16 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   With no accounts the drawer shows "Add an account first" instead of the
   input. Its Add account button closes the drawer, then opens the account sheet
   (mounted outside the drawer, `use-dock-add-account.ts`), so the two never nest.
+- Shared or pasted bank messages open in quick add's bank-message mode
+  (`tauri/src/hooks/use-open-shared-message.ts`, `use-bank-message-read.ts`,
+  `lib/quick-add/add.ts` with `bankMessage`). The phone parser (`lib/quick-add/bank-message.ts`,
+  `lib/bank-parsers/`) reads amount, payee and date; the review row shows the
+  amount, payee, category and account, with **Money in** for income and
+  **Already added** when the same date, amount, direction and payee is saved
+  (`components/budget/quick-add-review.tsx`). A bank fee found in the message is
+  a second row. Only the amount and payee can reach cloud AI, and only when no
+  category matches (`categoryFromAi` in `lib/quick-add/add.ts`). For a shared
+  message, only the amount and payee go to cloud AI, never the full text.
 - The desktop header (`components/header/app-header.tsx`) is hidden on phones.
   Each screen shows its own title through `components/page-header.tsx`.
 - Android back button: `tauri/src/lib/back-stack.ts`, plus `useBackClose` for
@@ -277,6 +296,28 @@ installed app's folder, Keychain service `com.personal-finance.dev`, and the
 window title "Personal Finance (Dev)". On first launch with no accounts it
 writes PKR sample data once (`tauri/src/dev/seed-sample-data.ts`). Deleting the
 `com.personal-finance.dev` folder resets dev. Details are in `tauri/README.md`.
+
+## Build switches
+
+Two environment variables, read at build time, change the Android build:
+
+- `VITE_SMS_IMPORT=1` turns on automatic bank SMS import. The web side reads it in
+  `tauri/src/lib/platform.ts` (`bankSource()` returns `sms`, else `share` on
+  Android; desktop uses `gmail`). The Gradle script
+  (`tauri/src-tauri/gen/android/app/build.gradle.kts`) keeps `READ_SMS` only with
+  it; otherwise `src/no-sms/AndroidManifest.xml` removes it. The release workflow
+  fails if the APK's `READ_SMS` does not match the setting.
+- `TEST_APP=1` builds "Finance Test" (label set in the Gradle script, application
+  id suffix `.test`, so `com.personal_finance.app.test`), which installs beside
+  the real app for testing.
+
+Why: Google Play Protect blocks a shared APK that asks for `READ_SMS`, so the
+GitHub APK uses share and paste. The owner's phone is built with
+`VITE_SMS_IMPORT=1`. The git tag `sms-import-full` marks the last version where
+SMS import was always on.
+
+The manual **Release** workflow has `sms` and `test_app` inputs that set the same
+two variables. The desktop job is skipped when either is ticked.
 
 ## Tests
 

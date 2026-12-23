@@ -11,26 +11,29 @@ import {
 } from "@/components/ui/drawer";
 import { useHasAccounts } from "@/hooks/use-has-accounts";
 import { useBackClose } from "../hooks/use-back-close";
+import { useBankMessageRead } from "../hooks/use-bank-message-read";
 import { useDockAddAccount } from "../hooks/use-dock-add-account";
 import { useVisibleViewport } from "../hooks/use-visible-viewport";
+import { quickAddDock, useQuickAddDock } from "../lib/quick-add-dock";
 
-export function MobileQuickAddDock({
-	open,
-	onOpenChange,
-}: {
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
-}) {
-	const quickAdd = useQuickAdd({ open, onOpenChange });
+export function MobileQuickAddDock() {
+	const dock = useQuickAddDock();
+	const quickAdd = useQuickAdd({
+		open: dock.open,
+		onOpenChange: quickAddDock.setOpen,
+		bankMessage: dock.bankMessage,
+	});
 	const viewport = useVisibleViewport();
 	const hasAccounts = useHasAccounts();
+	const readingShared = dock.bankMessage && dock.sharedText !== null;
 	const addAccount = useDockAddAccount(() => quickAdd.setOpen(false));
-	useBackClose(open, () => quickAdd.setOpen(false));
+	useBackClose(dock.open, () => quickAdd.setOpen(false));
+	useBankMessageRead(quickAdd, hasAccounts);
 
 	return (
 		<>
 			<Drawer
-				open={open}
+				open={dock.open}
 				onOpenChange={quickAdd.setOpen}
 				repositionInputs={false}
 			>
@@ -40,11 +43,19 @@ export function MobileQuickAddDock({
 				>
 					<DrawerHeader className="sr-only">
 						<DrawerTitle>Quick add</DrawerTitle>
-						<DrawerDescription>Describe the transactions</DrawerDescription>
+						<DrawerDescription>
+							{dock.bankMessage
+								? "Check the bank message"
+								: "Describe the transactions"}
+						</DrawerDescription>
 					</DrawerHeader>
 					<div className="overflow-y-auto px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
 						{hasAccounts ? (
-							<QuickAddInput quickAdd={quickAdd} autoFocus />
+							<QuickAddInput
+								quickAdd={quickAdd}
+								autoFocus={!readingShared}
+								bankMessage={dock.bankMessage}
+							/>
 						) : (
 							<NoAccountEmpty onAddAccount={addAccount.openAddAccount} />
 						)}
