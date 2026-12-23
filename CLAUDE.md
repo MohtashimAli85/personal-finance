@@ -72,7 +72,7 @@ number|color">`, `<select>`, `<dialog>`). Dates and months use `Calendar`
 
 # Model selection
 
-Delegate all coding work, and any other execution work, to subagents (Agent tool) with `model: "haiku"`. Pick the effort yourself based on task size:
+Delegate all coding work, and any other execution work, to subagents (Agent tool). Use `model: "haiku"` by default and pick its effort yourself based on task size:
 
 | Task size | Examples                                                                          | Effort                                                |
 | --------- | --------------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -80,7 +80,10 @@ Delegate all coding work, and any other execution work, to subagents (Agent tool
 | Medium    | New component, bug fix across a few files, refactor a feature, add a route/action | `medium`                                              |
 | Large     | Multi-feature changes, architecture refactors, tricky bugs, wide-reaching edits   | `high`, split into smaller, precise tasks             |
 
-- Only ever use `haiku`. Never use `sonnet`, `opus`, `fable`, or any other model.
+- When a task needs something special that Haiku is likely to get wrong (tricky
+  bugs, native Android code, risky money or data changes), use
+  `model: "sonnet"` (Sonnet 5.6), always with `effort: "medium"`.
+- Never use `opus`, `fable`, or any other model.
 - If unsure between two sizes, pick the larger one.
 
 # Git commits
