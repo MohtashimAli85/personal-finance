@@ -2315,13 +2315,12 @@ async function main() {
 				);
 				await drawer.getByRole("button", { name: "Send", exact: true }).click();
 				const save = drawer.getByRole("button", { name: SAVE_LABEL });
-				await save.waitFor({ timeout: 60000 });
-				await drawer
-					.getByRole("button", { name: "Remove Bank fee", exact: true })
-					.click();
-				await drawer
-					.getByRole("button", { name: "Save", exact: true })
-					.waitFor({ timeout: 60000 });
+				const removeFee = drawer.getByRole("button", {
+					name: "Remove Bank fee",
+					exact: true,
+				});
+				await removeFee.click({ timeout: 60000 });
+				await removeFee.waitFor({ state: "detached", timeout: 60000 });
 				const amount = await drawer.getByLabel("Amount").inputValue();
 				const showsPayee = (await drawer.textContent())?.includes(
 					"ZAID TRADERS",
