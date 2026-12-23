@@ -1,9 +1,6 @@
-import type { LanguageModelV4 } from "@ai-sdk/provider";
-import { generateText, Output } from "ai";
 import { z } from "zod";
 import { isDateKey } from "@/lib/date";
 import { resolveDate } from "./helpers";
-import { parseBankEmail } from "./index";
 import type { BankEmail, ParsedBankTransaction } from "./types";
 
 // Every field is required and nullable so the schema also satisfies providers
@@ -44,25 +41,6 @@ export const emailPrompt = (email: BankEmail) =>
 		"",
 		email.body.slice(0, MAX_BODY_CHARS),
 	].join("\n");
-
-// Messages the on-device parser already rules out (OTPs, login alerts, promos)
-// never leave the phone; the model is only asked about bank messages.
-export async function extractWithAi(
-	email: BankEmail,
-	model: LanguageModelV4,
-): Promise<ParsedBankTransaction | null> {
-	if (parseBankEmail(email).failure === "not-a-transaction") return null;
-	const { output } = await generateText({
-		model,
-		instructions: INSTRUCTIONS,
-		prompt: emailPrompt(email),
-		output: Output.object({ schema: extractionSchema }),
-		reasoning: "low",
-		maxRetries: 0,
-		abortSignal: AbortSignal.timeout(20_000),
-	});
-	return toTransaction(output, email);
-}
 
 export function toTransaction(
 	extracted: z.infer<typeof extractionSchema>,

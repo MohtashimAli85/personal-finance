@@ -1,8 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { createFallbackModel } from "@/lib/ai/fallback";
-import { availableModels } from "@/lib/ai/models";
 import type { BankEmail, ParsedBankTransaction } from "@/lib/bank-email-parse";
-import { emailPrompt, extractWithAi } from "@/lib/bank-parsers/ai";
+import { emailPrompt } from "@/lib/bank-parsers/ai";
 import {
 	LOCAL_EXTRACT_INSTRUCTIONS,
 	LOCAL_EXTRACT_SCHEMA,
@@ -21,11 +19,9 @@ const LOCAL_SCHEMA = {
 };
 
 export async function chooseExtractor(): Promise<Extractor | null> {
-	const models = await availableModels();
-	if (models.length > 0) {
-		const model = createFallbackModel(models);
-		return { extract: (email) => extractWithAi(email, model), concurrency: 4 };
-	}
+	const { cloudExtractor } = await import("@/lib/bank-ai-cloud");
+	const cloud = await cloudExtractor();
+	if (cloud) return cloud;
 	const modelId = await readyLocalModelId();
 	if (!modelId) return null;
 	return {

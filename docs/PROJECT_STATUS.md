@@ -24,6 +24,11 @@ and [tauri/README](../tauri/README.md) for the app shell, Rust side and e2e.
 - **Page cache (Tauri):** dashboard, budget, transactions and goals reopen
   from an in-memory cache (`tauri/src/lib/page-cache.ts`) until any database
   write or revalidate clears it. The loading bar is grey and appears after 500 ms.
+- **Fast start (Tauri):** the database opens on its own thread while the page
+  loads, and every command waits for it (`Opening` in `tauri/src-tauri/src/lib.rs`).
+  A normal launch writes nothing to the database. Startup code ships as one file
+  (`codeSplitting` in `tauri/vite.config.ts`); keep the AI SDK, recharts and
+  driver.js behind `import()`, so they load only when used.
 - **Android bank messages (share):** the APK from GitHub does not ask for SMS
   access, because Google Play Protect blocks a shared APK that does. Instead the
   user presses and holds a bank SMS, taps **Share** and picks Personal Finance

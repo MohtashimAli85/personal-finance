@@ -1,3 +1,4 @@
+import "../tour.css";
 import { type Driver, driver } from "driver.js";
 import type { RegionExamples } from "@/lib/region";
 import { markTourSeen } from "@/lib/tours/seen";
