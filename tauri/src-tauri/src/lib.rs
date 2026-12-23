@@ -5,7 +5,9 @@ mod profile;
 
 use db::{DbHandle, KeySource, Method};
 use llm::LlmState;
-use std::path::Path;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tauri::Manager;
 
@@ -23,27 +25,83 @@ struct DevBenchConfigPayload {
     output_path: Option<String>,
 }
 
-#[derive(Clone)]
-enum DatabaseState {
-    Ready(DbHandle),
-    Unavailable(String),
+struct Opening<T>(Arc<OnceLock<Result<T, String>>>);
+
+type DatabaseState = Opening<DbHandle>;
+
+impl<T> Clone for Opening<T> {
+    fn clone(&self) -> Self {
+        Opening(self.0.clone())
+    }
 }
 
-impl DatabaseState {
-    fn handle(&self) -> Result<DbHandle, String> {
-        match self {
-            DatabaseState::Ready(db) => Ok(db.clone()),
-            DatabaseState::Unavailable(message) => Err(message.clone()),
+impl<T: Clone + Send + Sync + 'static> Opening<T> {
+    fn start(open: impl FnOnce() -> Result<T, String> + Send + 'static) -> Self {
+        let cell = Arc::new(OnceLock::new());
+        let opened = cell.clone();
+        let spawned = std::thread::Builder::new()
+            .name("db-open".to_string())
+            .spawn(move || {
+                let result = catch_unwind(AssertUnwindSafe(open)).unwrap_or_else(|_| {
+                    Err("the database could not be opened: unexpected error".to_string())
+                });
+                let _ = opened.set(result);
+            });
+        if let Err(error) = spawned {
+            let _ = cell.set(Err(format!(
+                "failed to start opening the database: {error}"
+            )));
         }
+        Opening(cell)
     }
+
+    fn wait(&self) -> Result<T, String> {
+        self.0.wait().clone()
+    }
+}
+
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+async fn with_db<T: Send + 'static>(
+    state: tauri::State<'_, DatabaseState>,
+    work: impl FnOnce(DbHandle) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let state = state.inner().clone();
+    blocking(move || work(state.wait()?)).await
+}
+
+// The secure store is set up by the opening thread, so wait for it even if opening failed.
+async fn with_secrets<T: Send + 'static>(
+    state: tauri::State<'_, DatabaseState>,
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let _ = state.wait();
+        work()
+    })
+    .await
+}
+
+fn check_passphrase(passphrase: &str) -> Result<(), String> {
+    if passphrase.chars().count() < db::backup::PASSPHRASE_MIN_LEN {
+        return Err(format!(
+            "passphrase must be at least {} characters",
+            db::backup::PASSPHRASE_MIN_LEN
+        ));
+    }
+    Ok(())
 }
 
 #[tauri::command]
 async fn db_begin(db: tauri::State<'_, DatabaseState>) -> Result<u64, String> {
-    let db = db.inner().handle()?;
-    tauri::async_runtime::spawn_blocking(move || db.begin())
-        .await
-        .map_err(|error| error.to_string())?
+    with_db(db, |db| db.begin()).await
 }
 
 #[tauri::command]
@@ -54,26 +112,17 @@ async fn db_exec(
     method: Method,
     tx_id: Option<u64>,
 ) -> Result<db::ExecResult, String> {
-    let db = db.inner().handle()?;
-    tauri::async_runtime::spawn_blocking(move || db.exec(sql, params, method, tx_id))
-        .await
-        .map_err(|error| error.to_string())?
+    with_db(db, move |db| db.exec(sql, params, method, tx_id)).await
 }
 
 #[tauri::command]
 async fn db_commit(db: tauri::State<'_, DatabaseState>, tx_id: u64) -> Result<(), String> {
-    let db = db.inner().handle()?;
-    tauri::async_runtime::spawn_blocking(move || db.commit(tx_id))
-        .await
-        .map_err(|error| error.to_string())?
+    with_db(db, move |db| db.commit(tx_id)).await
 }
 
 #[tauri::command]
 async fn db_rollback(db: tauri::State<'_, DatabaseState>, tx_id: u64) -> Result<(), String> {
-    let db = db.inner().handle()?;
-    tauri::async_runtime::spawn_blocking(move || db.rollback(tx_id))
-        .await
-        .map_err(|error| error.to_string())?
+    with_db(db, move |db| db.rollback(tx_id)).await
 }
 
 #[tauri::command]
@@ -82,11 +131,10 @@ async fn db_import(
     source_path: String,
     replace: bool,
 ) -> Result<db::import::ImportResult, String> {
-    let db = db.inner().handle()?;
-    let source_path = std::path::PathBuf::from(source_path);
-    tauri::async_runtime::spawn_blocking(move || db.import(source_path, None, replace))
-        .await
-        .map_err(|error| error.to_string())?
+    with_db(db, move |db| {
+        db.import(PathBuf::from(source_path), None, replace)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -94,11 +142,10 @@ async fn db_import_plan(
     db: tauri::State<'_, DatabaseState>,
     source_path: String,
 ) -> Result<db::import::ImportPlan, String> {
-    let db = db.inner().handle()?;
-    let source_path = std::path::PathBuf::from(source_path);
-    tauri::async_runtime::spawn_blocking(move || db.import_plan(source_path, None))
-        .await
-        .map_err(|error| error.to_string())?
+    with_db(db, move |db| {
+        db.import_plan(PathBuf::from(source_path), None)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -107,11 +154,10 @@ async fn db_backup(
     dest_path: String,
     passphrase: String,
 ) -> Result<(), String> {
-    let db = db.inner().handle()?;
-    let dest_path = std::path::PathBuf::from(dest_path);
-    tauri::async_runtime::spawn_blocking(move || db.backup(dest_path, passphrase))
-        .await
-        .map_err(|error| error.to_string())?
+    with_db(db, move |db| {
+        db.backup(PathBuf::from(dest_path), passphrase)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -120,19 +166,11 @@ async fn db_restore_plan(
     source_path: String,
     passphrase: String,
 ) -> Result<db::import::ImportPlan, String> {
-    let db = db.inner().handle()?;
-    let source_path = std::path::PathBuf::from(source_path);
-    tauri::async_runtime::spawn_blocking(move || {
-        if passphrase.chars().count() < db::backup::PASSPHRASE_MIN_LEN {
-            return Err(format!(
-                "passphrase must be at least {} characters",
-                db::backup::PASSPHRASE_MIN_LEN
-            ));
-        }
-        db.import_plan(source_path, Some(passphrase))
+    with_db(db, move |db| {
+        check_passphrase(&passphrase)?;
+        db.import_plan(PathBuf::from(source_path), Some(passphrase))
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -141,27 +179,16 @@ async fn db_restore(
     source_path: String,
     passphrase: String,
 ) -> Result<db::import::ImportResult, String> {
-    let db = db.inner().handle()?;
-    let source_path = std::path::PathBuf::from(source_path);
-    tauri::async_runtime::spawn_blocking(move || {
-        if passphrase.chars().count() < db::backup::PASSPHRASE_MIN_LEN {
-            return Err(format!(
-                "passphrase must be at least {} characters",
-                db::backup::PASSPHRASE_MIN_LEN
-            ));
-        }
-        db.import(source_path, Some(passphrase), true)
+    with_db(db, move |db| {
+        check_passphrase(&passphrase)?;
+        db.import(PathBuf::from(source_path), Some(passphrase), true)
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
 async fn db_erase_all(db: tauri::State<'_, DatabaseState>, confirm: String) -> Result<(), String> {
-    let db = db.inner().handle()?;
-    tauri::async_runtime::spawn_blocking(move || db.erase_all(confirm))
-        .await
-        .map_err(|error| error.to_string())?
+    with_db(db, move |db| db.erase_all(confirm)).await
 }
 
 #[cfg(debug_assertions)]
@@ -201,29 +228,30 @@ fn dev_sample_data_allowed() -> bool {
 }
 
 #[tauri::command]
-fn db_status(db: tauri::State<'_, DatabaseState>) -> Result<db::DbStatus, String> {
-    Ok(db.inner().handle()?.status())
+async fn db_status(db: tauri::State<'_, DatabaseState>) -> Result<db::DbStatus, String> {
+    with_db(db, |db| Ok(db.status())).await
 }
 
 #[tauri::command]
-async fn secret_get(name: String) -> Result<Option<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || db::secret_get(&name))
-        .await
-        .map_err(|error| error.to_string())?
+async fn secret_get(
+    db: tauri::State<'_, DatabaseState>,
+    name: String,
+) -> Result<Option<String>, String> {
+    with_secrets(db, move || db::secret_get(&name)).await
 }
 
 #[tauri::command]
-async fn secret_set(name: String, value: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || db::secret_set(&name, &value))
-        .await
-        .map_err(|error| error.to_string())?
+async fn secret_set(
+    db: tauri::State<'_, DatabaseState>,
+    name: String,
+    value: String,
+) -> Result<(), String> {
+    with_secrets(db, move || db::secret_set(&name, &value)).await
 }
 
 #[tauri::command]
-async fn secret_delete(name: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || db::secret_delete(&name))
-        .await
-        .map_err(|error| error.to_string())?
+async fn secret_delete(db: tauri::State<'_, DatabaseState>, name: String) -> Result<(), String> {
+    with_secrets(db, move || db::secret_delete(&name)).await
 }
 
 #[tauri::command]
@@ -377,16 +405,10 @@ pub fn run() {
                 .app_data_dir()
                 .map(profile::data_dir)
                 .map_err(|error| format!("failed to resolve app data directory: {error}"));
-            app.manage(
-                match directory
-                    .as_deref()
-                    .map_err(Clone::clone)
-                    .and_then(open_database)
-                {
-                    Ok(database) => DatabaseState::Ready(database),
-                    Err(message) => DatabaseState::Unavailable(message),
-                },
-            );
+            let database_directory = directory.clone();
+            app.manage(DatabaseState::start(move || {
+                open_database(&database_directory?)
+            }));
             let models_dir = directory
                 .unwrap_or_else(|_| std::env::temp_dir())
                 .join("models");
@@ -404,7 +426,7 @@ pub fn run() {
                 };
                 app.manage(bench);
             }
-            // Last, because the page can call commands while setup is still running.
+            // Last: the page calls commands right away, so their state must already be managed.
             for config in &app.config().app.windows {
                 tauri::WebviewWindowBuilder::from_config(app.handle(), config)?.build()?;
             }
@@ -477,6 +499,51 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    use super::Opening;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    fn wait_in_background(opening: &Opening<u8>) -> mpsc::Receiver<Result<u8, String>> {
+        let opening = opening.clone();
+        let (sender, receiver) = mpsc::channel();
+        std::thread::spawn(move || sender.send(opening.wait()));
+        receiver
+    }
+
+    fn receive(receiver: &mpsc::Receiver<Result<u8, String>>) -> Result<u8, String> {
+        receiver.recv_timeout(Duration::from_secs(5)).unwrap()
+    }
+
+    #[test]
+    fn waiter_gets_the_result_once_opening_finishes() {
+        let (finish, finished) = mpsc::channel::<()>();
+        let opening = Opening::start(move || {
+            finished.recv().unwrap();
+            Ok(7)
+        });
+        let waiter = wait_in_background(&opening);
+        assert!(waiter.recv_timeout(Duration::from_millis(50)).is_err());
+        finish.send(()).unwrap();
+        assert_eq!(receive(&waiter), Ok(7));
+        assert_eq!(opening.wait(), Ok(7));
+    }
+
+    #[test]
+    fn every_waiter_gets_the_opening_error() {
+        let opening = Opening::<u8>::start(|| Err("locked".to_string()));
+        let waiters = [wait_in_background(&opening), wait_in_background(&opening)];
+        for waiter in &waiters {
+            assert_eq!(receive(waiter), Err("locked".to_string()));
+        }
+    }
+
+    #[test]
+    fn panicking_open_gives_an_error_instead_of_hanging() {
+        let opening = Opening::<u8>::start(|| panic!("boom"));
+        let error = receive(&wait_in_background(&opening)).unwrap_err();
+        assert!(error.contains("could not be opened"));
+    }
+
     #[test]
     fn windows_wait_for_setup() {
         let config: serde_json::Value =
