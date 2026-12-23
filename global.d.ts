@@ -27,6 +27,9 @@ declare global {
 		account_name: string | null;
 		category_name: string | null;
 		counterpart_account_name: string | null;
+		account_type: Account["account_type"] | null;
+		counterpart_account_type: Account["account_type"] | null;
+		counterpart_category_id: string | null;
 	}
 	interface ActionState {
 		success: boolean;
@@ -57,6 +60,8 @@ declare global {
 		hidden: boolean;
 		budgeted: number;
 		spent: number;
+		/** The part of spent that is transfers, not spending. */
+		moved: number;
 		balance: number;
 		carryover: boolean;
 		in_use: boolean;
@@ -81,13 +86,17 @@ declare global {
 	}
 
 	/** Actual's envelope budget for one month, integer cents.
-	 * toBudget = availableFunds + lastMonthOverspent - budgeted - buffered. */
+	 *
+	 * toBudget = availableFunds + lastMonthOverspent + trackOnlyTransfers
+	 * - budgeted - buffered. */
 	interface BudgetView {
 		month: string;
 		income: number;
 		fromLastMonth: number;
 		availableFunds: number;
 		lastMonthOverspent: number;
+		/** Uncategorised transfers in (+) or out (-) of the budget accounts. */
+		trackOnlyTransfers: number;
 		budgeted: number;
 		buffered: number;
 		toBudget: number;

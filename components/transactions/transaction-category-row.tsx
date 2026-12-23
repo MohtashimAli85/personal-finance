@@ -10,12 +10,14 @@ export default function TransactionCategoryRow({
 	onChange,
 	open,
 	onOpenChange,
+	noneLabel,
 }: {
 	direction: Direction;
 	value?: string;
 	onChange: (id: string | null) => void;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
+	noneLabel?: string;
 }) {
 	return (
 		<>
@@ -24,12 +26,14 @@ export default function TransactionCategoryRow({
 				value={value}
 				onChange={onChange}
 				onMore={() => onOpenChange(true)}
+				noneLabel={noneLabel}
 			/>
 			<TransactionCategorySheet
 				open={open}
 				onOpenChange={onOpenChange}
 				value={value}
 				onChange={onChange}
+				expenseOnly={!!noneLabel}
 			/>
 		</>
 	);

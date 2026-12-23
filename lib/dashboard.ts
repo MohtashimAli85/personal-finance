@@ -1,5 +1,5 @@
 import { addDays, subDays } from "date-fns";
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import {
 	type DashboardHistory,
 	type MonthHistory,
@@ -82,6 +82,7 @@ export async function getMonthlyHistory(
 				throughNow,
 				eq(accounts.account_type, "on_budget"),
 				excludeUnreviewedImports,
+				isNull(transactions.transfer_id),
 			),
 		)
 		.groupBy(monthOf, category_group.id)
@@ -141,7 +142,7 @@ export function getHouseSpend(view: BudgetView, excluded: string[]) {
 	const skip = new Set(excluded);
 	return -budgetCategories(view)
 		.filter((category) => !skip.has(category.id))
-		.reduce((sum, category) => sum + category.spent, 0);
+		.reduce((sum, category) => sum + category.spent - category.moved, 0);
 }
 
 export function getOverspent(view: BudgetView) {

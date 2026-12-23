@@ -6675,6 +6675,67 @@ async function main() {
 				await mobilePage.getByRole("button", { name: "Use in budget" }).click();
 				await mobilePage.getByRole("menuitem", { name: "E2E Cash" }).click();
 				await mobilePage.locator('[data-tour="left-to-plan-banner"]').waitFor();
+				const banner = mobilePage.locator('[data-tour="left-to-plan-banner"]');
+				const leftToPlan = async () => {
+					await mobilePage.goto(`${viteUrl}/budget`, { waitUntil: "load" });
+					return (await banner.locator("[data-money]").textContent()) ?? "";
+				};
+				const transfer = async (fromCategory?: string) => {
+					await mobilePage.goto(`${viteUrl}/transactions/${cashId}`, {
+						waitUntil: "load",
+					});
+					await mobilePage
+						.locator("div.z-30.fixed")
+						.getByRole("button", { name: "New" })
+						.click();
+					await drawer
+						.getByRole("radio", { name: "Transfer", exact: true })
+						.click();
+					await drawer.getByRole("textbox", { name: "Amount" }).fill("100");
+					await drawer.getByText("From category").waitFor();
+					if (fromCategory) {
+						await drawer
+							.getByRole("button", { name: fromCategory })
+							.first()
+							.click();
+					}
+					await drawer.getByRole("button", { name: "Save" }).click();
+					await drawer.waitFor({ state: "hidden", timeout: 10000 });
+				};
+				const deleteTransfer = async () => {
+					await mobilePage.goto(`${viteUrl}/transactions/${cashId}`, {
+						waitUntil: "load",
+					});
+					await mobilePage
+						.getByRole("button", { name: "Open transaction To E2E Savings" })
+						.click();
+					await drawer.getByRole("button", { name: "Delete transfer" }).click();
+					await drawer.waitFor({ state: "hidden", timeout: 10000 });
+				};
+				const start = await leftToPlan();
+				await transfer();
+				const moved = await leftToPlan();
+				await deleteTransfer();
+				const restored = await leftToPlan();
+				await transfer("Groceries");
+				const fromCategory = await leftToPlan();
+				const groceries = mobilePage
+					.locator("[data-budget-category-id]")
+					.filter({ hasText: "Groceries" });
+				const lowered = (await groceries.textContent()) ?? "";
+				await deleteTransfer();
+				await leftToPlan();
+				const reset = (await groceries.textContent()) ?? "";
+				record(
+					"phone: transfers to a track-only account move Left to plan or a category",
+					start === "250" &&
+						moved === "150" &&
+						restored === start &&
+						fromCategory === start &&
+						lowered.includes("100") &&
+						!reset.includes("100"),
+					`start=${start} moved=${moved} restored=${restored} fromCategory=${fromCategory} row="${lowered}" reset="${reset}"`,
+				);
 				record(
 					trackOnlyScenario,
 					firstSwitches === 0 && secondSwitches === 1,

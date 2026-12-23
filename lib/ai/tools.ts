@@ -74,6 +74,7 @@ export const readTools = {
 				fromLastMonth: pkr(view.fromLastMonth),
 				overspentLastMonth: pkr(-view.lastMonthOverspent),
 				budgeted: pkr(view.budgeted),
+				netTransfersFromTrackOnlyAccounts: pkr(view.trackOnlyTransfers),
 				heldForNextMonth: pkr(view.buffered),
 				uncategorizedSpending: pkr(view.uncategorizedActivity),
 				groups: view.groups.map((group) => ({

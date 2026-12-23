@@ -181,6 +181,7 @@ export const createTransfer = serverAction(
 		amount: positiveCents,
 		date: dateKey,
 		notes: optionalText,
+		categoryId: optionalId.optional(),
 	}),
 	async (input) => {
 		await createTransferRecord(input);

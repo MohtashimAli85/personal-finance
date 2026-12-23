@@ -61,7 +61,7 @@ export async function getBudgetSwitchInfo(
 	accountId: string,
 	executor: Executor = db,
 ): Promise<{ earlier: number; uncategorized: number }> {
-	const countWhere = async (condition: SQL) =>
+	const countWhere = async (...conditions: SQL[]) =>
 		(
 			await executor
 				.select({ n: count() })
@@ -69,9 +69,8 @@ export async function getBudgetSwitchInfo(
 				.where(
 					and(
 						eq(transactions.account_id, accountId),
-						isNull(transactions.transfer_id),
 						excludeUnreviewedImports,
-						condition,
+						...conditions,
 					),
 				)
 				.get()
@@ -81,6 +80,7 @@ export async function getBudgetSwitchInfo(
 		earlier: await countWhere(lt(transactions.date, start)),
 		uncategorized: await countWhere(
 			sql`${transactions.category_id} is null and ${transactions.payment} > 0`,
+			isNull(transactions.transfer_id),
 		),
 	};
 }

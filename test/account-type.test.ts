@@ -123,7 +123,7 @@ describe("changing an account between budget and track only", () => {
 		expect(after.uncategorizedActivity).toBe(100_00);
 	});
 
-	it("leaves Left to plan alone for a transfer, before and after switching", async () => {
+	it("stops counting a transfer once both accounts are in the budget", async () => {
 		const bank = await create("Checking", 900_00, false);
 		const savings = await create("Savings", 0, true);
 		await transactionWrites.createTransferRecord({
@@ -133,11 +133,12 @@ describe("changing an account between budget and track only", () => {
 			date: today,
 		});
 		const before = await view();
-		expect(before.toBudget).toBe(900_00);
+		expect(before.toBudget).toBe(600_00);
 
 		await switchTo(savings, "on_budget");
 		const after = await view();
 		expect(after.toBudget).toBe(900_00);
+		expect(after.trackOnlyTransfers).toBe(0);
 		expect(after.uncategorizedActivity).toBe(0);
 		expect(
 			(await accountReads.getBudgetSwitchInfo(savings)).uncategorized,
@@ -145,6 +146,21 @@ describe("changing an account between budget and track only", () => {
 
 		await switchTo(savings, "off_budget");
 		expect(await view()).toEqual(before);
+	});
+
+	it("counts earlier-month transfers as earlier entries", async () => {
+		const bank = await create("Checking", 0, false);
+		const savings = await create("Savings", 0, true);
+		await transactionWrites.createTransferRecord({
+			fromAccountId: bank,
+			toAccountId: savings,
+			amount: 300_00,
+			date: `${lastMonth}-10`,
+		});
+		expect(await accountReads.getBudgetSwitchInfo(savings)).toEqual({
+			earlier: 1,
+			uncategorized: 0,
+		});
 	});
 
 	it("keeps planned amounts when the account becomes track only", async () => {

@@ -4,7 +4,10 @@ import { Trash2 } from "lucide-react";
 import { Money } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
+import TransferCategoryField from "./transfer-category-field";
 import { useDeleteTransactions } from "./use-delete-transactions";
+import { useSheetPopups } from "./use-sheet-popups";
+import { useTransferCategory } from "./use-transfer-category";
 
 export default function TransactionTransferSheet({
 	tx,
@@ -14,6 +17,8 @@ export default function TransactionTransferSheet({
 	onClose: () => void;
 }) {
 	const { isPending, remove } = useDeleteTransactions();
+	const category = useTransferCategory(tx);
+	const popups = useSheetPopups();
 	return (
 		<ResponsiveSheet
 			open
@@ -40,10 +45,19 @@ export default function TransactionTransferSheet({
 				</div>
 			}
 		>
-			<Money
-				value={tx.payment || tx.deposit || 0}
-				className="text-3xl font-semibold tabular-nums"
-			/>
+			<div className="flex flex-col gap-5">
+				<Money
+					value={tx.payment || tx.deposit || 0}
+					className="text-3xl font-semibold tabular-nums"
+				/>
+				{category && (
+					<TransferCategoryField
+						category={category}
+						open={popups.categoryOpen}
+						onOpenChange={popups.setCategoryOpen}
+					/>
+				)}
+			</div>
 		</ResponsiveSheet>
 	);
 }
