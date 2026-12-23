@@ -9,6 +9,7 @@ import { InputNumber } from "../ui/input-number";
 import TransactionCategory from "./transaction-category";
 import TransactionCheckbox from "./transaction-checkbox";
 import { TransactionDatePicker } from "./transaction-date-picker";
+import TransferCategoryCell from "./transfer-category-cell";
 import { useTransactionEdit } from "./use-transaction-edit";
 
 const TransactionRowInner = ({
@@ -68,12 +69,19 @@ const TransactionRowInner = ({
 				/>
 			</TableCell>
 			<TableCell>
-				<TransactionCategory
-					accountId={tx.account_id}
-					value={tx.category_id ?? undefined}
-					label={tx.category_name ?? undefined}
-					onChange={(value) => update("category_id", value)}
-				/>
+				{tx.transfer_id ? (
+					<TransferCategoryCell
+						tx={tx}
+						onChange={(value) => update("category_id", value)}
+					/>
+				) : (
+					<TransactionCategory
+						accountId={tx.account_id}
+						value={tx.category_id ?? undefined}
+						label={tx.category_name ?? undefined}
+						onChange={(value) => update("category_id", value)}
+					/>
+				)}
 			</TableCell>
 			<TableCell className="text-right">
 				<InputNumber
@@ -117,6 +125,8 @@ const MemoizedTransactionRow = memo(TransactionRowInner, (prev, next) => {
 		prev.tx.account_name === next.tx.account_name &&
 		prev.tx.category_name === next.tx.category_name &&
 		prev.tx.status === next.tx.status &&
+		prev.tx.account_type === next.tx.account_type &&
+		prev.tx.counterpart_account_type === next.tx.counterpart_account_type &&
 		prev.showAccountCell === next.showAccountCell
 	);
 });

@@ -49,7 +49,7 @@ describe("getDailySpend", () => {
 });
 
 const row = (id: string, spent: number, balance: number) =>
-	({ id, name: id, spent, balance }) as BudgetCategoryRow;
+	({ id, name: id, spent, moved: 0, balance }) as BudgetCategoryRow;
 
 const view = {
 	groups: [

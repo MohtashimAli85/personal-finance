@@ -5,6 +5,7 @@ mod profile;
 
 use db::{DbHandle, KeySource, Method};
 use llm::LlmState;
+use std::path::Path;
 use std::time::Duration;
 use tauri::Manager;
 
@@ -335,6 +336,21 @@ fn key_source(directory: std::path::PathBuf) -> Box<dyn KeySource> {
     Box::new(db::FileKeySource::new(directory.join("db.key")))
 }
 
+fn open_database(directory: &Path) -> Result<DbHandle, String> {
+    std::fs::create_dir_all(directory).map_err(|error| {
+        format!(
+            "failed to create app data directory {}: {error}",
+            directory.display()
+        )
+    })?;
+    init_secure_store()?;
+    DbHandle::open(
+        directory.join("finance.sqlite"),
+        key_source(directory.to_path_buf()).as_ref(),
+        Duration::from_secs(30),
+    )
+}
+
 #[cfg(desktop)]
 fn set_dev_window_title(app: &tauri::App) -> tauri::Result<()> {
     if cfg!(debug_assertions) {
@@ -356,37 +372,24 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let directory = match app.path().app_data_dir().map(profile::data_dir) {
-                Ok(directory) => directory,
-                Err(error) => {
-                    app.manage(DatabaseState::Unavailable(format!(
-                        "failed to resolve app data directory: {error}"
-                    )));
-                    return Ok(());
-                }
-            };
-            if let Err(error) = std::fs::create_dir_all(&directory) {
-                app.manage(DatabaseState::Unavailable(format!(
-                    "failed to create app data directory {}: {error}",
-                    directory.display()
-                )));
-                return Ok(());
-            }
-            let state = match init_secure_store() {
-                Ok(()) => match DbHandle::open(
-                    directory.join("finance.sqlite"),
-                    key_source(directory.clone()).as_ref(),
-                    Duration::from_secs(30),
-                ) {
+            let directory = app
+                .path()
+                .app_data_dir()
+                .map(profile::data_dir)
+                .map_err(|error| format!("failed to resolve app data directory: {error}"));
+            app.manage(
+                match directory
+                    .as_deref()
+                    .map_err(Clone::clone)
+                    .and_then(open_database)
+                {
                     Ok(database) => DatabaseState::Ready(database),
                     Err(message) => DatabaseState::Unavailable(message),
                 },
-                Err(message) => DatabaseState::Unavailable(message),
-            };
-            app.manage(state);
-            #[cfg(desktop)]
-            set_dev_window_title(app)?;
-            let models_dir = directory.join("models");
+            );
+            let models_dir = directory
+                .unwrap_or_else(|_| std::env::temp_dir())
+                .join("models");
             if let Err(error) = std::fs::create_dir_all(&models_dir) {
                 eprintln!("failed to create models directory: {error}");
             }
@@ -401,6 +404,12 @@ pub fn run() {
                 };
                 app.manage(bench);
             }
+            // Last, because the page can call commands while setup is still running.
+            for config in &app.config().app.windows {
+                tauri::WebviewWindowBuilder::from_config(app.handle(), config)?.build()?;
+            }
+            #[cfg(desktop)]
+            set_dev_window_title(app)?;
             Ok(())
         });
 
@@ -464,4 +473,15 @@ pub fn run() {
     builder
         .run(tauri::generate_context!())
         .expect("error while running the app");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn windows_wait_for_setup() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let windows = config["app"]["windows"].as_array().unwrap();
+        assert!(windows.iter().all(|window| window["create"] == false));
+    }
 }

@@ -6,14 +6,17 @@ import {
 	eq,
 	getTableColumns,
 	isNull,
+	lt,
 	type SQL,
 	sql,
 } from "drizzle-orm";
 import { cache } from "react";
 import { accountBalance } from "@/lib/balance";
+import { getMonthKey, getMonthRange } from "@/lib/date";
 import { db, type Executor } from "@/lib/db";
 import { accounts, transactions } from "@/lib/db/schema";
 import { excludeStartingBalances } from "@/lib/summary";
+import { excludeUnreviewedImports } from "@/lib/unreviewed-import";
 
 const selectAccounts = async (executor: Executor, where?: SQL) =>
 	await executor
@@ -51,6 +54,36 @@ export const countAccountTransactions = cache(
 		);
 	},
 );
+
+/** What changes when an account moves in or out of the budget: transactions
+ * in earlier months, and payments that still have no category. */
+export async function getBudgetSwitchInfo(
+	accountId: string,
+	executor: Executor = db,
+): Promise<{ earlier: number; uncategorized: number }> {
+	const countWhere = async (...conditions: SQL[]) =>
+		(
+			await executor
+				.select({ n: count() })
+				.from(transactions)
+				.where(
+					and(
+						eq(transactions.account_id, accountId),
+						excludeUnreviewedImports,
+						...conditions,
+					),
+				)
+				.get()
+		)?.n ?? 0;
+	const { start } = getMonthRange(getMonthKey());
+	return {
+		earlier: await countWhere(lt(transactions.date, start)),
+		uncategorized: await countWhere(
+			sql`${transactions.category_id} is null and ${transactions.payment} > 0`,
+			isNull(transactions.transfer_id),
+		),
+	};
+}
 
 export const getDefaultAccountId = cache(
 	async (executor: Executor = db): Promise<string | null> => {

@@ -39,6 +39,9 @@ const transactionSelect = {
 	account_name: accounts.name,
 	category_name: categories.name,
 	counterpart_account_name: partnerAccount.name,
+	account_type: accounts.account_type,
+	counterpart_account_type: partnerAccount.account_type,
+	counterpart_category_id: partnerTransaction.category_id,
 };
 
 const transactionQuery = (executor: Executor) =>
@@ -139,7 +142,7 @@ export interface TransactionTotals {
 
 /** Totals for everything the filters match, not just the loaded page.
  * payment/deposit are integer cents. Transfers are left out unless one account
- * is selected, since across all accounts both legs would count twice. */
+ * or category is selected, since otherwise both legs would count twice. */
 export const getTransactionTotals = cache(
 	async (
 		searchParams: SearchParams,
@@ -158,7 +161,9 @@ export const getTransactionTotals = cache(
 			.where(
 				and(
 					transactionFilter(searchParams),
-					searchParams.accountId ? undefined : isNull(transactions.transfer_id),
+					searchParams.accountId || searchParams.categoryId
+						? undefined
+						: isNull(transactions.transfer_id),
 				),
 			)
 			.get();

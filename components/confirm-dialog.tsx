@@ -16,6 +16,7 @@ export default function ConfirmDialog({
 	title,
 	description,
 	confirmLabel = "Delete",
+	confirmVariant = "destructive",
 	onConfirm,
 	trigger,
 	open,
@@ -24,6 +25,7 @@ export default function ConfirmDialog({
 	title: string;
 	description: React.ReactNode;
 	confirmLabel?: string;
+	confirmVariant?: "destructive" | "default";
 	onConfirm: () => void;
 	trigger?: React.ReactNode;
 	open?: boolean;
@@ -39,7 +41,7 @@ export default function ConfirmDialog({
 				</AlertDialogHeader>
 				<AlertDialogFooter>
 					<AlertDialogCancel>Cancel</AlertDialogCancel>
-					<AlertDialogAction variant="destructive" onClick={onConfirm}>
+					<AlertDialogAction variant={confirmVariant} onClick={onConfirm}>
 						{confirmLabel}
 					</AlertDialogAction>
 				</AlertDialogFooter>

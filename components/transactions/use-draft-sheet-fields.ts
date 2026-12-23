@@ -46,6 +46,7 @@ export function useDraftSheetFields(
 		spendOrReceive.choose(next);
 		updateTransaction({
 			transfer_to_account_id: null,
+			...(direction === "transfer" ? { category_id: null } : {}),
 			...splitAmount(next, value),
 		});
 	};
@@ -83,6 +84,13 @@ export function useDraftSheetFields(
 						value: transfers.toValue,
 						onChange: (id) => updateTransaction(transfers.pickTo(id)),
 					},
+				}
+			: undefined,
+		transferCategory: transfers.crossing
+			? {
+					...transfers.crossing,
+					value: tx.category_id ?? undefined,
+					onChange: (category_id) => updateTransaction({ category_id }),
 				}
 			: undefined,
 		notes: tx.notes,

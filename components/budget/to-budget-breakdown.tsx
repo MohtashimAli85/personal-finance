@@ -13,6 +13,17 @@ export default function ToBudgetBreakdown({ view }: { view: BudgetView }) {
 			label: `Overspent in ${prevMonthName(view.month)}`,
 			value: view.lastMonthOverspent,
 		},
+		...(view.trackOnlyTransfers
+			? [
+					{
+						label:
+							view.trackOnlyTransfers < 0
+								? "Moved to track-only accounts"
+								: "Moved back from track-only accounts",
+						value: view.trackOnlyTransfers,
+					},
+				]
+			: []),
 		{ label: "Budgeted", value: -view.budgeted },
 		{ label: "For next month", value: -view.buffered },
 	];

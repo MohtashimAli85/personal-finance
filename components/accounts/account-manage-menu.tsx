@@ -10,9 +10,11 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
+import BudgetSwitchDialog from "./budget-switch-dialog";
 import CloseAccount from "./close-account";
 import RenameAccountForm from "./rename-account-form";
 import { useAccountManage } from "./use-account-manage";
+import { budgetSwitchLabel, useBudgetSwitch } from "./use-budget-switch";
 
 export default function AccountManageMenu({
 	accountId,
@@ -22,6 +24,7 @@ export default function AccountManageMenu({
 	const account = useStore((s) => s.accounts.find((a) => a.id === accountId));
 	const { renameOpen, setRenameOpen, closeOpen, setCloseOpen, onClosed } =
 		useAccountManage();
+	const budgetSwitch = useBudgetSwitch();
 
 	if (!account) return null;
 
@@ -42,11 +45,15 @@ export default function AccountManageMenu({
 					<DropdownMenuItem onSelect={() => setRenameOpen(true)}>
 						Rename
 					</DropdownMenuItem>
+					<DropdownMenuItem onSelect={() => budgetSwitch.request(account)}>
+						{budgetSwitchLabel(account)}
+					</DropdownMenuItem>
 					<DropdownMenuItem onSelect={() => setCloseOpen(true)}>
 						Close account
 					</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
+			<BudgetSwitchDialog {...budgetSwitch.dialog} />
 			<Dialog open={renameOpen} onOpenChange={setRenameOpen}>
 				<DialogContent>
 					<RenameAccountForm

@@ -96,6 +96,19 @@ export async function renameAccountRecord(id: string, name: string) {
 	await db.update(accounts).set({ name }).where(eq(accounts.id, id)).run();
 }
 
+export async function setAccountTypeRecord(
+	id: string,
+	accountType: Account["account_type"],
+) {
+	const updated = await db
+		.update(accounts)
+		.set({ account_type: accountType })
+		.where(eq(accounts.id, id))
+		.returning({ id: accounts.id })
+		.all();
+	if (updated.length === 0) throw new UserError("Account not found.");
+}
+
 /**
  * Archives an account rather than deleting it - its transactions and budget
  * history stay intact and it disappears from pickers, but nothing is lost.

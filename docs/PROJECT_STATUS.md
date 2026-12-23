@@ -133,6 +133,20 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   quick add). If nothing is planned for the month (`totals.budgeted` is 0),
   phone rows and group totals show spending as neutral "3,000 spent" with a
   muted bar instead of red; carried-over negatives with no spending stay red.
+- Track-only accounts: the "Track only, don't budget" switch shows only from
+  the second account on. Account menus offer "Use in budget" / "Track only"
+  (`components/accounts/use-budget-switch.ts`), which changes only
+  `accounts.account_type`; with transactions in earlier months it asks first.
+  When every account is track only, Budget shows "No money to plan yet"
+  (`no-budget-account-empty.tsx`) instead of the banner.
+- Transfers between a budget and a track-only account change Left to plan
+  (`computeBudgetView`, `trackOnlyTransfers`; breakdown row "Moved to / Moved
+  back from track-only accounts"). Such a transfer can instead take a category
+  ("From category" / "To category", "Left to plan" by default), stored on the
+  budget leg only; it counts in the budget's Spent but not in dashboard
+  spending or House spend. Money in budget accounts always equals Left to plan
+  + held + category balances + uncategorised activity
+  (`test/track-only-transfers.test.ts`).
 - This month's recurring amounts are filled in before the Dashboard, Budget,
   Goals and AI coach read the budget (`getBudgetViewWithRecurring` in
   `lib/budget-mutations.ts`), so the figures match on a month nobody has opened.
@@ -213,7 +227,7 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
 - The AI page on phones says "AI keys" and "AI on this phone", hides the model
   names and the secure storage line (the warning still shows when keys can't
   be stored), and the key field and Save are 44px.
-- Add and edit transaction sheets (`components/transactions/transaction-sheet-fields.tsx`): one big amount with Spent/Received (maps to payment/deposit) and Transfer (from 2+ accounts; saves a transfer pair with From/To pickers), six most-used category chips (`getFrequentCategoryIds`, in the store) plus More…, Today/Yesterday/Pick date, account only with 2+ accounts, and "More options" for Account, Confirmed by bank and Delete. Transfer legs open read-only.
+- Add and edit transaction sheets (`components/transactions/transaction-sheet-fields.tsx`): one big amount with Spent/Received (maps to payment/deposit) and Transfer (from 2+ accounts; saves a transfer pair with From/To pickers), six most-used category chips (`getFrequentCategoryIds`, in the store) plus More…, Today/Yesterday/Pick date, account only with 2+ accounts, and "More options" for Account, Confirmed by bank and Delete. Transfer legs open read-only, except the category of a transfer that crosses the budget (`transfer-category-field.tsx`).
 
 ## Colour and icons
 

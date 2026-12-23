@@ -9,6 +9,9 @@ import TransactionCategoryRow from "./transaction-category-row";
 import { SHEET_SELECT } from "./transaction-cells";
 import TransactionDateChips from "./transaction-date-chips";
 import TransactionMoreOptions from "./transaction-more-options";
+import TransferCategoryField, {
+	type TransferCategory,
+} from "./transfer-category-field";
 import type { SheetPopups } from "./use-sheet-popups";
 import type { Direction } from "./use-transaction-direction";
 
@@ -33,6 +36,7 @@ export type SheetFields = {
 	onDateChange: (date: string) => void;
 	account?: AccountField;
 	transfer?: { from: AccountField; to: AccountField };
+	transferCategory?: TransferCategory;
 	moreAccount?: AccountField;
 	notes: string;
 	onNotesChange: (notes: string) => void;
@@ -102,6 +106,13 @@ export default function TransactionSheetFields({
 							showTrigger
 						/>
 					</Field>
+					{fields.transferCategory && (
+						<TransferCategoryField
+							category={fields.transferCategory}
+							open={popups.categoryOpen}
+							onOpenChange={popups.setCategoryOpen}
+						/>
+					)}
 				</>
 			) : (
 				fields.account && (

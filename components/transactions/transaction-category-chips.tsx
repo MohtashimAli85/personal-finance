@@ -13,12 +13,14 @@ export default function TransactionCategoryChips({
 	onChange,
 	onMore,
 	flat = false,
+	noneLabel,
 }: {
 	direction: Direction;
 	value?: string;
 	onChange: (id: string | null) => void;
 	onMore: () => void;
 	flat?: boolean;
+	noneLabel?: string;
 }) {
 	const { chips, selectedId, moreLabel, moreSelected } = useCategoryChips(
 		value,
@@ -29,6 +31,19 @@ export default function TransactionCategoryChips({
 
 	return (
 		<div className={cn("flex flex-wrap gap-2", flat && "justify-center")}>
+			{noneLabel && (
+				<Button
+					type="button"
+					size="sm"
+					variant={value ? idle : "default"}
+					aria-pressed={!value}
+					className={cn("rounded-full px-3", size)}
+					onMouseDown={keepFocus}
+					onClick={() => onChange(null)}
+				>
+					{noneLabel}
+				</Button>
+			)}
 			{chips.map((category) => {
 				const selected = category.id === selectedId;
 				return (

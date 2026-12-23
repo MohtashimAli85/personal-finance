@@ -8,17 +8,26 @@ import { Dialog } from "../ui/dialog";
 import { SidebarMenuItem } from "../ui/sidebar";
 import AccountActionsMenu from "./account-actions-menu";
 import AccountContextMenu from "./account-context-menu";
+import BudgetSwitchDialog from "./budget-switch-dialog";
 import CloseAccount from "./close-account";
+import { budgetSwitchLabel, useBudgetSwitch } from "./use-budget-switch";
 
 export const AccountItem = ({ account }: { account: Account }) => {
 	const { containerRef, startEditing, handleBlur, handleKeyDown } =
 		useInlineEdit((value) => {
 			toastOnError(renameAccount({ id: account.id, name: value }));
 		});
+	const budgetSwitch = useBudgetSwitch();
+	const switchLabel = budgetSwitchLabel(account);
+	const onSwitch = () => budgetSwitch.request(account);
 
 	return (
 		<Dialog>
-			<AccountContextMenu onRename={startEditing}>
+			<AccountContextMenu
+				onRename={startEditing}
+				switchLabel={switchLabel}
+				onSwitch={onSwitch}
+			>
 				<SidebarMenuItem>
 					<NavItem
 						href={`/transactions/${account.id}`}
@@ -44,10 +53,16 @@ export const AccountItem = ({ account }: { account: Account }) => {
 							className="shrink-0 text-xs text-muted-foreground group-focus-within/menu-item:invisible group-hover/menu-item:invisible group-has-data-open/menu-item:invisible"
 						/>
 					</NavItem>
-					<AccountActionsMenu name={account.name} onRename={startEditing} />
+					<AccountActionsMenu
+						name={account.name}
+						onRename={startEditing}
+						switchLabel={switchLabel}
+						onSwitch={onSwitch}
+					/>
 				</SidebarMenuItem>
 			</AccountContextMenu>
 			<CloseAccount account={account} />
+			<BudgetSwitchDialog {...budgetSwitch.dialog} />
 		</Dialog>
 	);
 };

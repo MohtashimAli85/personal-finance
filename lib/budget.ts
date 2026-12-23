@@ -25,18 +25,36 @@ interface BudgetCell {
 interface Ledger {
 	firstMonth: string | null;
 	spent: Map<string, number>;
+	moved: Map<string, number>;
+	transfers: Map<string, number>;
 	budgets: Map<string, BudgetCell>;
 	buffered: Map<string, number>;
 }
 
 const cellKey = (month: string, categoryId: string) => `${month}|${categoryId}`;
 
+const monthOfTransaction = sql<string>`substr(${transactions.date}, 1, 7)`;
+const netAmount = sql<number>`coalesce(sum(coalesce(${transactions.deposit},0) - coalesce(${transactions.payment},0)), 0)`;
+
+/** True for an uncategorised transfer leg unless the other leg is one too and
+ * also in the budget: only that pair moves no money in or out of the budget. */
+const crossesBudgetEdge = sql`not exists (
+	select 1 from transactions as partner
+	inner join accounts as partner_account on partner_account.id = partner.account_id
+	where partner.transfer_id = ${transactions.transfer_id}
+		and partner.id != ${transactions.id}
+		and partner.category_id is null
+		and partner_account.account_type = 'on_budget'
+		and not (partner.status = 'pending' and partner.source = 'email')
+)`;
+
 async function loadLedger(executor: Executor): Promise<Ledger> {
 	const spentRows = await executor
 		.select({
-			month: sql<string>`substr(${transactions.date}, 1, 7)`,
+			month: monthOfTransaction,
 			categoryId: transactions.category_id,
-			amount: sql<number>`coalesce(sum(coalesce(${transactions.deposit},0) - coalesce(${transactions.payment},0)), 0)`,
+			amount: netAmount,
+			moved: sql<number>`coalesce(sum(case when ${transactions.transfer_id} is not null then coalesce(${transactions.deposit},0) - coalesce(${transactions.payment},0) end), 0)`,
 		})
 		.from(transactions)
 		.innerJoin(accounts, eq(transactions.account_id, accounts.id))
@@ -47,7 +65,22 @@ async function loadLedger(executor: Executor): Promise<Ledger> {
 				excludeUnreviewedImports,
 			),
 		)
-		.groupBy(sql`substr(${transactions.date}, 1, 7)`, transactions.category_id)
+		.groupBy(monthOfTransaction, transactions.category_id)
+		.all();
+	const transferRows = await executor
+		.select({ month: monthOfTransaction, amount: netAmount })
+		.from(transactions)
+		.innerJoin(accounts, eq(transactions.account_id, accounts.id))
+		.where(
+			and(
+				isNotNull(transactions.transfer_id),
+				isNull(transactions.category_id),
+				eq(accounts.account_type, "on_budget"),
+				excludeUnreviewedImports,
+				crossesBudgetEdge,
+			),
+		)
+		.groupBy(monthOfTransaction)
 		.all();
 	const budgetRows = await executor.select().from(monthly_budgets).all();
 	const bufferedRows = await executor.select().from(budget_months).all();
@@ -55,6 +88,7 @@ async function loadLedger(executor: Executor): Promise<Ledger> {
 	const months = [
 		...spentRows.map((row) => row.month),
 		...budgetRows.map((row) => row.month),
+		...transferRows.map((row) => row.month),
 	].sort();
 
 	return {
@@ -64,6 +98,15 @@ async function loadLedger(executor: Executor): Promise<Ledger> {
 				cellKey(row.month, row.categoryId ?? ""),
 				Number(row.amount) || 0,
 			]),
+		),
+		moved: new Map(
+			spentRows.map((row) => [
+				cellKey(row.month, row.categoryId ?? ""),
+				Number(row.moved) || 0,
+			]),
+		),
+		transfers: new Map(
+			transferRows.map((row) => [row.month, Number(row.amount) || 0]),
 		),
 		budgets: new Map(
 			budgetRows.map((row) => [
@@ -155,7 +198,8 @@ async function uncategorizedSpending(
  * - otherwise overspending resets to 0 and is taken from the next month's
  *   To Budget ("overspent last month");
  * - To Budget = income + last month's To Budget and hold + last month's
- *   overspending - budgeted - held for next month.
+ *   overspending + uncategorised transfers with accounts outside the budget
+ *   - budgeted - held for next month.
  */
 export async function computeBudgetView(
 	month: string,
@@ -213,7 +257,13 @@ export async function computeBudgetView(
 		const buffered = ledger.buffered.get(m) ?? 0;
 		const fromLastMonth = prevToBudget + prevBuffered;
 		const availableFunds = income + fromLastMonth;
-		const toBudget = availableFunds + lastMonthOverspent - budgeted - buffered;
+		const trackOnlyTransfers = ledger.transfers.get(m) ?? 0;
+		const toBudget =
+			availableFunds +
+			lastMonthOverspent +
+			trackOnlyTransfers -
+			budgeted -
+			buffered;
 
 		if (m === month) {
 			const used = await usedCategoryIds(executor);
@@ -231,6 +281,7 @@ export async function computeBudgetView(
 					hidden: c.hidden ?? false,
 					budgeted: budgetIn(m, c.id)?.amount ?? 0,
 					spent: spentIn(m, c.id),
+					moved: ledger.moved.get(cellKey(m, c.id)) ?? 0,
 					balance: balance.get(c.id) ?? 0,
 					carryover: carryover.get(c.id) ?? false,
 					in_use: used.has(c.id),
@@ -243,6 +294,7 @@ export async function computeBudgetView(
 				fromLastMonth,
 				availableFunds,
 				lastMonthOverspent,
+				trackOnlyTransfers,
 				budgeted,
 				buffered,
 				toBudget,

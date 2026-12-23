@@ -13,9 +13,13 @@ import { SidebarMenuAction } from "../ui/sidebar";
 export default function AccountActionsMenu({
 	name,
 	onRename,
+	switchLabel,
+	onSwitch,
 }: {
 	name: string;
 	onRename: () => void;
+	switchLabel: string;
+	onSwitch: () => void;
 }) {
 	return (
 		<DropdownMenu>
@@ -26,6 +30,7 @@ export default function AccountActionsMenu({
 			</DropdownMenuTrigger>
 			<DropdownMenuContent side="right" align="start">
 				<DropdownMenuItem onSelect={onRename}>Rename</DropdownMenuItem>
+				<DropdownMenuItem onSelect={onSwitch}>{switchLabel}</DropdownMenuItem>
 				<DialogTrigger asChild>
 					<DropdownMenuItem>Close account</DropdownMenuItem>
 				</DialogTrigger>

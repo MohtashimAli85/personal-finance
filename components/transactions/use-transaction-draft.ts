@@ -86,6 +86,7 @@ export function useTransactionDraft({
 						amount: tx.payment,
 						date: tx.date,
 						notes: tx.notes,
+						categoryId: tx.category_id,
 					}),
 				done,
 			);

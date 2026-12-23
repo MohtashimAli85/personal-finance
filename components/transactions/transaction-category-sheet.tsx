@@ -22,11 +22,13 @@ export default function TransactionCategorySheet({
 	onOpenChange,
 	value,
 	onChange,
+	expenseOnly = false,
 }: {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	value?: string;
 	onChange: (value: string) => void;
+	expenseOnly?: boolean;
 }) {
 	const groups = useStore((s) => s.groupedCategories);
 	const [search, setSearch] = useState("");
@@ -40,6 +42,7 @@ export default function TransactionCategorySheet({
 	const filtered = useMemo(() => {
 		const q = search.trim().toLowerCase();
 		return withoutStartingBalances(groups, value)
+			.filter((group) => !(expenseOnly && group.is_income))
 			.map((group) => ({
 				...group,
 				categories: group.categories.filter(
@@ -47,7 +50,7 @@ export default function TransactionCategorySheet({
 				),
 			}))
 			.filter((group) => group.categories.length > 0);
-	}, [groups, search, value]);
+	}, [groups, search, value, expenseOnly]);
 
 	return (
 		<Drawer open={open} onOpenChange={onOpenChange}>

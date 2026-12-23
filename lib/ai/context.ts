@@ -41,7 +41,7 @@ export async function buildFinanceSnapshot(
 		"",
 		`BUDGET ${month}:`,
 		`Left to plan (unassigned money): ${money(budget.toBudget)}`,
-		`= money you have ${money(budget.availableFunds)} (income ${money(budget.income)} + left from last month ${money(budget.fromLastMonth)}) - overspent last month ${money(-budget.lastMonthOverspent)} - budgeted ${money(budget.budgeted)} - saved for next month ${money(budget.buffered)}`,
+		`= money you have ${money(budget.availableFunds)} (income ${money(budget.income)} + left from last month ${money(budget.fromLastMonth)}) - overspent last month ${money(-budget.lastMonthOverspent)} - budgeted ${money(budget.budgeted)} - saved for next month ${money(budget.buffered)} + net transfers from track-only accounts ${money(budget.trackOnlyTransfers)}`,
 	);
 	if (budget.uncategorizedActivity) {
 		lines.push(

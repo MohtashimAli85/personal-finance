@@ -45,10 +45,11 @@ export default function AddAccount({
 	onOpenChange?: (open: boolean) => void;
 }) {
 	const isMobile = useIsMobile();
-	const { open, onOpenChange, form, onSubmit, examples } = useAddAccount({
-		open: controlledOpen,
-		onOpenChange: controlledOnOpenChange,
-	});
+	const { open, onOpenChange, form, onSubmit, showTrackOnly, examples } =
+		useAddAccount({
+			open: controlledOpen,
+			onOpenChange: controlledOnOpenChange,
+		});
 
 	const triggerNode = trigger === null ? null : (trigger ?? defaultTrigger);
 
@@ -71,6 +72,7 @@ export default function AddAccount({
 							<AddAccountFields
 								form={form}
 								examples={examples}
+								showTrackOnly={showTrackOnly}
 								balanceClassName="h-14 text-xl font-semibold"
 							/>
 						</div>
@@ -96,7 +98,11 @@ export default function AddAccount({
 					<DialogDescription>{description}</DialogDescription>
 				</DialogHeader>
 				<form onSubmit={form.handleSubmit(onSubmit)}>
-					<AddAccountFields form={form} examples={examples} />
+					<AddAccountFields
+						form={form}
+						examples={examples}
+						showTrackOnly={showTrackOnly}
+					/>
 					<DialogFooter className="pt-4">
 						<Button type="submit">Add account</Button>
 					</DialogFooter>
