@@ -34,6 +34,7 @@ webpki-roots = "1"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 base64 = "0.22"
 tauri-plugin-http = { version = "2", features = ["unsafe-headers"] }
+tauri-plugin-share = { path = "plugins/share" }
 tauri-plugin-sms = { path = "plugins/sms" }
 tauri-plugin-system-bars = { path = "plugins/system-bars" }
 

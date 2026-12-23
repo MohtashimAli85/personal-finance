@@ -349,6 +349,7 @@ fn set_dev_window_title(app: &tauri::App) -> tauri::Result<()> {
 pub fn run() {
     let builder = tauri::Builder::default()
 		.plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_share::init())
         .plugin(tauri_plugin_sms::init())
         .plugin(tauri_plugin_system_bars::init())
         .plugin(tauri_plugin_dialog::init())

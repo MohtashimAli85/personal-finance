@@ -1,0 +1,8 @@
+{
+	"$schema": "../gen/schemas/mobile-schema.json",
+	"identifier": "share",
+	"description": "Lets the app receive text shared into it from other apps on Android.",
+	"windows": ["main"],
+	"platforms": ["android"],
+	"permissions": ["share:default"]
+}
