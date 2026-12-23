@@ -174,6 +174,16 @@ describe("text after removing a bank message row", () => {
 		);
 	});
 
+	it("takes out a message whose detail lines were apart from it", () => {
+		const paid = "PKR 900.00 paid to CITY MART";
+		const other = "PKR 100.00 paid to ALI KHAN";
+		const pasted = `Fee: Rs. 5.00\nhello\n${paid}\n\n${other}\nFee: Rs. 5.00`;
+		const row = draft({ text: `${paid}\nFee: Rs. 5.00`, bankMessage: true });
+		expect(textAfterRemoval(pasted, row, 1)).toBe(
+			`hello\n\n${other}\nFee: Rs. 5.00`,
+		);
+	});
+
 	it("clears the message once no rows are left", () => {
 		expect(textAfterRemoval(message, payment, 0)).toBe("");
 	});

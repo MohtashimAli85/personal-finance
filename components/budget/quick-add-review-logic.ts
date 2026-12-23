@@ -92,11 +92,28 @@ export function textWithoutEntry(text: string, entry: string) {
 		.join("\n");
 }
 
+function withoutScatteredLines(text: string, message: string) {
+	const lines = text.split("\n");
+	const [first, ...rest] = message.split("\n");
+	const anchor = lines.indexOf(first);
+	if (anchor === -1) return text;
+	const removed = new Set([anchor]);
+	for (const part of rest) {
+		const [nearest] = lines
+			.flatMap((line, i) => (line === part && !removed.has(i) ? [i] : []))
+			.sort((a, b) => Math.abs(a - anchor) - Math.abs(b - anchor));
+		if (nearest !== undefined) removed.add(nearest);
+	}
+	return lines.filter((_, i) => !removed.has(i)).join("\n");
+}
+
 function textWithoutMessage(text: string, message: string) {
-	return `\n${tidyLines(text)}\n`
-		.replace(`\n${message}\n`, "\n")
-		.replace(/\n{3,}/g, "\n\n")
-		.trim();
+	const tidy = `\n${tidyLines(text)}\n`;
+	const block = `\n${message}\n`;
+	const rest = tidy.includes(block)
+		? tidy.replace(block, "\n")
+		: withoutScatteredLines(tidy, message);
+	return rest.replace(/\n{3,}/g, "\n\n").trim();
 }
 
 export function textAfterRemoval(

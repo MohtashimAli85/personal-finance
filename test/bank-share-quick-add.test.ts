@@ -8,6 +8,7 @@ import {
 	it,
 	vi,
 } from "vitest";
+import { toDateKey } from "@/lib/date";
 import { createTestDb } from "./db-test-utils";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, refresh: () => {} }));
@@ -394,6 +395,43 @@ describe("bank message quick add", () => {
 		const drafts = await draftBank(message);
 		expect(drafts.filter((draft) => !draft.bankFee)).toHaveLength(1);
 		expect(drafts[0]?.skipped).toBe(0);
+	});
+
+	const PAID = "PKR 900.00 paid to CITY MART. TID:123456";
+	const BILL =
+		"[NetCo] Dear ALI, Your bill for the month has been generated. Bill amount PKR 2,500/- Due Date is 28-Dec-2026.";
+
+	it.each([
+		[PAID, "\n", BILL],
+		[PAID, "\n\n", BILL],
+		[BILL, "\n", PAID],
+		[BILL, "\n\n", PAID],
+	])("takes nothing from a neighbour that is no payment: %#", async (first, joiner, second) => {
+		const alone = await draftBank(PAID);
+		const drafts = await draftBank(`${first}${joiner}${second}`);
+		expect(drafts).toEqual([{ ...alone[0], skipped: 1 }]);
+		expect(drafts[0]).toMatchObject({
+			amount: 90000,
+			date: toDateKey(new Date()),
+			notes: "CITY MART.",
+		});
+	});
+
+	it("keeps the fee and balance lines with their payment", async () => {
+		const drafts = await draftBank(
+			"PKR 900.00 paid to CITY MART\nFee: Rs. 5.00\nAvailable balance: PKR 2,000",
+		);
+		expect(drafts.map((draft) => [draft.amount, !!draft.bankFee])).toEqual([
+			[90000, false],
+			[500, true],
+		]);
+		expect(drafts[0]?.skipped).toBe(0);
+	});
+
+	it("never reads a balance line above a payment as its amount", async () => {
+		const drafts = await draftBank(`Avl bal: PKR 2,000\n${PAID}`);
+		expect(drafts).toHaveLength(1);
+		expect(drafts[0]).toMatchObject({ amount: 90000, skipped: 0 });
 	});
 
 	it("keeps each fee right after its payment", async () => {
