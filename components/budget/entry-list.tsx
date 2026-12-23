@@ -25,11 +25,11 @@ export default function EntryList({
 	return (
 		<div className="flex flex-col gap-2">
 			<div className="flex items-center justify-between gap-2">
-				<p className="flex min-w-0 text-sm text-muted-foreground">
+				<p className="flex min-w-0 gap-1 text-sm text-muted-foreground">
 					<span className="shrink-0">
 						{paymentCount(review.drafts)} {words.found}
 					</span>
-					{shared && <span className="truncate">{` · ${shared.name}`}</span>}
+					{shared && <span className="truncate">{`· ${shared.name}`}</span>}
 				</p>
 				<Button
 					type="button"
