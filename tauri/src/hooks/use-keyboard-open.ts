@@ -1,14 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
-
-const KEYBOARD_THRESHOLD = 150;
-
-function isKeyboardOpen() {
-	if (typeof window === "undefined") return false;
-	const viewport = window.visualViewport;
-	if (!viewport) return false;
-	return window.innerHeight - viewport.height > KEYBOARD_THRESHOLD;
-}
+import { isKeyboardOpen } from "@/lib/keyboard";
 
 export function useKeyboardOpen() {
 	const { pathname } = useLocation();
