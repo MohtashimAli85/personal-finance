@@ -2353,7 +2353,7 @@ async function main() {
 					`offersPasteOrShare=${offersPasteOrShare} hasSmsSync=${hasSmsSync} amount=${amount} showsPayee=${showsPayee} saved=${savedRow} savedFee=${JSON.stringify(savedFee)}`,
 				);
 				await drawer
-					.getByRole("button", { name: "Add another message", exact: true })
+					.getByRole("button", { name: "Add another", exact: true })
 					.click();
 				await messageBox.fill(
 					[
@@ -2366,21 +2366,19 @@ async function main() {
 					.getByRole("button", { name: "Read message", exact: true })
 					.click();
 				await drawer
-					.getByText("3 payments found", { exact: true })
+					.getByText("3 payments", { exact: true })
 					.waitFor({ timeout: 60000 });
-				const missing = drawer.getByRole("button", {
-					name: "Pick category",
-					exact: true,
+				const missing = drawer.locator("li button", {
+					hasText: "Pick a category",
 				});
 				while ((await missing.count()) > 0) {
 					await missing.first().click();
-					await androidBankPage
+					await drawer
 						.getByRole("button", { name: "Groceries", exact: true })
-						.last()
 						.click();
-					await androidBankPage
-						.getByRole("heading", { name: "Category", exact: true })
-						.waitFor({ state: "detached", timeout: 60000 });
+					await drawer
+						.getByRole("heading", { name: "Check and save", exact: true })
+						.waitFor({ timeout: 60000 });
 				}
 				await drawer
 					.getByRole("button", { name: "Save all", exact: true })
@@ -3779,7 +3777,7 @@ async function main() {
 			await sendQuickAdd(drawer, "12 groceries");
 			await saveQuickAdd(drawer);
 			await mobilePage.waitForFunction(
-				() => document.body.textContent?.includes("Added") ?? false,
+				() => document.body.textContent?.includes("for Groceries") ?? false,
 				{ timeout: 60000 },
 			);
 			await mobilePage.goBack();
@@ -5739,7 +5737,7 @@ async function main() {
 			);
 
 			await mobileQuickAddScenario(
-				"mobile quick-add: Add more after Undo returns to the focused box",
+				"mobile quick-add: Add another after Undo returns to the focused box",
 				async () => {
 					await openMobileQuickAdd();
 					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
@@ -5767,7 +5765,7 @@ async function main() {
 						{ timeout: 10000 },
 					);
 					await drawer
-						.getByRole("button", { name: "Add more", exact: true })
+						.getByRole("button", { name: "Add another", exact: true })
 						.click();
 					await quickAddInput(drawer).waitFor({ timeout: 10000 });
 					const focused = await mobilePage.evaluate(
@@ -6398,7 +6396,7 @@ async function main() {
 				await sendQuickAdd(drawer, "4321 groceries");
 				await saveQuickAdd(drawer);
 				await mobilePage
-					.getByText("Added 4,321 for Groceries")
+					.getByText("4,321 for Groceries")
 					.first()
 					.waitFor({ timeout: 30000 });
 				await mobilePage.keyboard.press("Escape");

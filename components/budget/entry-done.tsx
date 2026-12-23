@@ -4,6 +4,7 @@ import FeedbackText from "@/components/feedback-text";
 import { Button } from "@/components/ui/button";
 import EntryLayout from "./entry-layout";
 import EntryResult from "./entry-result";
+import { PLAIN_BUTTON, PRIMARY_BUTTON } from "./entry-styles";
 import type { EntryWords } from "./entry-words";
 import type { QuickAdd } from "./use-entry-sheet";
 
@@ -24,16 +25,16 @@ export default function EntryDone({
 			description={words.description}
 			footer={
 				<>
-					<Button type="button" className="h-12 w-full" onClick={onDone}>
+					<Button type="button" className={PRIMARY_BUTTON} onClick={onDone}>
 						Done
 					</Button>
 					<Button
 						type="button"
-						variant="outline"
-						className="h-12 w-full"
+						variant="ghost"
+						className={`h-11 ${PLAIN_BUTTON}`}
 						onClick={onAddAnother}
 					>
-						{words.again}
+						Add another
 					</Button>
 				</>
 			}

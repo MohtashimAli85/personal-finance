@@ -1,3 +1,4 @@
+import { dayLabel } from "@/lib/date";
 import { splitQuickAddEntries } from "@/lib/quick-add/split";
 import { tidyLines } from "@/lib/quick-add/split-bank-messages";
 import type { ReviewDraft } from "./use-quick-add-review";
@@ -18,7 +19,7 @@ export function saveState(drafts: ReviewDraft[]) {
 	const canSave = bankMessage ? count === total : count > 0;
 	if (!canSave) return { canSave, label: missingLabel(drafts) };
 	if (bankMessage) {
-		const several = paymentRows(drafts).length > 1;
+		const several = paymentCount(drafts) > 1;
 		return { canSave, label: several ? "Save all" : "Save" };
 	}
 	if (total === 1) return { canSave, label: "Save" };
@@ -44,19 +45,26 @@ export function sheetStage(drafts: number, results: number) {
 	return results > 0 ? "done" : "write";
 }
 
-export function paymentRows(drafts: ReviewDraft[]) {
-	return drafts.flatMap((draft, index) =>
-		draft.bankFee
-			? []
-			: [
-					{
-						draft,
-						index,
-						feeIndex: drafts[index + 1]?.bankFee ? index + 1 : -1,
-					},
-				],
-	);
+export const paymentCount = (drafts: ReviewDraft[]) =>
+	drafts.filter((draft) => !draft.bankFee).length;
+
+export function rowFacts(draft: ReviewDraft, severalAccounts: boolean) {
+	const facts: { text: string; tone?: "missing" | "income" | "warning" }[] = [
+		draft.categoryName
+			? { text: draft.categoryName }
+			: { text: "Pick a category", tone: "missing" },
+		{ text: dayLabel(draft.date) },
+	];
+	if (draft.income) facts.push({ text: "Money in", tone: "income" });
+	if (draft.alreadyAdded)
+		facts.push({ text: "Already added", tone: "warning" });
+	if (severalAccounts && draft.accountName)
+		facts.push({ text: draft.accountName });
+	return facts;
 }
+
+export const returnsToList = (draft: ReviewDraft) =>
+	draft.categoryId === null && (draft.amount ?? 0) > 0;
 
 export function removedCount(drafts: ReviewDraft[], index: number) {
 	return !drafts[index]?.bankFee && drafts[index + 1]?.bankFee ? 2 : 1;

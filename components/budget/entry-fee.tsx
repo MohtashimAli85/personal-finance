@@ -4,6 +4,8 @@ import { Money } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/tailwindcss/utils";
 import DraftRemoveButton from "./draft-remove-button";
+import { PLAIN_BUTTON } from "./entry-styles";
+import { draftName } from "./quick-add-review-logic";
 import type { ReviewDraft } from "./use-quick-add-review";
 
 export default function EntryFee({
@@ -17,19 +19,14 @@ export default function EntryFee({
 	onPick: () => void;
 	onRemove: () => void;
 }) {
-	const name = draft.notes ?? draft.text;
+	const name = draftName(draft);
 
 	return (
-		<div
-			className={cn(
-				"flex shrink-0 items-center gap-1 rounded-lg border pr-1",
-				!draft.categoryId && "border-primary",
-			)}
-		>
+		<div className="flex shrink-0 items-center gap-2">
 			<Button
 				type="button"
 				variant="ghost"
-				className="h-auto min-h-14 min-w-0 flex-1 justify-between gap-3 px-3 text-left"
+				className={`h-auto min-h-14 min-w-0 flex-1 justify-between gap-3 px-0 text-left ${PLAIN_BUTTON}`}
 				disabled={saving}
 				onClick={onPick}
 			>
@@ -37,10 +34,8 @@ export default function EntryFee({
 					<span>{name}</span>
 					<span
 						className={cn(
-							"truncate font-normal",
-							draft.categoryId
-								? "text-muted-foreground"
-								: "font-medium text-primary",
+							"truncate text-sm font-normal",
+							draft.categoryId ? "text-muted-foreground" : "text-primary",
 						)}
 					>
 						{draft.categoryName ?? "Pick a category"}

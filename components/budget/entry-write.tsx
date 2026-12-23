@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import EntryLayout from "./entry-layout";
+import { PRIMARY_BUTTON } from "./entry-styles";
 import type { EntryWords } from "./entry-words";
 import { submitOnModEnter } from "./submit-on-mod-enter";
 import type { QuickAdd } from "./use-entry-sheet";
@@ -29,7 +30,7 @@ export default function EntryWrite({
 				footer={
 					<Button
 						type="submit"
-						className="h-12 w-full"
+						className={PRIMARY_BUTTON}
 						disabled={quickAdd.isPending || !quickAdd.text.trim()}
 					>
 						{quickAdd.isPending && <Spinner />}
@@ -46,7 +47,7 @@ export default function EntryWrite({
 					aria-label={words.boxLabel}
 					maxLength={words.maxLength}
 					enterKeyHint="enter"
-					className="max-h-60 min-h-36 shrink-0 text-base"
+					className="max-h-60 min-h-[5lh] shrink-0 resize-none rounded-none border-0 bg-transparent p-0 text-lg focus-visible:ring-0 md:text-lg dark:bg-transparent"
 				/>
 				{words.hint && (
 					<p className="text-sm text-muted-foreground">{words.hint}</p>

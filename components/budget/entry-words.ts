@@ -8,7 +8,7 @@ export type EntryWords = {
 	submit: string;
 	found: string;
 	editLabel: string;
-	again: string;
+	editTitle: string;
 };
 
 export const BANK_WORDS: EntryWords = {
@@ -20,7 +20,7 @@ export const BANK_WORDS: EntryWords = {
 	submit: "Read message",
 	found: "payments",
 	editLabel: "Edit message",
-	again: "Add another message",
+	editTitle: "Edit payment",
 };
 
 export const TYPED_WORDS: EntryWords = {
@@ -32,5 +32,5 @@ export const TYPED_WORDS: EntryWords = {
 	submit: "Next",
 	found: "entries",
 	editLabel: "Edit text",
-	again: "Add more",
+	editTitle: "Edit entry",
 };

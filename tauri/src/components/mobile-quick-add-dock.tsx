@@ -42,6 +42,11 @@ export function MobileQuickAddDock() {
 				<DrawerContent
 					className="md:hidden"
 					style={{ bottom: viewport.bottom, maxHeight: viewport.height }}
+					onEscapeKeyDown={(event) => {
+						if (quickAdd.review.editingIndex < 0) return;
+						event.preventDefault();
+						quickAdd.review.closeEditor();
+					}}
 				>
 					{hasAccounts ? (
 						<EntrySheet

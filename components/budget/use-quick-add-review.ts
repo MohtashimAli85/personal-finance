@@ -10,8 +10,10 @@ import {
 	isSaveable,
 	pickingAfterRemoval,
 	removedCount,
+	returnsToList,
 	saveState,
 } from "./quick-add-review-logic";
+import { useEntryEditor } from "./use-entry-editor";
 
 export type ReviewDraft = QuickAddDraft & { picked: boolean; key: number };
 
@@ -19,6 +21,7 @@ export function useQuickAddReview() {
 	const [drafts, setDrafts] = useState<ReviewDraft[]>([]);
 	const [pickingIndex, setPickingIndex] = useState<number | null>(null);
 	const lastKey = useRef(0);
+	const editor = useEntryEditor();
 	const groupedCategories = useStore((state) => state.groupedCategories);
 	const accounts = useStore((state) => state.accounts);
 
@@ -30,6 +33,7 @@ export function useQuickAddReview() {
 			}),
 		);
 		setPickingIndex(null);
+		editor.resetEditor();
 	};
 
 	const clear = () => show([]);
@@ -37,6 +41,7 @@ export function useQuickAddReview() {
 	const remove = (index: number) => {
 		const count = removedCount(drafts, index);
 		setDrafts((current) => draftsWithout(current, index));
+		editor.closeEditor();
 		setPickingIndex((current) => pickingAfterRemoval(current, index, count));
 	};
 
@@ -53,6 +58,10 @@ export function useQuickAddReview() {
 		const categoryName =
 			group?.categories.find((category) => category.id === categoryId)?.name ??
 			null;
+		const draft = drafts[index];
+		if (draft?.key === editor.editingKey && returnsToList(draft)) {
+			editor.closeEditor();
+		}
 		setDrafts((current) =>
 			current.map((draft, i) =>
 				i === index
@@ -113,6 +122,10 @@ export function useQuickAddReview() {
 		openPicker: setPickingIndex,
 		closePicker: () => setPickingIndex(null),
 		chooseFromSheet,
+		editingIndex: drafts.findIndex((draft) => draft.key === editor.editingKey),
+		returnKey: editor.returnKey,
+		openEditor: editor.openEditor,
+		closeEditor: editor.closeEditor,
 	};
 }
 

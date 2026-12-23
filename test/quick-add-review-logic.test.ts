@@ -3,8 +3,10 @@ import {
 	draftName,
 	draftsWithout,
 	incomeAfterPick,
-	paymentRows,
+	paymentCount,
 	pickingAfterRemoval,
+	returnsToList,
+	rowFacts,
 	saveState,
 	sheetStage,
 	textAfterRemoval,
@@ -34,6 +36,40 @@ describe("draftName", () => {
 		expect(draftName(draft({ notes: null, categoryName: null }))).toBe(
 			"250 groceries",
 		);
+	});
+});
+
+describe("list row", () => {
+	it("says what is missing and what stands out", () => {
+		const row = draft({
+			categoryId: null,
+			categoryName: null,
+			date: "2020-12-14",
+			income: true,
+			alreadyAdded: true,
+		});
+		expect(rowFacts(row, true).map((fact) => [fact.text, fact.tone])).toEqual([
+			["Pick a category", "missing"],
+			[expect.any(String), undefined],
+			["Money in", "income"],
+			["Already added", "warning"],
+			["Cash", undefined],
+		]);
+	});
+
+	it("names the account only when there are several", () => {
+		expect(rowFacts(draft(), false).map((fact) => fact.text)).toEqual([
+			"Groceries",
+			expect.any(String),
+		]);
+	});
+
+	it("goes back to the list once a missing category is the last thing", () => {
+		expect(returnsToList(draft({ categoryId: null }))).toBe(true);
+		expect(returnsToList(draft({ categoryId: null, amount: null }))).toBe(
+			false,
+		);
+		expect(returnsToList(draft())).toBe(false);
 	});
 });
 
@@ -105,10 +141,7 @@ describe("removing a draft", () => {
 		expect(draftsWithout(rows, 2)).toEqual([rows[0], rows[1]]);
 		expect(pickingAfterRemoval(1, 0, 2)).toBeNull();
 		expect(pickingAfterRemoval(2, 0, 2)).toBe(0);
-		expect(paymentRows(rows).map((row) => [row.index, row.feeIndex])).toEqual([
-			[0, 1],
-			[2, -1],
-		]);
+		expect(paymentCount(rows)).toBe(2);
 	});
 
 	it("moves the open category sheet to the row it was for", () => {

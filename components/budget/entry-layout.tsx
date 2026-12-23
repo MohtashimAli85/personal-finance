@@ -19,14 +19,14 @@ export default function EntryLayout({
 }) {
 	return (
 		<>
-			<DrawerHeader className="pt-3 pb-2">
-				<DrawerTitle className="text-lg">{title}</DrawerTitle>
+			<DrawerHeader className="px-5 pt-4 pb-0">
+				<DrawerTitle className="text-base font-semibold">{title}</DrawerTitle>
 				<DrawerDescription className="sr-only">{description}</DrawerDescription>
 			</DrawerHeader>
-			<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-3">
+			<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-5">
 				{children}
 			</div>
-			<DrawerFooter className="border-t pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+			<DrawerFooter className="gap-1 px-5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
 				{footer}
 			</DrawerFooter>
 		</>
