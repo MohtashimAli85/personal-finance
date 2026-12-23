@@ -7,7 +7,17 @@ const host = process.env.TAURI_DEV_HOST;
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const devBridgeUrl = process.env.VITE_DEV_BRIDGE_URL;
 
+// Android serves each file through a slow bridge, so startup code ships as one file.
 export default defineConfig({
+	build: {
+		rolldownOptions: {
+			output: {
+				codeSplitting: {
+					groups: [{ name: "startup", tags: ["$initial"] }],
+				},
+			},
+		},
+	},
 	envPrefix: ["VITE_", "TAURI_ENV_"],
 	root: import.meta.dirname,
 	plugins: [

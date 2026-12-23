@@ -1,12 +1,23 @@
 "use client";
 
-import CashFlowChart from "@/components/dashboard/cash-flow-chart";
+import { lazy, Suspense } from "react";
 import ChartCard from "@/components/dashboard/chart-card";
 import ChartPeriodSelect from "@/components/dashboard/chart-period-select";
-import NetWorthChart from "@/components/dashboard/net-worth-chart";
-import SpendingByGroupChart from "@/components/dashboard/spending-by-group-chart";
 import { useChartPeriod } from "@/components/dashboard/use-chart-period";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { DashboardHistory } from "@/lib/chart-period";
+
+const CashFlowChart = lazy(
+	() => import("@/components/dashboard/cash-flow-chart"),
+);
+const NetWorthChart = lazy(
+	() => import("@/components/dashboard/net-worth-chart"),
+);
+const SpendingByGroupChart = lazy(
+	() => import("@/components/dashboard/spending-by-group-chart"),
+);
+
+const chartFallback = <Skeleton className="h-56 w-full" />;
 
 export default function DashboardCharts({
 	history,
@@ -28,19 +39,25 @@ export default function DashboardCharts({
 	const cards = (
 		<>
 			<ChartCard title="Cash flow" description={charts.copy.cashFlow}>
-				<CashFlowChart
-					data={charts.cashFlow}
-					emptyMessage={charts.copy.cashFlowEmpty}
-				/>
+				<Suspense fallback={chartFallback}>
+					<CashFlowChart
+						data={charts.cashFlow}
+						emptyMessage={charts.copy.cashFlowEmpty}
+					/>
+				</Suspense>
 			</ChartCard>
 			<ChartCard title="Net worth" description={charts.copy.netWorth}>
-				<NetWorthChart data={charts.netWorth} />
+				<Suspense fallback={chartFallback}>
+					<NetWorthChart data={charts.netWorth} />
+				</Suspense>
 			</ChartCard>
 			<ChartCard title="Spending by group" description={charts.copy.spending}>
-				<SpendingByGroupChart
-					data={charts.spending}
-					emptyMessage={charts.copy.spendingEmpty}
-				/>
+				<Suspense fallback={chartFallback}>
+					<SpendingByGroupChart
+						data={charts.spending}
+						emptyMessage={charts.copy.spendingEmpty}
+					/>
+				</Suspense>
 			</ChartCard>
 		</>
 	);

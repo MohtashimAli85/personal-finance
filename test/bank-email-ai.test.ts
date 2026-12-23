@@ -1,6 +1,6 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
-import { extractWithAi } from "@/lib/bank-parsers/ai";
+import { extractWithAi } from "@/lib/bank-ai-cloud";
 import type { BankEmail } from "@/lib/bank-parsers/types";
 
 const usage = {

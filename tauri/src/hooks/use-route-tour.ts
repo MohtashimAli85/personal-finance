@@ -7,7 +7,6 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { REGION_EXAMPLES } from "@/lib/region";
 import { findTour } from "@/lib/tours";
 import { isTourSeen } from "@/lib/tours/seen";
-import { createTour } from "../lib/create-tour";
 import { bankSource } from "../lib/platform";
 import { useQuickAddDock } from "../lib/quick-add-dock";
 import { isTourReady } from "../lib/tour-ready";
@@ -29,19 +28,27 @@ export function useRouteTour() {
 	const examples = REGION_EXAMPLES[region ?? "pk"];
 	const [active, setActive] = useState(false);
 	const driverRef = useRef<Driver | null>(null);
+	const startRunRef = useRef(0);
 
-	const stop = useCallback(() => driverRef.current?.destroy(), []);
+	const stop = useCallback(() => {
+		startRunRef.current += 1;
+		driverRef.current?.destroy();
+	}, []);
 
 	const start = useCallback(() => {
 		if (!tour) return;
+		const run = ++startRunRef.current;
 		driverRef.current?.destroy();
-		const instance = createTour(tour, examples, () => {
-			if (driverRef.current === instance) driverRef.current = null;
-			setActive(false);
+		void import("../lib/create-tour").then(({ createTour }) => {
+			if (run !== startRunRef.current) return;
+			const instance = createTour(tour, examples, () => {
+				if (driverRef.current === instance) driverRef.current = null;
+				setActive(false);
+			});
+			driverRef.current = instance;
+			setActive(true);
+			instance.drive();
 		});
-		driverRef.current = instance;
-		setActive(true);
-		instance.drive();
 	}, [tour, examples]);
 
 	useEffect(() => {

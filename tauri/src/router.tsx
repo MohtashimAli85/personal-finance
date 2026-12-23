@@ -7,6 +7,9 @@ import { GoalsSkeleton } from "./components/skeletons/goals-skeleton";
 import { SettingsSkeleton } from "./components/skeletons/settings-skeleton";
 import { TransactionsSkeleton } from "./components/skeletons/transactions-skeleton";
 import { setRevalidator } from "./lib/revalidate";
+import DashboardPage, {
+	loader as dashboardLoader,
+} from "./pages/dashboard-page";
 import NotFoundPage from "./pages/not-found-page";
 
 const devRoutes =
@@ -46,12 +49,8 @@ export function createAppRouter() {
 			children: [
 				{
 					index: true,
-					HydrateFallback: () => null,
-					lazy: () =>
-						import("./pages/dashboard-page").then((module) => ({
-							Component: module.default,
-							loader: module.loader,
-						})),
+					Component: DashboardPage,
+					loader: dashboardLoader,
 				},
 				{
 					path: "budget",

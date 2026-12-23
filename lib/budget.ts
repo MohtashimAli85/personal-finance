@@ -49,7 +49,7 @@ const crossesBudgetEdge = sql`not exists (
 )`;
 
 async function loadLedger(executor: Executor): Promise<Ledger> {
-	const spentRows = await executor
+	const spentQuery = executor
 		.select({
 			month: monthOfTransaction,
 			categoryId: transactions.category_id,
@@ -67,7 +67,7 @@ async function loadLedger(executor: Executor): Promise<Ledger> {
 		)
 		.groupBy(monthOfTransaction, transactions.category_id)
 		.all();
-	const transferRows = await executor
+	const transferQuery = executor
 		.select({ month: monthOfTransaction, amount: netAmount })
 		.from(transactions)
 		.innerJoin(accounts, eq(transactions.account_id, accounts.id))
@@ -82,8 +82,22 @@ async function loadLedger(executor: Executor): Promise<Ledger> {
 		)
 		.groupBy(monthOfTransaction)
 		.all();
-	const budgetRows = await executor.select().from(monthly_budgets).all();
-	const bufferedRows = await executor.select().from(budget_months).all();
+	const budgetQuery = executor
+		.select({
+			month: monthly_budgets.month,
+			category_id: monthly_budgets.category_id,
+			amount: monthly_budgets.amount,
+			carryover: monthly_budgets.carryover,
+		})
+		.from(monthly_budgets)
+		.all();
+	const bufferedQuery = executor
+		.select({ month: budget_months.month, buffered: budget_months.buffered })
+		.from(budget_months)
+		.all();
+	const [spentRows, transferRows, budgetRows, bufferedRows] = await Promise.all(
+		[spentQuery, transferQuery, budgetQuery, bufferedQuery],
+	);
 
 	const months = [
 		...spentRows.map((row) => row.month),
@@ -209,12 +223,16 @@ export async function computeBudgetView(
 		throw new Error(`Invalid month key: ${month}`);
 	}
 
-	const allGroups = await getGroupedCategories(executor);
+	const [allGroups, ledger, used, uncategorizedActivity] = await Promise.all([
+		getGroupedCategories(executor),
+		loadLedger(executor),
+		usedCategoryIds(executor),
+		uncategorizedSpending(month, executor),
+	]);
 	const expenseGroups = allGroups.filter((g) => !g.is_income);
 	const expenseCategories = expenseGroups.flatMap((g) => g.categories);
 	const incomeGroup = allGroups.find((g) => g.is_income) ?? null;
 	const incomeCategories = incomeGroup?.categories ?? [];
-	const ledger = await loadLedger(executor);
 
 	const spentIn = (m: string, id: string) =>
 		ledger.spent.get(cellKey(m, id)) ?? 0;
@@ -266,7 +284,6 @@ export async function computeBudgetView(
 			buffered;
 
 		if (m === month) {
-			const used = await usedCategoryIds(executor);
 			const groups: BudgetGroup[] = expenseGroups.map((group) => ({
 				id: group.id,
 				name: group.name,
@@ -300,7 +317,7 @@ export async function computeBudgetView(
 				toBudget,
 				spent: expenseCategories.reduce((sum, c) => sum + spentIn(m, c.id), 0),
 				balance: [...balance.values()].reduce((sum, v) => sum + v, 0),
-				uncategorizedActivity: await uncategorizedSpending(m, executor),
+				uncategorizedActivity,
 				groups,
 				incomeGroup: incomeGroup
 					? {
