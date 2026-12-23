@@ -89,6 +89,7 @@ export default function QuickAddInput({
 					review={quickAdd.review}
 					saving={quickAdd.isPending}
 					onSave={quickAdd.save}
+					onRemove={quickAdd.removeDraft}
 				/>
 			)}
 			<FeedbackText feedback={quickAdd.error} />

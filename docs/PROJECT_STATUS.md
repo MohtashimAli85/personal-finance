@@ -149,9 +149,14 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
 - Quick add: `mobile-quick-add-dock.tsx` (the desktop popover shares the input).
   Write one entry per line, like a WhatsApp note (`3000 groceries`, `Rs 1.5k
   petrol kal`, `groceries 3000`, bullets and blank lines are fine). Send
-  previews each line (amount, category, date) without saving; **Save N** writes
-  the lines that have a category, and a line without one gets **Pick category**
-  (the category sheet on phones, the combobox on desktop). Categories match by
+  previews each line (amount, category, date) without saving. **Save** writes
+  the rows that are ready (**Save all N** when every row is ready, **Save X of
+  N** when some are), and a row that is not ready gets **Pick category** (the
+  category sheet on phones, the combobox on desktop). The button says what the
+  first row is missing when nothing is ready (**Enter an amount**, **Pick a
+  category**, **Choose an account**). Each row has an **X** to remove it; a
+  removed typed line leaves the text box too, and a bank message is cleared from
+  it once its last row is removed. Categories match by
   name, then word aliases: built-in Pakistani words in
   `lib/quick-add/built-in-aliases.ts`, then words the user taught, stored in
   `app_settings.quick_add_aliases` (`lib/quick-add/aliases.ts`). AI, if set up,

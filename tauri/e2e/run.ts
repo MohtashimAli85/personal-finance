@@ -193,8 +193,10 @@ async function sendQuickAdd(scope: Locator, text: string) {
 	await scope.getByRole("button", { name: "Send", exact: true }).click();
 }
 
+const SAVE_LABEL = /^Save( all \d+| \d+ of \d+)?$/;
+
 async function saveQuickAdd(scope: Locator) {
-	await scope.getByRole("button", { name: /^Save \d+$/ }).click();
+	await scope.getByRole("button", { name: SAVE_LABEL }).click();
 }
 
 async function main() {
@@ -1252,10 +1254,10 @@ async function main() {
 			const popover = page.locator('[data-slot="popover-content"]');
 			await sendQuickAdd(popover, "12 qzxjunknown");
 			await popover
-				.getByRole("button", { name: "Save 0", exact: true })
+				.getByRole("button", { name: "Pick a category", exact: true })
 				.waitFor({ timeout: 60000 });
 			const saveDisabled = await popover
-				.getByRole("button", { name: "Save 0", exact: true })
+				.getByRole("button", { name: "Pick a category", exact: true })
 				.isDisabled();
 			await screenshot("quick-add-no-model.png");
 			record(
@@ -1466,7 +1468,7 @@ async function main() {
 			await textarea.pressSequentially("400 dining");
 			await popover.getByRole("button", { name: "Send", exact: true }).click();
 			await popover
-				.getByRole("button", { name: "Save 2", exact: true })
+				.getByRole("button", { name: "Save all 2", exact: true })
 				.waitFor({ timeout: 60000 });
 			await saveQuickAdd(popover);
 			await page.waitForFunction(
@@ -2309,11 +2311,17 @@ async function main() {
 					.locator('[data-slot="drawer-content"]')
 					.filter({ has: messageBox });
 				await messageBox.fill(
-					"Rs. 1,234.00 sent to ZAID TRADERS on 14-Dec-2026 via Easypaisa. Trx ID 55667788",
+					"Rs. 1,234.00 sent to ZAID TRADERS on 14-Dec-2026 via Easypaisa. Fee: Rs. 5.00 Trx ID 55667788",
 				);
 				await drawer.getByRole("button", { name: "Send", exact: true }).click();
-				const save = drawer.getByRole("button", { name: /^Save \d+$/ });
+				const save = drawer.getByRole("button", { name: SAVE_LABEL });
 				await save.waitFor({ timeout: 60000 });
+				await drawer
+					.getByRole("button", { name: "Remove Bank fee", exact: true })
+					.click();
+				await drawer
+					.getByRole("button", { name: "Save", exact: true })
+					.waitFor({ timeout: 60000 });
 				const amount = await drawer.getByLabel("Amount").inputValue();
 				const showsPayee = (await drawer.textContent())?.includes(
 					"ZAID TRADERS",
@@ -2333,14 +2341,18 @@ async function main() {
 					"SELECT payment, deposit, date FROM transactions WHERE notes = 'ZAID TRADERS'",
 				);
 				const savedRow = JSON.stringify(saved);
+				const savedFee = await dbQuery(
+					"SELECT payment FROM transactions WHERE notes = 'Bank fee' AND date = '2026-12-14' AND payment = 500",
+				);
 				record(
 					"Android bank page offers paste or share instead of SMS sync",
 					offersPasteOrShare &&
 						!hasSmsSync &&
 						amount.replaceAll(",", "").startsWith("1234") &&
 						showsPayee === true &&
-						savedRow === '[[123400,null,"2026-12-14"]]',
-					`offersPasteOrShare=${offersPasteOrShare} hasSmsSync=${hasSmsSync} amount=${amount} showsPayee=${showsPayee} saved=${savedRow}`,
+						savedRow === '[[123400,null,"2026-12-14"]]' &&
+						savedFee.length === 0,
+					`offersPasteOrShare=${offersPasteOrShare} hasSmsSync=${hasSmsSync} amount=${amount} showsPayee=${showsPayee} saved=${savedRow} savedFee=${JSON.stringify(savedFee)}`,
 				);
 				await dbQuery(
 					"DELETE FROM transactions WHERE notes = 'ZAID TRADERS'",
@@ -5672,7 +5684,7 @@ async function main() {
 					const hasNewline = (await textarea.inputValue()).includes("\n");
 					await textarea.press("Control+Enter");
 					await drawer
-						.getByRole("button", { name: "Save 2", exact: true })
+						.getByRole("button", { name: "Save all 2", exact: true })
 						.waitFor({ timeout: 60000 });
 					await mobileScreenshot("mobile-quick-add-enter-submit.png");
 					return { ok: hasNewline, detail: `hasNewline=${hasNewline}` };

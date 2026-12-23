@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import AccountCombobox from "@/components/accounts/account-combobox";
 import CategoryCombobox from "@/components/categories/category-combobox";
 import TransactionCategorySheet from "@/components/transactions/transaction-category-sheet";
@@ -15,10 +16,12 @@ export default function QuickAddReview({
 	review,
 	saving,
 	onSave,
+	onRemove,
 }: {
 	review: QuickAddReviewState;
 	saving: boolean;
 	onSave: () => void;
+	onRemove: (index: number) => void;
 }) {
 	const isMobile = useIsMobile();
 	const count = review.saveable.length;
@@ -32,9 +35,11 @@ export default function QuickAddReview({
 			<ul className="flex max-h-[30vh] flex-col gap-1.5 overflow-y-auto">
 				{review.drafts.map((draft, index) => (
 					<DraftRow
-						key={`${index}-${draft.text}`}
+						key={draft.key}
 						draft={draft}
 						isMobile={isMobile}
+						saving={saving}
+						onRemove={() => onRemove(index)}
 						onPick={() => review.openPicker(index)}
 						onCategory={(categoryId) => review.setCategory(index, categoryId)}
 						onAccount={(accountId) => review.setAccount(index, accountId)}
@@ -44,7 +49,7 @@ export default function QuickAddReview({
 			</ul>
 			<Button type="button" onClick={onSave} disabled={saving || count === 0}>
 				{saving && <Spinner />}
-				Save {count}
+				{review.saveLabel}
 			</Button>
 			{isMobile && (
 				<TransactionCategorySheet
@@ -63,6 +68,8 @@ export default function QuickAddReview({
 function DraftRow({
 	draft,
 	isMobile,
+	saving,
+	onRemove,
 	onPick,
 	onCategory,
 	onAccount,
@@ -70,6 +77,8 @@ function DraftRow({
 }: {
 	draft: ReviewDraft;
 	isMobile: boolean;
+	saving: boolean;
+	onRemove: () => void;
 	onPick: () => void;
 	onCategory: (categoryId: string) => void;
 	onAccount: (accountId: string) => void;
@@ -89,6 +98,17 @@ function DraftRow({
 						if (event.key === "Enter") event.preventDefault();
 					}}
 				/>
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon-sm"
+					aria-label={`Remove ${draft.notes ?? draft.text}`}
+					className="shrink-0 max-md:size-11"
+					disabled={saving}
+					onClick={onRemove}
+				>
+					<X />
+				</Button>
 			</div>
 			<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
 				<span>{dayLabel(draft.date)}</span>

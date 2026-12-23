@@ -1,11 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useStore } from "@/context/store-context";
 import { toCents } from "@/lib/money";
 import type { QuickAddDraft } from "@/lib/quick-add/add";
+import {
+	draftsWithout,
+	pickingAfterRemoval,
+	saveLabel,
+} from "./quick-add-review-logic";
 
-export type ReviewDraft = QuickAddDraft & { picked: boolean };
+export type ReviewDraft = QuickAddDraft & { picked: boolean; key: number };
 
 export const isSaveable = (draft: ReviewDraft) =>
 	draft.categoryId !== null &&
@@ -16,15 +21,26 @@ export const isSaveable = (draft: ReviewDraft) =>
 export function useQuickAddReview() {
 	const [drafts, setDrafts] = useState<ReviewDraft[]>([]);
 	const [pickingIndex, setPickingIndex] = useState<number | null>(null);
+	const lastKey = useRef(0);
 	const groupedCategories = useStore((state) => state.groupedCategories);
 	const accounts = useStore((state) => state.accounts);
 
 	const show = (next: QuickAddDraft[]) => {
-		setDrafts(next.map((draft) => ({ ...draft, picked: false })));
+		setDrafts(
+			next.map((draft) => {
+				lastKey.current += 1;
+				return { ...draft, picked: false, key: lastKey.current };
+			}),
+		);
 		setPickingIndex(null);
 	};
 
 	const clear = () => show([]);
+
+	const remove = (index: number) => {
+		setDrafts((current) => draftsWithout(current, index));
+		setPickingIndex((current) => pickingAfterRemoval(current, index));
+	};
 
 	const update = (index: number, patch: Partial<ReviewDraft>) => {
 		setDrafts((current) =>
@@ -55,13 +71,17 @@ export function useQuickAddReview() {
 		setPickingIndex(null);
 	};
 
+	const saveable = drafts.filter(isSaveable);
+
 	return {
 		drafts,
-		saveable: drafts.filter(isSaveable),
+		saveable,
 		unsaved: drafts.filter((draft) => !isSaveable(draft)),
+		saveLabel: saveLabel(drafts, saveable.length),
 		replace: (next: ReviewDraft[]) => setDrafts(next),
 		show,
 		clear,
+		remove,
 		setCategory,
 		setAccount,
 		setAmount,

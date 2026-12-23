@@ -10,6 +10,7 @@ import { useStore } from "@/context/store-context";
 import type { Feedback } from "@/hooks/use-action-feedback";
 import type { QuickAddDraft } from "@/lib/quick-add/add";
 import { REGION_EXAMPLES } from "@/lib/region";
+import { textAfterRemoval } from "./quick-add-review-logic";
 import { useQuickAddReview } from "./use-quick-add-review";
 import { useQuickAddUndo } from "./use-quick-add-undo";
 
@@ -126,6 +127,14 @@ export function useQuickAdd(options?: {
 		preview(text, options?.bankMessage ?? false);
 	};
 
+	const removeDraft = (index: number) => {
+		const draft = review.drafts[index];
+		if (!draft) return;
+		const remaining = review.drafts.length - 1;
+		review.remove(index);
+		setTextValue(textAfterRemoval(text, draft, remaining));
+	};
+
 	const readBankMessage = (message: string) => {
 		setTextValue(message);
 		review.clear();
@@ -199,6 +208,7 @@ export function useQuickAdd(options?: {
 		isSaving: saving,
 		submit,
 		readBankMessage,
+		removeDraft,
 		save,
 		review,
 		added,
