@@ -10,7 +10,7 @@ import { useStore } from "@/context/store-context";
 import type { Feedback } from "@/hooks/use-action-feedback";
 import type { QuickAddDraft } from "@/lib/quick-add/add";
 import { REGION_EXAMPLES } from "@/lib/region";
-import { textAfterRemoval } from "./quick-add-review-logic";
+import { removedCount, textAfterRemoval } from "./quick-add-review-logic";
 import { useQuickAddReview } from "./use-quick-add-review";
 import { useQuickAddUndo } from "./use-quick-add-undo";
 
@@ -131,7 +131,7 @@ export function useQuickAdd(options?: {
 	const removeDraft = (index: number) => {
 		const draft = review.drafts[index];
 		if (!draft) return;
-		const remaining = review.drafts.length - 1;
+		const remaining = review.drafts.length - removedCount(review.drafts, index);
 		review.remove(index);
 		setTextValue(textAfterRemoval(text, draft, remaining));
 	};

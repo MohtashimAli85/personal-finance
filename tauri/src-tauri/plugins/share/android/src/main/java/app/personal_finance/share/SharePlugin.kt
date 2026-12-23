@@ -11,7 +11,7 @@ import app.tauri.plugin.Plugin
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 
-private const val MAX_CHARS = 2000
+private const val MAX_CHARS = 5000
 
 @TauriPlugin
 class SharePlugin(private val activity: Activity) : Plugin(activity) {

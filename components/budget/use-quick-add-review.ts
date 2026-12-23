@@ -6,8 +6,10 @@ import { toCents } from "@/lib/money";
 import type { QuickAddDraft } from "@/lib/quick-add/add";
 import {
 	draftsWithout,
+	incomeAfterPick,
 	isSaveable,
 	pickingAfterRemoval,
+	removedCount,
 	saveState,
 } from "./quick-add-review-logic";
 
@@ -33,8 +35,9 @@ export function useQuickAddReview() {
 	const clear = () => show([]);
 
 	const remove = (index: number) => {
+		const count = removedCount(drafts, index);
 		setDrafts((current) => draftsWithout(current, index));
-		setPickingIndex((current) => pickingAfterRemoval(current, index));
+		setPickingIndex((current) => pickingAfterRemoval(current, index, count));
 	};
 
 	const update = (index: number, patch: Partial<ReviewDraft>) => {
@@ -44,17 +47,44 @@ export function useQuickAddReview() {
 	};
 
 	const setCategory = (index: number, categoryId: string) => {
+		const group = groupedCategories?.find((item) =>
+			item.categories.some((category) => category.id === categoryId),
+		);
 		const categoryName =
-			groupedCategories
-				?.flatMap((group) => group.categories)
-				.find((category) => category.id === categoryId)?.name ?? null;
-		update(index, { categoryId, categoryName, picked: true });
+			group?.categories.find((category) => category.id === categoryId)?.name ??
+			null;
+		setDrafts((current) =>
+			current.map((draft, i) =>
+				i === index
+					? {
+							...draft,
+							categoryId,
+							categoryName,
+							picked: true,
+							income: incomeAfterPick(draft, !!group?.is_income),
+						}
+					: draft,
+			),
+		);
 	};
 
 	const setAccount = (index: number, accountId: string) => {
 		const accountName =
 			accounts?.find((account) => account.id === accountId)?.name ?? null;
-		update(index, { accountId, accountName });
+		const count = removedCount(drafts, index);
+		setDrafts((current) =>
+			current.map((draft, i) =>
+				i >= index && i < index + count
+					? { ...draft, accountId, accountName }
+					: draft,
+			),
+		);
+	};
+
+	const setAllAccounts = (accountId: string) => {
+		drafts.forEach((_, index) => {
+			setAccount(index, accountId);
+		});
 	};
 
 	const setAmount = (index: number, value: string) => {
@@ -77,6 +107,7 @@ export function useQuickAddReview() {
 		remove,
 		setCategory,
 		setAccount,
+		setAllAccounts,
 		setAmount,
 		pickingIndex,
 		openPicker: setPickingIndex,

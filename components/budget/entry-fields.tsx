@@ -3,41 +3,30 @@
 import TransactionCategoryRow from "@/components/transactions/transaction-category-row";
 import { dayLabel } from "@/lib/date";
 import DraftAmountInput from "./draft-amount-input";
-import DraftRemoveButton from "./draft-remove-button";
+import { draftName } from "./quick-add-review-logic";
 import type { QuickAddReviewState, ReviewDraft } from "./use-quick-add-review";
 
-export default function BankMessagePayment({
+export default function EntryFields({
 	draft,
 	index,
 	review,
-	saving,
-	onRemove,
 }: {
 	draft: ReviewDraft;
 	index: number;
 	review: QuickAddReviewState;
-	saving: boolean;
-	onRemove: () => void;
 }) {
-	const name = draft.notes ?? draft.text;
+	const name = draftName(draft);
 
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="flex items-start gap-2">
-				<div className="min-w-0 flex-1">
-					<p className="line-clamp-2 text-lg font-semibold break-words">
-						{name}
-					</p>
-					<p className="text-sm text-muted-foreground">
-						{dayLabel(draft.date)}
-						{draft.income && (
-							<span className="font-medium text-positive"> · Money in</span>
-						)}
-					</p>
-				</div>
-				{review.drafts.length > 1 && (
-					<DraftRemoveButton name={name} disabled={saving} onClick={onRemove} />
-				)}
+			<div>
+				<p className="line-clamp-2 text-lg font-semibold break-words">{name}</p>
+				<p className="text-sm text-muted-foreground">
+					{dayLabel(draft.date)}
+					{draft.income && (
+						<span className="font-medium text-positive"> · Money in</span>
+					)}
+				</p>
 			</div>
 			{draft.alreadyAdded && (
 				<p className="text-sm text-warning">

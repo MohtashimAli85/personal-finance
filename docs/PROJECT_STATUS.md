@@ -148,16 +148,22 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   House spend says "Skips N categories" (the excluded list is editable).
 - Quick add: `mobile-quick-add-dock.tsx` (the desktop popover shares the input).
   Write one entry per line, like a WhatsApp note (`3000 groceries`, `Rs 1.5k
-  petrol kal`, `groceries 3000`, bullets and blank lines are fine). Send
-  previews each line (amount, category, date) without saving. **Save** writes
-  the rows that are ready (**Save all N** when every row is ready, **Save X of
-  N** when some are), and a row that is not ready gets **Pick category** (the
-  category sheet on phones, the combobox on desktop). The button says what the
+  petrol kal`, `groceries 3000`, bullets and blank lines are fine). Nothing is
+  saved until **Save**, which writes the rows that are ready (**Save all N** when
+  every row is ready, **Save X of N** when some are). The button says what the
   first row is missing when nothing is ready (**Enter an amount**, **Pick a
-  category**, **Choose an account**). On phones each row is name, amount and **X**,
-  then equal account and category buttons. Each row has an **X** to remove it; a
-  removed typed line leaves the text box too, and a bank message is cleared from
-  it once its last row is removed. Categories match by
+  category**, **Choose an account**); unsaved rows stay, with the result above
+  them. A removed typed line leaves the text box too. On phones quick add and
+  bank messages are one sheet (`components/budget/entry-*.tsx`, words in
+  `entry-words.ts`) with three steps: write and **Next** (fixed, above the
+  keyboard); **Check and save** (one entry: quoted text with **Edit**, name,
+  date, **Money in**, a big amount, category chips, account only with 2+
+  accounts; several: **N entries found**, **Edit** and a roomy row each with
+  name, amount, category, **X**); then the result with Undo, **Done** and
+  **Add more**. A typed line is money in when its words say so or its category
+  is an income one, in the preview as in the save. The desktop popover
+  (`quick-add-input.tsx`, `quick-add-review.tsx`) keeps its one-step layout:
+  **Send**, then rows with combobox pickers. Categories match by
   name, then word aliases: built-in Pakistani words in
   `lib/quick-add/built-in-aliases.ts`, then words the user taught, stored in
   `app_settings.quick_add_aliases` (`lib/quick-add/aliases.ts`). AI, if set up,
@@ -179,17 +185,18 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
 - Shared or pasted bank messages open in quick add's bank-message mode
   (`tauri/src/hooks/use-open-shared-message.ts`, `use-bank-message-read.ts`,
   `lib/quick-add/add.ts` with `bankMessage`). The phone parser (`lib/quick-add/bank-message.ts`,
-  `lib/bank-parsers/`) reads amount, payee and date. The bank screen
-  (`components/budget/bank-message-*.tsx`, roomy like Add transaction) has three
-  steps: paste and **Read message**; **Check and save** (quoted message with
-  **Edit**, payee, date, **Money in** for income, **Already added** when the
-  same date, amount, direction and payee is saved, a big amount, category chips,
-  account only with 2+ accounts, and a fixed **Save** button that
-  works only when every row shown is ready); then the result
-  with Undo, **Done** and **Add another message**. A bank fee found in the
-  message is a slim second row; tap it to pick its category. Only the amount and payee can reach cloud AI, and only when no
-  category matches (`categoryFromAi` in `lib/quick-add/add.ts`). For a shared
-  message, only the amount and payee go to cloud AI, never the full text.
+  `lib/bank-parsers/`) reads amount, payee and date. One paste or share can hold
+  several messages, up to 5000 characters: `lib/quick-add/split-bank-messages.ts`
+  splits by line, keeping a multi-line message together, and the check screen
+  says how many lines with a payment it could not read. It is the quick add sheet with
+  bank words: paste and **Read message**; **Check and save** (**Already added**
+  when the same date, amount, direction and payee is saved; a bank fee is a slim
+  row under its payment, tap it to pick its category, and it leaves with its
+  payment); then the result with Undo, **Done** and **Add another message**. With
+  2+ payments it shows **N payments found** and one row each, and **Save all**.
+  Bank messages save only when every row shown is ready. Only the amount and
+  payee can reach cloud AI, never the full text, and only when no category
+  matches (`categoryFromAi` in `lib/quick-add/add.ts`).
 - The desktop header (`components/header/app-header.tsx`) is hidden on phones.
   Each screen shows its own title through `components/page-header.tsx`.
 - Android back button: `tauri/src/lib/back-stack.ts`, plus `useBackClose` for

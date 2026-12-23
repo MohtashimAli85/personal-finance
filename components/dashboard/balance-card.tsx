@@ -48,7 +48,7 @@ export default function BalanceCard({
 					</div>
 				)}
 				<div className="flex items-center gap-1">
-					{formatVerifiedAt(verifiedAt)} ·{" "}
+					{formatVerifiedAt(verifiedAt, netWorth)} ·{" "}
 					<VerifyBalanceSheet
 						pendingTotal={pendingTotal}
 						triggerClassName="inline-flex min-h-11 items-center rounded-full bg-foreground/10 px-3 text-foreground no-underline hover:bg-foreground/15 hover:no-underline"

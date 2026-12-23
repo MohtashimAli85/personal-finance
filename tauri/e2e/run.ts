@@ -190,10 +190,10 @@ const quickAddInput = (scope: Locator) =>
 
 async function sendQuickAdd(scope: Locator, text: string) {
 	await quickAddInput(scope).fill(text);
-	await scope.getByRole("button", { name: "Send", exact: true }).click();
+	await scope.getByRole("button", { name: /^(Send|Next)$/ }).click();
 }
 
-const SAVE_LABEL = /^Save( all \d+| \d+ of \d+)?$/;
+const SAVE_LABEL = /^Save( all( \d+)?| \d+ of \d+)?$/;
 
 async function saveQuickAdd(scope: Locator) {
 	await scope.getByRole("button", { name: SAVE_LABEL }).click();
@@ -2304,7 +2304,7 @@ async function main() {
 					.getByRole("button", { name: "Paste a message", exact: true })
 					.click();
 				const messageBox = androidBankPage.getByPlaceholder(
-					"Paste your bank message here",
+					"Paste one or more bank messages here",
 				);
 				await messageBox.waitFor({ state: "visible", timeout: 60000 });
 				const drawer = androidBankPage
@@ -2352,10 +2352,54 @@ async function main() {
 						savedFee.length === 0,
 					`offersPasteOrShare=${offersPasteOrShare} hasSmsSync=${hasSmsSync} amount=${amount} showsPayee=${showsPayee} saved=${savedRow} savedFee=${JSON.stringify(savedFee)}`,
 				);
+				await drawer
+					.getByRole("button", { name: "Add another message", exact: true })
+					.click();
+				await messageBox.fill(
+					[
+						"Rs. 111.00 sent to ALI KHAN on 14-Dec-2026 via Easypaisa. Trx ID 11111111",
+						"Rs. 222.00 sent to SARA AHMED on 14-Dec-2026 via Easypaisa. Trx ID 22222222",
+						"Rs. 333.00 sent to CITY MART on 14-Dec-2026 via Easypaisa. Trx ID 33333333",
+					].join("\n"),
+				);
+				await drawer
+					.getByRole("button", { name: "Read message", exact: true })
+					.click();
+				await drawer
+					.getByText("3 payments found", { exact: true })
+					.waitFor({ timeout: 60000 });
+				const missing = drawer.getByRole("button", {
+					name: "Pick category",
+					exact: true,
+				});
+				while ((await missing.count()) > 0) {
+					await missing.first().click();
+					await androidBankPage
+						.getByRole("button", { name: "Groceries", exact: true })
+						.last()
+						.click();
+					await androidBankPage
+						.getByRole("heading", { name: "Category", exact: true })
+						.waitFor({ state: "detached", timeout: 60000 });
+				}
+				await drawer
+					.getByRole("button", { name: "Save all", exact: true })
+					.click();
+				await drawer.locator("output").waitFor({ timeout: 60000 });
+				const savedThree = JSON.stringify(
+					await dbQuery(
+						"SELECT payment FROM transactions WHERE date = '2026-12-14' AND payment IN (11100, 22200, 33300) ORDER BY payment",
+					),
+				);
+				record(
+					"pasting 3 bank messages saves all 3",
+					savedThree === "[[11100],[22200],[33300]]",
+					savedThree,
+				);
 				await drawer.getByRole("button", { name: "Done", exact: true }).click();
 				await drawer.waitFor({ state: "hidden", timeout: 60000 });
 				await dbQuery(
-					"DELETE FROM transactions WHERE notes = 'ZAID TRADERS'",
+					"DELETE FROM transactions WHERE notes IN ('ZAID TRADERS', 'ALI KHAN', 'SARA AHMED', 'CITY MART') AND date = '2026-12-14'",
 					"run",
 				);
 			} finally {
@@ -5643,7 +5687,7 @@ async function main() {
 			}
 
 			await mobileQuickAddScenario(
-				"mobile quick-add: unmatched entry stays in textarea and review after Save",
+				"mobile quick-add: unmatched entry stays on the check screen after Save",
 				async () => {
 					await openMobileQuickAdd();
 					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
@@ -5660,14 +5704,17 @@ async function main() {
 						{ timeout: 60000 },
 					);
 					await delay(300);
-					const value = await quickAddInput(drawer).inputValue();
-					const reviewText = (await drawer.textContent()) ?? "";
-					const ok =
-						value.trim() === "pizza" && reviewText.includes("Pick category");
+					const needsAmount = await drawer
+						.getByRole("button", { name: "Enter an amount", exact: true })
+						.isDisabled();
 					await mobileScreenshot("mobile-quick-add-partial-fail.png");
+					await drawer
+						.getByRole("button", { name: "Edit text", exact: true })
+						.click();
+					const value = await quickAddInput(drawer).inputValue();
 					return {
-						ok,
-						detail: `textarea=${JSON.stringify(value)} review=${reviewText.includes("Pick category")}`,
+						ok: value.trim() === "pizza" && needsAmount,
+						detail: `textarea=${JSON.stringify(value)} needsAmount=${needsAmount}`,
 					};
 				},
 			);
@@ -5692,7 +5739,7 @@ async function main() {
 			);
 
 			await mobileQuickAddScenario(
-				"mobile quick-add: focus survives Undo and result stays within limit",
+				"mobile quick-add: Add more after Undo returns to the focused box",
 				async () => {
 					await openMobileQuickAdd();
 					const drawer = mobilePage.locator('[data-slot="drawer-content"]');
@@ -5712,25 +5759,23 @@ async function main() {
 						.first()
 						.click();
 					await mobilePage.waitForFunction(
-						() => {
-							const active = document.activeElement as HTMLElement | null;
-							return (
-								active?.getAttribute("aria-label") ===
-								"Describe the transactions"
-							);
-						},
+						() =>
+							!document
+								.querySelector("output")
+								?.textContent?.includes("Undo all"),
 						undefined,
 						{ timeout: 10000 },
 					);
+					await drawer
+						.getByRole("button", { name: "Add more", exact: true })
+						.click();
+					await quickAddInput(drawer).waitFor({ timeout: 10000 });
 					const focused = await mobilePage.evaluate(
 						() =>
 							document.activeElement?.getAttribute("aria-label") ===
 							"Describe the transactions",
 					);
-					const box = await output.boundingBox();
 					const viewport = mobilePage.viewportSize();
-					const withinLimit =
-						!!box && !!viewport ? box.height <= viewport.height / 3 + 2 : false;
 					const drawerBox = await drawer.boundingBox();
 					const drawerVisible =
 						!!drawerBox && !!viewport
@@ -5739,8 +5784,8 @@ async function main() {
 							: false;
 					await mobileScreenshot("mobile-quick-add-focus-undo.png");
 					return {
-						ok: focused && withinLimit && drawerVisible,
-						detail: `focused=${focused} withinLimit=${withinLimit} drawerVisible=${drawerVisible}`,
+						ok: focused && drawerVisible,
+						detail: `focused=${focused} drawerVisible=${drawerVisible}`,
 					};
 				},
 			);

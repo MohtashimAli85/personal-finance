@@ -2,22 +2,26 @@
 
 import FeedbackText from "@/components/feedback-text";
 import { Button } from "@/components/ui/button";
-import BankMessageLayout from "./bank-message-layout";
-import BankMessageResult from "./bank-message-result";
-import type { QuickAdd } from "./use-bank-message-sheet";
+import EntryLayout from "./entry-layout";
+import EntryResult from "./entry-result";
+import type { EntryWords } from "./entry-words";
+import type { QuickAdd } from "./use-entry-sheet";
 
-export default function BankMessageDone({
+export default function EntryDone({
 	quickAdd,
+	words,
 	onDone,
 	onAddAnother,
 }: {
 	quickAdd: QuickAdd;
+	words: EntryWords;
 	onDone: () => void;
 	onAddAnother: () => void;
 }) {
 	return (
-		<BankMessageLayout
+		<EntryLayout
 			title={quickAdd.added.length > 0 ? "Saved" : "Not saved"}
+			description={words.description}
 			footer={
 				<>
 					<Button type="button" className="h-12 w-full" onClick={onDone}>
@@ -29,13 +33,13 @@ export default function BankMessageDone({
 						className="h-12 w-full"
 						onClick={onAddAnother}
 					>
-						Add another message
+						{words.again}
 					</Button>
 				</>
 			}
 		>
-			<BankMessageResult quickAdd={quickAdd} />
+			<EntryResult quickAdd={quickAdd} />
 			<FeedbackText feedback={quickAdd.error} />
-		</BankMessageLayout>
+		</EntryLayout>
 	);
 }

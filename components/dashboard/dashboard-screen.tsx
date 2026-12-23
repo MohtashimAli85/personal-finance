@@ -105,7 +105,7 @@ export default function DashboardScreen({
 									<Money value={offBudget} />
 								</div>
 								<div className="flex items-center gap-1">
-									{formatVerifiedAt(verifiedAt)} ·
+									{formatVerifiedAt(verifiedAt, onBudget + offBudget)} ·
 									<VerifyBalanceSheet pendingTotal={pendingTotal} />
 								</div>
 							</div>

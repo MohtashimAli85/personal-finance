@@ -1,23 +1,20 @@
 "use client";
 
 import { Money } from "@/components/money";
-import TransactionCategorySheet from "@/components/transactions/transaction-category-sheet";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/tailwindcss/utils";
 import DraftRemoveButton from "./draft-remove-button";
-import type { QuickAddReviewState, ReviewDraft } from "./use-quick-add-review";
+import type { ReviewDraft } from "./use-quick-add-review";
 
-export default function BankMessageFee({
+export default function EntryFee({
 	draft,
-	index,
-	review,
 	saving,
+	onPick,
 	onRemove,
 }: {
 	draft: ReviewDraft;
-	index: number;
-	review: QuickAddReviewState;
 	saving: boolean;
+	onPick: () => void;
 	onRemove: () => void;
 }) {
 	const name = draft.notes ?? draft.text;
@@ -34,7 +31,7 @@ export default function BankMessageFee({
 				variant="ghost"
 				className="h-auto min-h-14 min-w-0 flex-1 justify-between gap-3 px-3 text-left"
 				disabled={saving}
-				onClick={() => review.openPicker(index)}
+				onClick={onPick}
 			>
 				<span className="flex min-w-0 flex-col">
 					<span>{name}</span>
@@ -55,14 +52,6 @@ export default function BankMessageFee({
 				<Money value={draft.amount ?? 0} />
 			</Button>
 			<DraftRemoveButton name={name} disabled={saving} onClick={onRemove} />
-			<TransactionCategorySheet
-				open={review.pickingIndex === index}
-				onOpenChange={(open) => {
-					if (!open) review.closePicker();
-				}}
-				value={draft.categoryId ?? undefined}
-				onChange={(id) => review.setCategory(index, id)}
-			/>
 		</div>
 	);
 }

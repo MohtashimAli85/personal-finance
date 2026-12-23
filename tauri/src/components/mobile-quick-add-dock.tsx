@@ -1,7 +1,7 @@
 import AddAccount from "@/components/accounts/add-account";
 import NoAccountEmpty from "@/components/accounts/no-account-empty";
-import BankMessageSheet from "@/components/budget/bank-message-sheet";
-import QuickAddInput from "@/components/budget/quick-add-input";
+import EntrySheet from "@/components/budget/entry-sheet";
+import { BANK_WORDS, TYPED_WORDS } from "@/components/budget/entry-words";
 import { useQuickAdd } from "@/components/budget/use-quick-add";
 import {
 	Drawer,
@@ -43,10 +43,12 @@ export function MobileQuickAddDock() {
 					className="md:hidden"
 					style={{ bottom: viewport.bottom, maxHeight: viewport.height }}
 				>
-					{hasAccounts && bankMode ? (
-						<BankMessageSheet
+					{hasAccounts ? (
+						<EntrySheet
+							key={bankMode ? "bank" : "typed"}
 							quickAdd={quickAdd}
-							startTyping={dock.sharedText === null}
+							words={bankMode ? BANK_WORDS : TYPED_WORDS}
+							startTyping={!bankMode || dock.sharedText === null}
 						/>
 					) : (
 						<>
@@ -55,11 +57,7 @@ export function MobileQuickAddDock() {
 								<DrawerDescription>Describe the transactions</DrawerDescription>
 							</DrawerHeader>
 							<div className="overflow-y-auto px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-								{hasAccounts ? (
-									<QuickAddInput quickAdd={quickAdd} autoFocus />
-								) : (
-									<NoAccountEmpty onAddAccount={addAccount.openAddAccount} />
-								)}
+								<NoAccountEmpty onAddAccount={addAccount.openAddAccount} />
 							</div>
 						</>
 					)}

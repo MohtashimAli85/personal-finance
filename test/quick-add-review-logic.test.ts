@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-	bankMessageStage,
+	draftName,
 	draftsWithout,
+	incomeAfterPick,
+	paymentRows,
 	pickingAfterRemoval,
 	saveState,
+	sheetStage,
 	textAfterRemoval,
 	textWithoutEntry,
 } from "@/components/budget/quick-add-review-logic";
@@ -22,6 +25,16 @@ const draft = (patch: Partial<ReviewDraft> = {}): ReviewDraft => ({
 	picked: false,
 	key: 1,
 	...patch,
+});
+
+describe("draftName", () => {
+	it("uses the note, then the category, then the typed line", () => {
+		expect(draftName(draft())).toBe("groceries");
+		expect(draftName(draft({ notes: null }))).toBe("Groceries");
+		expect(draftName(draft({ notes: null, categoryName: null }))).toBe(
+			"250 groceries",
+		);
+	});
 });
 
 describe("saveState", () => {
@@ -55,6 +68,19 @@ describe("saveState", () => {
 		});
 	});
 
+	it("says Save all for several bank payments, only when all are ready", () => {
+		const one = draft({ bankMessage: true });
+		const two = draft({ key: 2, bankMessage: true });
+		expect(saveState([one, two])).toEqual({
+			canSave: true,
+			label: "Save all",
+		});
+		expect(saveState([one, { ...two, categoryId: null }])).toEqual({
+			canSave: false,
+			label: "Pick a category",
+		});
+	});
+
 	it("names what is missing on the bank row that is not ready", () => {
 		const payment = draft({ bankMessage: true });
 		const fee = draft({ key: 2, bankMessage: true, categoryId: null });
@@ -66,6 +92,23 @@ describe("removing a draft", () => {
 	it("keeps the other rows with their keys and amounts", () => {
 		const rows = [draft({ key: 1 }), draft({ key: 2, amount: 500 })];
 		expect(draftsWithout(rows, 0)).toEqual([rows[1]]);
+	});
+
+	it("takes a payment's own fee with it", () => {
+		const rows = [
+			draft({ key: 1 }),
+			draft({ key: 2, bankFee: true }),
+			draft({ key: 3 }),
+		];
+		expect(draftsWithout(rows, 0)).toEqual([rows[2]]);
+		expect(draftsWithout(rows, 1)).toEqual([rows[0], rows[2]]);
+		expect(draftsWithout(rows, 2)).toEqual([rows[0], rows[1]]);
+		expect(pickingAfterRemoval(1, 0, 2)).toBeNull();
+		expect(pickingAfterRemoval(2, 0, 2)).toBe(0);
+		expect(paymentRows(rows).map((row) => [row.index, row.feeIndex])).toEqual([
+			[0, 1],
+			[2, -1],
+		]);
 	});
 
 	it("moves the open category sheet to the row it was for", () => {
@@ -115,9 +158,20 @@ describe("text after removing a bank message row", () => {
 		key: 2,
 	});
 
-	it("keeps the message while another row is left", () => {
+	it("keeps the message when only its fee is removed", () => {
 		expect(textAfterRemoval(message, fee, 1)).toBe(message);
-		expect(textAfterRemoval(message, payment, 1)).toBe(message);
+	});
+
+	it("takes a removed message out of a longer paste", () => {
+		const other = "Rs. 750.00 sent to CITY MART.";
+		const pasted = `${message}\r\n${other}\n\n${other} TID 1`;
+		const second = draft({ text: other, bankMessage: true });
+		expect(textAfterRemoval(pasted, second, 2)).toBe(
+			`${message}\n\n${other} TID 1`,
+		);
+		expect(textAfterRemoval(pasted, payment, 2)).toBe(
+			`${other}\n\n${other} TID 1`,
+		);
 	});
 
 	it("clears the message once no rows are left", () => {
@@ -125,14 +179,27 @@ describe("text after removing a bank message row", () => {
 	});
 });
 
-describe("bankMessageStage", () => {
+describe("money in after picking a category", () => {
+	it("follows the category for a typed line", () => {
+		expect(incomeAfterPick(draft(), true)).toBe(true);
+		expect(incomeAfterPick(draft({ income: true }), false)).toBe(false);
+		expect(incomeAfterPick(draft({ incomeText: true }), false)).toBe(true);
+	});
+
+	it("keeps what the bank message says", () => {
+		const row = draft({ bankMessage: true, income: false });
+		expect(incomeAfterPick(row, true)).toBe(false);
+	});
+});
+
+describe("sheetStage", () => {
 	it("checks rows while any are left, even after some were saved", () => {
-		expect(bankMessageStage(1, 0)).toBe("check");
-		expect(bankMessageStage(1, 1)).toBe("check");
+		expect(sheetStage(1, 0)).toBe("check");
+		expect(sheetStage(1, 1)).toBe("check");
 	});
 
 	it("shows the result once every row is handled, else the text box", () => {
-		expect(bankMessageStage(0, 2)).toBe("done");
-		expect(bankMessageStage(0, 0)).toBe("paste");
+		expect(sheetStage(0, 2)).toBe("done");
+		expect(sheetStage(0, 0)).toBe("write");
 	});
 });

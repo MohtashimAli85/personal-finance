@@ -1,5 +1,9 @@
 import { splitQuickAddEntries } from "@/lib/quick-add/split";
+import { tidyLines } from "@/lib/quick-add/split-bank-messages";
 import type { ReviewDraft } from "./use-quick-add-review";
+
+export const draftName = (draft: ReviewDraft) =>
+	draft.notes ?? draft.categoryName ?? draft.text;
 
 export const isSaveable = (draft: ReviewDraft) =>
 	draft.categoryId !== null &&
@@ -13,7 +17,11 @@ export function saveState(drafts: ReviewDraft[]) {
 	const bankMessage = drafts.some((draft) => draft.bankMessage);
 	const canSave = bankMessage ? count === total : count > 0;
 	if (!canSave) return { canSave, label: missingLabel(drafts) };
-	if (bankMessage || total === 1) return { canSave, label: "Save" };
+	if (bankMessage) {
+		const several = paymentRows(drafts).length > 1;
+		return { canSave, label: several ? "Save all" : "Save" };
+	}
+	if (total === 1) return { canSave, label: "Save" };
 	if (count === total) return { canSave, label: `Save all ${count}` };
 	return { canSave, label: `Save ${count} of ${total}` };
 }
@@ -26,21 +34,47 @@ function missingLabel(drafts: ReviewDraft[]) {
 	return "Choose an account";
 }
 
-export function bankMessageStage(drafts: number, results: number) {
+export function incomeAfterPick(draft: ReviewDraft, incomeCategory: boolean) {
+	if (draft.bankMessage) return draft.income;
+	return !!draft.incomeText || incomeCategory;
+}
+
+export function sheetStage(drafts: number, results: number) {
 	if (drafts > 0) return "check";
-	return results > 0 ? "done" : "paste";
+	return results > 0 ? "done" : "write";
+}
+
+export function paymentRows(drafts: ReviewDraft[]) {
+	return drafts.flatMap((draft, index) =>
+		draft.bankFee
+			? []
+			: [
+					{
+						draft,
+						index,
+						feeIndex: drafts[index + 1]?.bankFee ? index + 1 : -1,
+					},
+				],
+	);
+}
+
+export function removedCount(drafts: ReviewDraft[], index: number) {
+	return !drafts[index]?.bankFee && drafts[index + 1]?.bankFee ? 2 : 1;
 }
 
 export function draftsWithout(drafts: ReviewDraft[], index: number) {
-	return drafts.filter((_, i) => i !== index);
+	const end = index + removedCount(drafts, index);
+	return drafts.filter((_, i) => i < index || i >= end);
 }
 
 export function pickingAfterRemoval(
 	pickingIndex: number | null,
 	removed: number,
+	count = 1,
 ) {
-	if (pickingIndex === null || pickingIndex === removed) return null;
-	return pickingIndex > removed ? pickingIndex - 1 : pickingIndex;
+	if (pickingIndex === null) return null;
+	if (pickingIndex < removed) return pickingIndex;
+	return pickingIndex < removed + count ? null : pickingIndex - count;
 }
 
 export function textWithoutEntry(text: string, entry: string) {
@@ -58,11 +92,19 @@ export function textWithoutEntry(text: string, entry: string) {
 		.join("\n");
 }
 
+function textWithoutMessage(text: string, message: string) {
+	return `\n${tidyLines(text)}\n`
+		.replace(`\n${message}\n`, "\n")
+		.replace(/\n{3,}/g, "\n\n")
+		.trim();
+}
+
 export function textAfterRemoval(
 	text: string,
 	removed: ReviewDraft,
 	remaining: number,
 ) {
-	if (removed.bankMessage) return remaining === 0 ? "" : text;
-	return textWithoutEntry(text, removed.text);
+	if (!removed.bankMessage) return textWithoutEntry(text, removed.text);
+	if (remaining === 0) return "";
+	return removed.bankFee ? text : textWithoutMessage(text, removed.text);
 }

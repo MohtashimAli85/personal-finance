@@ -1,13 +1,9 @@
 "use client";
 
 import QuickAddResult from "./quick-add-result";
-import type { QuickAdd } from "./use-bank-message-sheet";
+import type { QuickAdd } from "./use-entry-sheet";
 
-export default function BankMessageResult({
-	quickAdd,
-}: {
-	quickAdd: QuickAdd;
-}) {
+export default function EntryResult({ quickAdd }: { quickAdd: QuickAdd }) {
 	return (
 		<QuickAddResult
 			className="max-h-none shrink-0 overflow-visible"

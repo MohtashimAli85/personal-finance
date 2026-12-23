@@ -333,6 +333,154 @@ describe("bank message quick add", () => {
 		expect(await draftFlags()).toEqual([false, false]);
 	});
 
+	const SECOND =
+		"PKR 450.00 debited from A/C xxx9876 at CITY MART on 11-Dec-26 at 09:00 TID:223456 UAN 111222333";
+	const draftBank = (text: string) =>
+		add.draftQuickAdd(text, { bankMessage: true, pickCategory: noAi });
+
+	it.each([
+		["\n"],
+		["\n\n"],
+		["\r\n"],
+	])("reads 3 pasted messages joined by %j", async (joiner) => {
+		const drafts = await draftBank([DEBIT, SECOND, CREDIT].join(joiner));
+		expect(drafts.map((draft) => draft.text)).toEqual([DEBIT, SECOND, CREDIT]);
+		expect(drafts.map((draft) => draft.amount)).toEqual([
+			300000, 45000, 1500000,
+		]);
+		expect(drafts[0]?.skipped).toBe(0);
+	});
+
+	it("reads a multi-line message next to a one-line one", async () => {
+		const drafts = await draftBank(`${MULTI_LINE}\n\n${DEBIT}`);
+		expect(drafts.map((draft) => draft.text)).toEqual([MULTI_LINE, DEBIT]);
+	});
+
+	it.each([
+		["\n"],
+		["\n\n"],
+	])("skips and counts a login code between payments joined by %j", async (joiner) => {
+		const drafts = await draftBank([DEBIT, OTP, CREDIT].join(joiner));
+		expect(drafts.map((draft) => draft.text)).toEqual([DEBIT, CREDIT]);
+		expect(drafts.map((draft) => draft.skipped)).toEqual([1, 1]);
+	});
+
+	it("counts a skipped line when only one payment is left", async () => {
+		const drafts = await draftBank(`${OTP}\n${DEBIT}`);
+		expect(drafts).toHaveLength(1);
+		expect(drafts[0]).toMatchObject({ text: DEBIT, skipped: 1 });
+	});
+
+	const UNREADABLE = "Payment of Rs. 750 to CITY MART";
+
+	it.each([
+		["\n"],
+		["\n\n"],
+	])("counts an unreadable payment after a readable one joined by %j", async (joiner) => {
+		const drafts = await draftBank(`${DEBIT}${joiner}${UNREADABLE}`);
+		expect(drafts).toHaveLength(1);
+		expect(drafts[0]).toMatchObject({ amount: 300000, skipped: 1 });
+	});
+
+	it.each([
+		["\n"],
+		["\n\n"],
+	])("does not count fee and balance lines joined by %j", async (joiner) => {
+		const message = [
+			"PKR 1,250.00 debited from A/C xxx9876",
+			"Fee: Rs. 5.00",
+			"Available balance: PKR 2,000",
+		].join(joiner);
+		const drafts = await draftBank(message);
+		expect(drafts.filter((draft) => !draft.bankFee)).toHaveLength(1);
+		expect(drafts[0]?.skipped).toBe(0);
+	});
+
+	it("keeps each fee right after its payment", async () => {
+		const drafts = await draftBank([WITH_FEE, SECOND, CREDIT].join("\n"));
+		expect(drafts.map((draft) => [draft.text, !!draft.bankFee])).toEqual([
+			[WITH_FEE, false],
+			[WITH_FEE, true],
+			[SECOND, false],
+			[CREDIT, false],
+		]);
+	});
+
+	it("marks a fee as added only when its payment is added", async () => {
+		ctx.db
+			.insert(ctx.schema.transactions)
+			.values({
+				id: "old-fee",
+				payment: 2000,
+				date: "2026-12-10",
+				notes: "Bank fee",
+				source: "manual",
+				status: "cleared",
+			})
+			.run();
+		const drafts = await draftBank(WITH_FEE);
+		expect(drafts.map((draft) => draft.alreadyAdded)).toEqual([false, false]);
+	});
+
+	it("saves 3 pasted messages with their amounts, dates, payees and directions", async () => {
+		await starter.createStarterBudget("pk");
+		const categoryId = (await categoryIdNamed("Groceries")) ?? null;
+		const drafts = await draftBank([DEBIT, SECOND, CREDIT].join("\n"));
+		const { added, failed } = await add.saveQuickAddEntries(
+			drafts.map((draft) => ({
+				text: draft.text,
+				categoryId,
+				accountId: draft.accountId,
+				amount: draft.amount,
+				date: draft.date,
+				learn: false,
+				bankMessage: true,
+			})),
+		);
+		expect(failed).toEqual([]);
+		expect(
+			added.map(({ id }) => {
+				const row = transactionById(id);
+				return [row?.payment, row?.deposit, row?.date, row?.notes];
+			}),
+		).toEqual([
+			[300000, null, "2026-12-10", "FAST FOOD SHOP"],
+			[45000, null, "2026-12-11", "CITY MART"],
+			[null, 1500000, "2026-12-12", "ACME TELECOM"],
+		]);
+	});
+
+	it.each([
+		["3000 salary", "Salary", true],
+		["3000 received groceries", "Groceries", true],
+		["3000 groceries", "Groceries", false],
+	])("previews the direction it saves for %s", async (text, name, income) => {
+		await starter.createStarterBudget("pk");
+		const [draft] = await add.draftQuickAdd(text, { pickCategory: noAi });
+		expect(draft).toMatchObject({ categoryName: name, income });
+		const { added } = await add.saveQuickAddEntries([
+			{ text, categoryId: draft?.categoryId ?? null, learn: false },
+		]);
+		expect(added[0]?.deposit).toBe(income);
+	});
+
+	it("saves the amount entered for a typed line that had none", async () => {
+		await starter.createStarterBudget("pk");
+		const [draft] = await add.draftQuickAdd("groceries", {
+			pickCategory: noAi,
+		});
+		expect(draft?.amount).toBeNull();
+		const { added } = await add.saveQuickAddEntries([
+			{
+				text: "groceries",
+				categoryId: (await categoryIdNamed("Groceries")) ?? null,
+				amount: 700,
+				learn: false,
+			},
+		]);
+		expect(added[0]?.amount).toBe(700);
+	});
+
 	it("keeps typed quick add unchanged", async () => {
 		await starter.createStarterBudget("pk");
 		const drafts = await add.draftQuickAdd("3000 groceries\n500 petrol", {

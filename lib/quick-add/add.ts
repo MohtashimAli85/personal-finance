@@ -32,6 +32,7 @@ import {
 	type QuickAddParse,
 } from "./parse";
 import { splitQuickAddEntries } from "./split";
+import { splitBankMessages } from "./split-bank-messages";
 
 const EXAMPLE = "like “3000 fast food”";
 const AMOUNT_ERROR = `Start with an amount, ${EXAMPLE}.`;
@@ -63,7 +64,9 @@ export type QuickAddDraft = {
 	bankMessage?: boolean;
 	bankFee?: boolean;
 	income?: boolean;
+	incomeText?: boolean;
 	alreadyAdded?: boolean;
+	skipped?: number;
 };
 
 export type QuickAddEntry = {
@@ -181,6 +184,7 @@ async function draftEntry(
 		parsed.amount === null ? AMOUNT_ERROR : account ? null : ACCOUNT_ERROR;
 	const category =
 		parsed.category ?? (error ? null : await categoryFromAi(text, ctx));
+	const incomeText = detectDirection(text) === "income";
 	return {
 		text,
 		amount: parsed.amount,
@@ -191,6 +195,8 @@ async function draftEntry(
 		accountId: account?.id ?? null,
 		accountName: account?.name ?? null,
 		error,
+		income: incomeText || !!category?.isIncome,
+		incomeText,
 	};
 }
 
@@ -353,9 +359,10 @@ async function isAlreadyAdded(row: {
 
 async function draftBankMessage(
 	text: string,
+	localDay: string,
 	ctx: QuickAddContext,
 ): Promise<QuickAddDraft[]> {
-	const reading = readBankMessage(text, toDateKey(ctx.today ?? new Date()));
+	const reading = readBankMessage(text, localDay);
 	if (!reading) throw new UserError(NO_PAYMENT_ERROR);
 	const payee = reading.description;
 	const amount = toCents(reading.amount);
@@ -369,6 +376,12 @@ async function draftBankMessage(
 	const category =
 		parsed.category ?? (error ? null : await categoryFromAi(aiText, ctx));
 	const income = reading.type === "income";
+	const alreadyAdded = await isAlreadyAdded({
+		amount,
+		date,
+		notes: payee,
+		income,
+	});
 	const drafts: QuickAddDraft[] = [
 		{
 			text,
@@ -382,12 +395,7 @@ async function draftBankMessage(
 			error,
 			bankMessage: true,
 			income,
-			alreadyAdded: await isAlreadyAdded({
-				amount,
-				date,
-				notes: payee,
-				income,
-			}),
+			alreadyAdded,
 		},
 	];
 	if (reading.fee) {
@@ -408,15 +416,31 @@ async function draftBankMessage(
 			bankMessage: true,
 			bankFee: true,
 			income: false,
-			alreadyAdded: await isAlreadyAdded({
-				amount: fee,
-				date,
-				notes: BANK_FEE_TITLE,
-				income: false,
-			}),
+			alreadyAdded:
+				alreadyAdded &&
+				(await isAlreadyAdded({
+					amount: fee,
+					date,
+					notes: BANK_FEE_TITLE,
+					income: false,
+				})),
 		});
 	}
 	return drafts;
+}
+
+async function draftBankMessages(
+	text: string,
+	ctx: QuickAddContext,
+): Promise<QuickAddDraft[]> {
+	const localDay = toDateKey(ctx.today ?? new Date());
+	const { messages, skipped } = splitBankMessages(text, localDay);
+	if (messages.length === 0) throw new UserError(NO_PAYMENT_ERROR);
+	const drafts: QuickAddDraft[] = [];
+	for (const message of messages) {
+		drafts.push(...(await draftBankMessage(message, localDay, ctx)));
+	}
+	return drafts.map((draft) => ({ ...draft, skipped }));
 }
 
 export async function draftQuickAdd(
@@ -428,7 +452,7 @@ export async function draftQuickAdd(
 	},
 ): Promise<QuickAddDraft[]> {
 	if (options?.bankMessage) {
-		return draftBankMessage(text, await loadContext(options));
+		return draftBankMessages(text, await loadContext(options));
 	}
 	const entries = splitQuickAddEntries(text);
 	if (entries.length === 0) throw new UserError(AMOUNT_ERROR);

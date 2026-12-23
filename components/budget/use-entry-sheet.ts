@@ -1,15 +1,15 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
-import { bankMessageStage } from "./quick-add-review-logic";
+import { sheetStage } from "./quick-add-review-logic";
 import type { useQuickAdd } from "./use-quick-add";
 
 export type QuickAdd = ReturnType<typeof useQuickAdd>;
 
-export function useBankMessageSheet(quickAdd: QuickAdd, startTyping: boolean) {
+export function useEntrySheet(quickAdd: QuickAdd, startTyping: boolean) {
 	const [focusBox, setFocusBox] = useState(startTyping);
 	const results = quickAdd.added.length + quickAdd.failed.length;
-	const stage = bankMessageStage(quickAdd.review.drafts.length, results);
+	const stage = sheetStage(quickAdd.review.drafts.length, results);
 
 	const read = (event: FormEvent) => {
 		setFocusBox(false);

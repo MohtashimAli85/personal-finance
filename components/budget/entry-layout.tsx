@@ -6,12 +6,14 @@ import {
 	DrawerTitle,
 } from "@/components/ui/drawer";
 
-export default function BankMessageLayout({
+export default function EntryLayout({
 	title,
+	description,
 	children,
 	footer,
 }: {
 	title: string;
+	description: string;
 	children: ReactNode;
 	footer: ReactNode;
 }) {
@@ -19,9 +21,7 @@ export default function BankMessageLayout({
 		<>
 			<DrawerHeader className="pt-3 pb-2">
 				<DrawerTitle className="text-lg">{title}</DrawerTitle>
-				<DrawerDescription className="sr-only">
-					Add a transaction from a bank message
-				</DrawerDescription>
+				<DrawerDescription className="sr-only">{description}</DrawerDescription>
 			</DrawerHeader>
 			<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-3">
 				{children}
