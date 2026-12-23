@@ -1,32 +1,20 @@
-import { addDays, addMonths, format, subDays } from "date-fns";
-import { sql } from "drizzle-orm";
+import { addDays, subDays } from "date-fns";
+import { and, eq, lt, sql } from "drizzle-orm";
+import {
+	type DashboardHistory,
+	type MonthHistory,
+	rankSpending,
+} from "@/lib/chart-period";
 import { getMonthKey, getMonthRange, toDateKey } from "@/lib/date";
 import { db, type Executor } from "@/lib/db";
-import { transactions } from "@/lib/db/schema";
-import { getSummary } from "@/lib/summary";
+import {
+	accounts,
+	categories,
+	category_group,
+	transactions,
+} from "@/lib/db/schema";
+import { countsAsIncomeOrSpending, getSummary } from "@/lib/summary";
 import { excludeUnreviewedImports } from "@/lib/unreviewed-import";
-
-export interface MonthPoint {
-	month: string;
-	label: string;
-}
-
-const lastMonths = (count: number): MonthPoint[] =>
-	Array.from({ length: count }, (_, i) => {
-		const date = addMonths(new Date(), i - count + 1);
-		return { month: getMonthKey(date), label: format(date, "MMM") };
-	});
-
-export async function getCashFlow(count = 6, executor: Executor = db) {
-	const months = lastMonths(count);
-	const points = [];
-	for (const point of months) {
-		const { start, end } = getMonthRange(point.month);
-		const { income, expense } = await getSummary(start, end, executor);
-		points.push({ ...point, income, spent: expense });
-	}
-	return points;
-}
 
 export async function getDailySpend(now = new Date(), executor: Executor = db) {
 	const today = toDateKey(now);
@@ -42,34 +30,108 @@ export async function getDailySpend(now = new Date(), executor: Executor = db) {
 	};
 }
 
-export async function getNetWorthTrend(count = 12, executor: Executor = db) {
-	const months = lastMonths(count);
-	const rows = await executor
+export async function getMonthlyHistory(
+	now = new Date(),
+	executor: Executor = db,
+): Promise<DashboardHistory> {
+	const currentMonth = getMonthKey(now);
+	const throughNow = lt(transactions.date, getMonthRange(currentMonth).end);
+	const monthOf = sql<string>`substr(${transactions.date}, 1, 7)`;
+
+	const flows = await executor
 		.select({
-			month: sql<string>`substr(${transactions.date}, 1, 7)`,
+			month: monthOf,
+			income: sql<number>`coalesce(sum(${transactions.deposit}), 0)`,
+			spent: sql<number>`coalesce(sum(${transactions.payment}), 0)`,
+		})
+		.from(transactions)
+		.innerJoin(accounts, eq(transactions.account_id, accounts.id))
+		.where(and(throughNow, countsAsIncomeOrSpending))
+		.groupBy(monthOf)
+		.all();
+
+	const changes = await executor
+		.select({
+			month: monthOf,
 			change: sql<number>`coalesce(sum(coalesce(${transactions.deposit}, 0) - coalesce(${transactions.payment}, 0)), 0)`,
 		})
 		.from(transactions)
-		.where(excludeUnreviewedImports)
-		.groupBy(sql`1`)
+		.where(and(throughNow, excludeUnreviewedImports))
+		.groupBy(monthOf)
 		.all();
 
-	return months.map((point) => ({
-		...point,
-		netWorth: rows
-			.filter((row) => row.month <= point.month)
-			.reduce((sum, row) => sum + Number(row.change), 0),
-	}));
+	const groups = await executor
+		.select({
+			month: monthOf,
+			id: category_group.id,
+			name: category_group.name,
+			spent: sql<number>`coalesce(sum(coalesce(${transactions.payment}, 0) - coalesce(${transactions.deposit}, 0)), 0)`,
+		})
+		.from(transactions)
+		.innerJoin(accounts, eq(transactions.account_id, accounts.id))
+		.innerJoin(categories, eq(transactions.category_id, categories.id))
+		.innerJoin(
+			category_group,
+			and(
+				eq(categories.group_id, category_group.id),
+				eq(category_group.is_income, false),
+			),
+		)
+		.where(
+			and(
+				throughNow,
+				eq(accounts.account_type, "on_budget"),
+				excludeUnreviewedImports,
+			),
+		)
+		.groupBy(monthOf, category_group.id)
+		.all();
+
+	const byMonth = new Map<string, MonthHistory>();
+	const entry = (month: string) => {
+		const existing = byMonth.get(month);
+		if (existing) return existing;
+		const created: MonthHistory = {
+			month,
+			income: 0,
+			spent: 0,
+			netChange: 0,
+			groups: [],
+		};
+		byMonth.set(month, created);
+		return created;
+	};
+	for (const row of flows) {
+		const month = entry(row.month);
+		month.income = Number(row.income) || 0;
+		month.spent = Number(row.spent) || 0;
+	}
+	for (const row of changes) {
+		entry(row.month).netChange = Number(row.change) || 0;
+	}
+	for (const row of groups) {
+		entry(row.month).groups.push({
+			id: row.id,
+			name: row.name,
+			spent: Number(row.spent) || 0,
+		});
+	}
+
+	return {
+		currentMonth,
+		months: [...byMonth.values()].sort((a, b) =>
+			a.month.localeCompare(b.month),
+		),
+	};
 }
 
 export function getSpendingByGroup(view: BudgetView) {
-	return view.groups
-		.map((group) => ({
+	return rankSpending(
+		view.groups.map((group) => ({
 			name: group.name,
 			spent: -group.categories.reduce((sum, c) => sum + c.spent, 0),
-		}))
-		.filter((group) => group.spent > 0)
-		.sort((a, b) => b.spent - a.spent);
+		})),
+	);
 }
 
 const budgetCategories = (view: BudgetView) =>

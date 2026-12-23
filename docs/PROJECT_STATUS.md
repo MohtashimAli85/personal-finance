@@ -127,6 +127,7 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
 - This month's recurring amounts are filled in before the Dashboard, Budget,
   Goals and AI coach read the budget (`getBudgetViewWithRecurring` in
   `lib/budget-mutations.ts`), so the figures match on a month nobody has opened.
+- Dashboard charts (phones and desktop) share one period picker, Recent, each year or All time: `getMonthlyHistory` (`lib/dashboard.ts`) feeds the period maths in `lib/chart-period.ts`, rendered by `components/dashboard/dashboard-charts.tsx`.
 - Dashboard (phones and desktop) figures: starting balances (the "Starting
   Balances" category) are neither income nor spending, so `getSummary` leaves
   them out of Income, Spent, cash flow and Spent today; account balances and

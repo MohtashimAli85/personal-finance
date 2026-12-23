@@ -8,15 +8,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import BalanceCard from "@/components/dashboard/balance-card";
-import CashFlowChart from "@/components/dashboard/cash-flow-chart";
-import ChartCard from "@/components/dashboard/chart-card";
+import DashboardCharts from "@/components/dashboard/dashboard-charts";
 import DashboardChartsSection from "@/components/dashboard/dashboard-charts-section";
 import DashboardMobileRow from "@/components/dashboard/dashboard-mobile-row";
 import GoalsCard from "@/components/dashboard/goals-card";
 import HouseSpendDialog from "@/components/dashboard/house-spend-dialog";
-import NetWorthChart from "@/components/dashboard/net-worth-chart";
 import RecentTransactions from "@/components/dashboard/recent-transactions";
-import SpendingByGroupChart from "@/components/dashboard/spending-by-group-chart";
 import IconTile from "@/components/icon-tile";
 import { Money } from "@/components/money";
 import PageContainer from "@/components/page-container";
@@ -47,9 +44,7 @@ export default function DashboardMobileScreen({
 	overspent,
 	verifiedAt,
 	pendingTotal,
-	cashFlow,
-	netWorthTrend,
-	spendingByGroup,
+	history,
 	pendingBankCount,
 }: DashboardPageData) {
 	const netWorth = onBudget + offBudget;
@@ -187,23 +182,9 @@ export default function DashboardMobileScreen({
 
 			<DashboardChartsSection
 				title="Charts"
-				description={`Cash flow, net worth and spending in ${monthName}`}
+				description="Cash flow, net worth and spending by group"
 			>
-				<ChartCard
-					title="Cash flow"
-					description="Income vs spent, last 6 months"
-				>
-					<CashFlowChart data={cashFlow} />
-				</ChartCard>
-				<ChartCard title="Net worth" description="All accounts, last 12 months">
-					<NetWorthChart data={netWorthTrend} />
-				</ChartCard>
-				<ChartCard
-					title="Spending by group"
-					description={`Where your money went in ${monthName}`}
-				>
-					<SpendingByGroupChart data={spendingByGroup} />
-				</ChartCard>
+				<DashboardCharts history={history} layout="mobile" />
 			</DashboardChartsSection>
 
 			<RecentTransactions transactions={recentTransactions} />

@@ -10,16 +10,13 @@ import {
 } from "lucide-react";
 import AddAccount from "@/components/accounts/add-account";
 import VerifyBalanceSheet from "@/components/balance-check/verify-balance-sheet";
-import CashFlowChart from "@/components/dashboard/cash-flow-chart";
-import ChartCard from "@/components/dashboard/chart-card";
+import DashboardCharts from "@/components/dashboard/dashboard-charts";
 import DashboardMobileScreen from "@/components/dashboard/dashboard-mobile-screen";
 import DashboardResponsive from "@/components/dashboard/dashboard-responsive";
 import { formatVerifiedAt } from "@/components/dashboard/format-verified-at";
 import GoalsCard from "@/components/dashboard/goals-card";
 import HouseSpendDialog from "@/components/dashboard/house-spend-dialog";
-import NetWorthChart from "@/components/dashboard/net-worth-chart";
 import RecentTransactions from "@/components/dashboard/recent-transactions";
-import SpendingByGroupChart from "@/components/dashboard/spending-by-group-chart";
 import StatCard from "@/components/dashboard/stat-card";
 import { Money } from "@/components/money";
 import { TONE_CLASS } from "@/components/note-tone-classes";
@@ -56,9 +53,7 @@ export default function DashboardScreen({
 	overspent,
 	verifiedAt,
 	pendingTotal,
-	cashFlow,
-	netWorthTrend,
-	spendingByGroup,
+	history,
 	pendingBankCount,
 }: DashboardPageData) {
 	const header = (
@@ -211,23 +206,7 @@ export default function DashboardScreen({
 				/>
 			</div>
 
-			<div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-				<ChartCard
-					title="Cash flow"
-					description="Income vs spent, last 6 months"
-				>
-					<CashFlowChart data={cashFlow} />
-				</ChartCard>
-				<ChartCard title="Net worth" description="All accounts, last 12 months">
-					<NetWorthChart data={netWorthTrend} />
-				</ChartCard>
-				<ChartCard
-					title="Spending by group"
-					description={`Where your money went in ${monthName}`}
-				>
-					<SpendingByGroupChart data={spendingByGroup} />
-				</ChartCard>
-			</div>
+			<DashboardCharts history={history} layout="desktop" />
 
 			<RecentTransactions transactions={recentTransactions} />
 
@@ -254,9 +233,7 @@ export default function DashboardScreen({
 					overspent={overspent}
 					verifiedAt={verifiedAt}
 					pendingTotal={pendingTotal}
-					cashFlow={cashFlow}
-					netWorthTrend={netWorthTrend}
-					spendingByGroup={spendingByGroup}
+					history={history}
 					pendingBankCount={pendingBankCount}
 				/>
 			}

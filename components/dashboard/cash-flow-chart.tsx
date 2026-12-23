@@ -19,8 +19,10 @@ const config = {
 
 export default function CashFlowChart({
 	data,
+	emptyMessage,
 }: {
 	data: { label: string; income: number; spent: number }[];
+	emptyMessage: string;
 }) {
 	const points = data.map((d) => ({
 		label: d.label,
@@ -29,7 +31,7 @@ export default function CashFlowChart({
 	}));
 
 	if (points.every((point) => !point.income && !point.spent)) {
-		return <ChartEmpty>No income or spending in the last 6 months.</ChartEmpty>;
+		return <ChartEmpty>{emptyMessage}</ChartEmpty>;
 	}
 
 	return (
