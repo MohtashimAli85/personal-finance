@@ -1,10 +1,12 @@
 "use server";
 import { z } from "zod";
+import { getBudgetSwitchInfo as getBudgetSwitchInfoFromDb } from "@/lib/account";
 import {
 	archiveAccountRecord,
 	createAccountRecord,
 	deleteAccountRecord,
 	renameAccountRecord,
+	setAccountTypeRecord,
 } from "@/lib/account-mutations";
 import { serverAction } from "@/lib/server-action";
 import { cents, id, optionalId, requiredText } from "@/lib/validation";
@@ -32,6 +34,18 @@ export const renameAccount = serverAction(
 		return undefined;
 	},
 );
+
+export const setAccountType = serverAction(
+	z.object({ id, accountType: z.enum(["on_budget", "off_budget"]) }),
+	async ({ id, accountType }) => {
+		await setAccountTypeRecord(id, accountType);
+		return undefined;
+	},
+);
+
+export async function getBudgetSwitchInfo(accountId: string) {
+	return getBudgetSwitchInfoFromDb(accountId);
+}
 
 export const archiveAccount = serverAction(
 	z.object({ id, transferAccountId: optionalId }),

@@ -133,6 +133,12 @@ Tauri routes are in `tauri/src/router.tsx`. Dev-only pages: `/dev/db`,
   quick add). If nothing is planned for the month (`totals.budgeted` is 0),
   phone rows and group totals show spending as neutral "3,000 spent" with a
   muted bar instead of red; carried-over negatives with no spending stay red.
+- Track-only accounts: the "Track only, don't budget" switch shows only from
+  the second account on. Account menus offer "Use in budget" / "Track only"
+  (`components/accounts/use-budget-switch.ts`), which changes only
+  `accounts.account_type`; with transactions in earlier months it asks first.
+  When every account is track only, Budget shows "No money to plan yet"
+  (`no-budget-account-empty.tsx`) instead of the banner.
 - This month's recurring amounts are filled in before the Dashboard, Budget,
   Goals and AI coach read the budget (`getBudgetViewWithRecurring` in
   `lib/budget-mutations.ts`), so the figures match on a month nobody has opened.

@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { createAccount } from "@/app/actions/accounts/mutations";
 import { useStore } from "@/context/store-context";
+import { useHasAccounts } from "@/hooks/use-has-accounts";
 import { useMutation } from "@/hooks/use-mutation";
 import { REGION_EXAMPLES } from "@/lib/region";
 import { useBackClose } from "@/tauri/src/hooks/use-back-close";
@@ -21,6 +22,15 @@ export function useAddAccount(options?: {
 	const { region } = useStore((state) => state.region);
 	const open = options?.open ?? internalOpen;
 	const setOpen = options?.onOpenChange ?? setInternalOpen;
+	// Fixed when the sheet opens, so the switch can't appear while it closes
+	// after saving the first account.
+	const hasAccounts = useHasAccounts();
+	const [wasOpen, setWasOpen] = useState(open);
+	const [showTrackOnly, setShowTrackOnly] = useState(hasAccounts);
+	if (open !== wasOpen) {
+		setWasOpen(open);
+		if (open) setShowTrackOnly(hasAccounts);
+	}
 	const [state, mutate] = useMutation<AccountValues>(
 		createAccount,
 		initialState,
@@ -56,6 +66,7 @@ export function useAddAccount(options?: {
 		onOpenChange,
 		form,
 		onSubmit,
+		showTrackOnly,
 		examples: REGION_EXAMPLES[region ?? "pk"],
 	};
 }

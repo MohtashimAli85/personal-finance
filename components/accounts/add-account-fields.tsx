@@ -20,10 +20,12 @@ import type { AccountValues, SchemaInput } from "./schema";
 export function AddAccountFields({
 	form,
 	examples,
+	showTrackOnly,
 	balanceClassName,
 }: {
 	form: UseFormReturn<SchemaInput, unknown, AccountValues>;
 	examples: RegionExamples;
+	showTrackOnly: boolean;
 	balanceClassName?: string;
 }) {
 	return (
@@ -61,28 +63,30 @@ export function AddAccountFields({
 					</Field>
 				)}
 			/>
-			<Controller
-				name="offBudget"
-				control={form.control}
-				render={({ field }) => (
-					<FieldLabel htmlFor="off-budget">
-						<Field orientation="horizontal" className="min-h-11">
-							<FieldContent>
-								<FieldTitle>Track only, don't budget</FieldTitle>
-								<FieldDescription>
-									For savings, investments or loans. Counts in net worth, not
-									your budget.
-								</FieldDescription>
-							</FieldContent>
-							<Switch
-								id="off-budget"
-								checked={field.value}
-								onCheckedChange={field.onChange}
-							/>
-						</Field>
-					</FieldLabel>
-				)}
-			/>
+			{showTrackOnly && (
+				<Controller
+					name="offBudget"
+					control={form.control}
+					render={({ field }) => (
+						<FieldLabel htmlFor="off-budget">
+							<Field orientation="horizontal" className="min-h-11">
+								<FieldContent>
+									<FieldTitle>Track only, don't budget</FieldTitle>
+									<FieldDescription>
+										For savings, investments or loans. Counts in net worth, not
+										your budget.
+									</FieldDescription>
+								</FieldContent>
+								<Switch
+									id="off-budget"
+									checked={field.value}
+									onCheckedChange={field.onChange}
+								/>
+							</Field>
+						</FieldLabel>
+					)}
+				/>
+			)}
 		</FieldGroup>
 	);
 }

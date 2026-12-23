@@ -6637,6 +6637,54 @@ async function main() {
 				}
 			}
 
+			// Scenario: a track-only setup can get back into the budget
+			const trackOnlyScenario = "phone: track-only accounts and the budget";
+			try {
+				const drawer = mobilePage.locator('[data-slot="drawer-content"]');
+				const addAccount = async (name: string, trackOnly: boolean) => {
+					await mobilePage
+						.getByRole("button", { name: "Add account" })
+						.first()
+						.click();
+					await drawer.getByRole("textbox").nth(0).fill(name);
+					await drawer.getByRole("textbox").nth(1).fill("250");
+					const switches = await drawer.getByRole("switch").count();
+					if (trackOnly) await drawer.getByRole("switch").click();
+					await drawer.getByRole("button", { name: "Save" }).click();
+					await drawer.waitFor({ state: "hidden", timeout: 10000 });
+					return switches;
+				};
+				await mobilePage.goto(`${viteUrl}/budget`, { waitUntil: "load" });
+				const firstSwitches = await addAccount("E2E Cash", false);
+				await mobilePage.goto(`${viteUrl}/settings`, { waitUntil: "load" });
+				const secondSwitches = await addAccount("E2E Savings", true);
+				const [[cashId]] = await dbQuery(
+					"SELECT id FROM accounts WHERE name = 'E2E Cash'",
+				);
+				await mobilePage.goto(`${viteUrl}/transactions/${cashId}`, {
+					waitUntil: "load",
+				});
+				await mobilePage
+					.getByRole("button", { name: "Actions for E2E Cash" })
+					.click();
+				await mobilePage.getByRole("menuitem", { name: "Track only" }).click();
+				await mobilePage.getByText("E2E Cash is now track only.").waitFor();
+				await mobilePage.goto(`${viteUrl}/budget`, { waitUntil: "load" });
+				await mobilePage.getByText("No money to plan yet").waitFor();
+				await uiScreenshot("budget-track-only.png");
+				await mobilePage.getByRole("button", { name: "Use in budget" }).click();
+				await mobilePage.getByRole("menuitem", { name: "E2E Cash" }).click();
+				await mobilePage.locator('[data-tour="left-to-plan-banner"]').waitFor();
+				record(
+					trackOnlyScenario,
+					firstSwitches === 0 && secondSwitches === 1,
+					`switches first=${firstSwitches} second=${secondSwitches}`,
+				);
+			} catch (error) {
+				await uiScreenshot("budget-track-only-fail.png");
+				record(trackOnlyScenario, false, String(error).slice(0, 300));
+			}
+
 			const shellSmallTargets = Object.entries(auditReport).flatMap(
 				([route, value]) => {
 					const report = value as {
