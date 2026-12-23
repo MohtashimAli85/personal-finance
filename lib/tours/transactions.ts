@@ -9,7 +9,7 @@ export const transactionsTour: TourDefinition = {
 			popover: {
 				title: "All or from bank",
 				description:
-					"All lists every payment, newest first. From bank holds bank messages waiting for your review.",
+					"All lists every payment, newest first. From bank is for payments from your bank messages.",
 				side: "bottom",
 			},
 		},

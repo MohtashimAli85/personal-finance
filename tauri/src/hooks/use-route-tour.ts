@@ -9,6 +9,7 @@ import { findTour } from "@/lib/tours";
 import { isTourSeen } from "@/lib/tours/seen";
 import { createTour } from "../lib/create-tour";
 import { bankSource } from "../lib/platform";
+import { useQuickAddDock } from "../lib/quick-add-dock";
 import { isTourReady } from "../lib/tour-ready";
 
 const AUTO_START_DELAY_MS = 600;
@@ -18,6 +19,7 @@ export function useRouteTour() {
 	const isMobile = useIsMobile();
 	const { region, onboardingDone } = useStore((state) => state.region);
 	const hasAccounts = useHasAccounts();
+	const { open: dockOpen } = useQuickAddDock();
 	const tour = findTour(pathname);
 	const available =
 		!!tour &&
@@ -43,7 +45,7 @@ export function useRouteTour() {
 	}, [tour, examples]);
 
 	useEffect(() => {
-		if (!available || !tour || isTourSeen(tour.id)) return stop;
+		if (!available || dockOpen || !tour || isTourSeen(tour.id)) return stop;
 		const timer = setTimeout(() => {
 			if (isTourReady(tour.steps(examples, bankSource()))) start();
 		}, AUTO_START_DELAY_MS);
@@ -51,7 +53,7 @@ export function useRouteTour() {
 			clearTimeout(timer);
 			stop();
 		};
-	}, [available, tour, examples, start, stop]);
+	}, [available, dockOpen, tour, examples, start, stop]);
 
 	return { available, active, start, stop };
 }
